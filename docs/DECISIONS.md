@@ -1,0 +1,7 @@
+# Quyết định kỹ thuật
+
+| ADR | Trạng thái | Bối cảnh và quyết định | Phương án đã cân nhắc | Lý do và hệ quả |
+| --- | --- | --- | --- | --- |
+| 001 | Đã thống nhất, có bộ khung | Electron + React + TypeScript dùng Electron Vite cho Desktop Windows. Electron Builder đã có cấu hình mẫu. | Web-only, bọc website, viết UI native mới. | Dùng kỹ năng React và có khả năng tích hợp Windows. Phải bảo mật các process, IPC và thử bản đóng gói. |
+| 002 | Đã thống nhất, Desktop chưa kết nối | Web và Desktop dùng chung Spring Boot/PostgreSQL qua REST. Backend sở hữu xác thực và state. | Desktop có backend/database riêng hoặc truy cập PostgreSQL trực tiếp. | Dùng chung dữ liệu và quy tắc. Desktop cần chọn giải pháp session/CSRF phù hợp renderer đóng gói và xác minh mọi vai trò. |
+| 003 | Định hướng | React Router, Axios, TanStack Query, Zustand, Lucide React và Recharts chỉ thêm khi công việc tương ứng cần chúng. | Dùng khả năng sẵn có cho từng bước hoặc thay thư viện khi có lý do. | Hạn chế dependency và tách server state khỏi client state. Các thư viện này chưa có trong manifest Desktop tại lần khảo sát. |
