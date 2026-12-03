@@ -13,7 +13,7 @@ Theo kế hoạch 21 ngày do người dùng cung cấp; tài liệu này ghi ti
 | 5. Chạy Web | Compose build và chạy `db` (healthy), `backend`, `frontend`, `proxy`; Web `/` trả HTTP 200. Chưa kiểm tra mọi màn hình bằng trình duyệt. |
 | 6. Kiểm thử API | Đã đăng nhập admin qua session/CSRF và nhận HTTP 200 từ 9/9 nhóm API; xem `api-inventory.md`. Chưa kiểm tra nội dung response sâu. |
 | 7. Tài liệu Desktop | Đã tạo README và ba tài liệu trong `docs/`. |
-| 8. Commit/push | Mã dự án đã push lên `main` repo cá nhân; các nhánh phát triển mới được push riêng. Nhánh cũ `feature/electron-desktop` vẫn có lịch sử gốc và file cấu hình firmware riêng tư. |
+| 8. Commit/push | Mã dự án đã push lên `main` repo cá nhân; `develop` và `feature/desktop` đã push. Nhánh cũ `feature/electron-desktop` đã xóa khỏi repo cá nhân. |
 
 ## Các ngày tiếp theo
 
@@ -27,4 +27,4 @@ Ngày 15–21: thanh toán/báo cáo, thông báo/tray, cấu hình, kiểm th�
 
 ## Điều kiện để kết thúc ngày 1
 
-Kiểm tra các màn hình Web chính trong trình duyệt và xác minh công cụ còn thiếu nếu cần. Xử lý file cấu hình riêng tư đã xuất hiện trên nhánh cũ, đổi các thông tin tương ứng, và xác nhận quyền phân phối mã gốc vì không tìm thấy giấy phép. Không đưa `.env` hay mật khẩu vào Git.
+Kiểm tra các màn hình Web chính trong trình duyệt và xác minh công cụ còn thiếu nếu cần. Khóa thiết bị trong `.env` và `firmware/SPS_24_Doi_Cong/parking_config.h` đã được thay bằng khóa mới đồng bộ; mật khẩu OTA local đã được thay. Backend Docker đã khởi động lại và API trả HTTP 200. Người dùng chưa thể đổi mật khẩu Wi-Fi trên router hoặc nạp ESP32; file cấu hình firmware local đang để `SET_NEW_WIFI_PASSWORD_HERE`, nên thiết bị chưa thể kết nối sau khi nạp. Cần hoàn tất hai bước vật lý đó, rồi xác nhận quyền phân phối mã gốc vì không tìm thấy giấy phép. Không đưa `.env` hay mật khẩu vào Git. Việc xóa nhánh GitHub không bảo đảm xóa mọi bản sao hoặc cache của khóa đã lộ; phải coi khóa cũ là không an toàn.
