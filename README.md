@@ -1,5 +1,7 @@
 # MAIN Smart Parking
 
+Mã nguồn Web, Backend và Firmware ban đầu được phát triển trong [Parking-web-system-with-firmware](https://github.com/minhquan2955/Parking-web-system-with-firmware) của `minhquan2955`. Repository này tiếp tục phát triển hệ thống và ứng dụng Desktop. Không tìm thấy file giấy phép trong repository gốc tại thời điểm chuyển mã; cần xác nhận quyền sử dụng/phân phối trước khi phát hành rộng rãi.
+
 Hệ thống quản lý bãi đỗ xe thông minh gồm website cho người dùng và quản trị viên, API Spring Boot, PostgreSQL và thiết bị ESP32. Người dùng quản lý thẻ và lịch sử gửi xe; thiết bị gửi trạng thái cảm biến và yêu cầu xác thực thẻ về backend.
 
 ## Demo
