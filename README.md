@@ -6,6 +6,8 @@ Hệ thống quản lý bãi đỗ xe thông minh gồm website cho người dù
 
 ## Demo
 
+Tài liệu cho người phát triển gồm [hướng dẫn agent](AGENTS.md), [tổng quan hệ thống](docs/SYSTEM_OVERVIEW.md), [kiến trúc](docs/ARCHITECTURE.md) và [tiến độ Desktop](docs/PROJECT_STATUS.md).
+
 ### Website
 
 <table>
