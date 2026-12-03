@@ -10,6 +10,9 @@
 
 ## Bằng chứng
 
+- Day 02 (04-12-2026) chạy `npm.cmd run build` thành công. `npm.cmd run lint` thoát 0, có cảnh báo định dạng CRLF trong các file sẵn có.
+- Smoke test Electron Windows với bundle local qua `electron scripts/smoke.mjs` thành công. Đã xác minh cửa sổ hiển thị và tải HTML local, tên ứng dụng, kích thước tối thiểu, các thiết lập bảo mật, IPC trả phiên bản, chặn popup và điều hướng ngoài.
+
 - Phiên tài liệu: Desktop build exit 0. Typecheck node/web và build main/preload/renderer hoàn tất. npm cảnh báo cấu hình mirror cũ.
 - Phiên tài liệu: check_contract exit 1 vì thiếu POST /renewal-orders/{id}/simulate-payment trong OpenAPI. Tài liệu API đã kê route từ controller. Generator và OpenAPI hiện là việc theo dõi riêng.
 - Day 01 (03-12-2026): Docker Compose khởi động bốn service, DB healthy, Web 200, đăng nhập admin và 9 nhóm API smoke trả 200. Kiểm tra HTTP thành công chỉ xác nhận các request đã chạy.

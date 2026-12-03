@@ -1,15 +1,16 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 function Versions(): React.JSX.Element {
-  const [versions] = useState(window.electron.process.versions)
+  const [status, setStatus] = useState('Đang đọc phiên bản…')
 
-  return (
-    <ul className="versions">
-      <li className="electron-version">Electron v{versions.electron}</li>
-      <li className="chrome-version">Chromium v{versions.chrome}</li>
-      <li className="node-version">Node v{versions.node}</li>
-    </ul>
-  )
+  useEffect(() => {
+    void window.parkingDesktop.getAppVersion().then(
+      (version) => setStatus(`Phiên bản ${version}`),
+      () => setStatus('Không đọc được phiên bản')
+    )
+  }, [])
+
+  return <p role="status">{status}</p>
 }
 
 export default Versions

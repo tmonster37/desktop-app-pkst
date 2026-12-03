@@ -1,5 +1,7 @@
 # Desktop module
 
+Read the [verified system architecture](../docs/ARCHITECTURE.md) for the current Electron boundary and shared backend integration plan.
+
 - Use Electron, React, TypeScript and Electron Vite. Main owns window lifecycle, trusted backend access if needed, and OS integration. Preload exposes a narrow typed API with contextBridge. Renderer owns UI, routes and state. Keep the application renderer local in packaged builds.
 - Require `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`. Validate IPC input and sender, allowlist channels and trusted navigation. Never expose raw ipcRenderer, disable webSecurity, bypass certificate errors, store plaintext passwords or hardcode secrets. Harden the template before integration.
 - Reuse the shared Spring Boot API and its session/CSRF contract. Verify a safe approach for packaged Electron origins; do not wrap the Web site as the product or connect directly to PostgreSQL.

@@ -1,5 +1,5 @@
-appId: com.electron.app
-productName: desktop
+appId: vn.parking.desktop
+productName: MAIN Smart Parking
 directories:
   buildResources: build
 files:
@@ -12,7 +12,7 @@ files:
 asarUnpack:
   - resources/**
 win:
-  executableName: desktop
+  executableName: MainSmartParking
 nsis:
   artifactName: ${name}-${version}-setup.${ext}
   shortcutName: ${productName}
