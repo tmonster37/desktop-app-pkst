@@ -25,6 +25,8 @@ npm.cmd run dev
 
 Sau khi build, chạy `npm.cmd exec -- electron scripts/smoke.mjs` để kiểm tra cửa sổ, sandbox, IPC và chính sách điều hướng trên Windows. Dùng terminal Windows thông thường khi chạy kiểm tra này.
 
+Ở chế độ phát triển, `npm.cmd run dev` mở Component Showcase. Xem [Design System](docs/DESIGN_SYSTEM.md) để biết các component, theme và cách kiểm thử với bản build thử.
+
 ## Hệ thống Web hiện tại
 
 Xem [README gốc](../README.md). Repository có `scripts/start-local.ps1` cho Windows hoặc `compose.yaml` cho Docker. Ngày 2026-12-03, Docker Compose đã build và chạy cả bốn service; Web tại `http://localhost:3000` trả HTTP 200. Đường chạy local không dùng Docker vẫn cần Maven Wrapper hợp lệ hoặc Maven cài sẵn.

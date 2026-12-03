@@ -10,6 +10,10 @@
 
 ## Bằng chứng
 
+- Day 03 (04-12-2026) chạy `npm.cmd run lint` với 0 lỗi và 49 cảnh báo CRLF từ các file sẵn có. `npm.cmd run build` qua TypeScript và bundle ở cấu hình mặc định và cấu hình thử Showcase.
+- [Smoke Showcase](../desktop/scripts/showcase-smoke.mjs) đạt trên Electron Windows với bản thử local và qua `npm.cmd run dev -- --rendererOnly --entry scripts/showcase-smoke.mjs`. Đã kiểm tra theme Sáng/Tối/Hệ thống, khôi phục lựa chọn sau reload, lỗi trường nhập, nút disabled/loading, Escape và trả focus, trạng thái bảng và retry, tìm kiếm/phân trang, toast và tooltip.
+- Đã xem ảnh chụp Windows ở kích thước cửa sổ 1440 × 900 và 1024 × 700, kiểm tra cuộn ngang khi zoom 125% tại cửa sổ nhỏ, và kiểm tỷ lệ chữ/nền tối thiểu 4.5:1 cho nhóm nút chính, nút nguy hiểm và badge trong mẫu. Bản build mặc định không có bundle Showcase và vượt smoke bảo mật Day 02. Chưa kiểm thử trình đọc màn hình toàn diện.
+
 - Day 02 (04-12-2026) chạy `npm.cmd run build` thành công. `npm.cmd run lint` thoát 0, có cảnh báo định dạng CRLF trong các file sẵn có.
 - Smoke test Electron Windows với bundle local qua `electron scripts/smoke.mjs` thành công. Đã xác minh cửa sổ hiển thị và tải HTML local, tên ứng dụng, kích thước tối thiểu, các thiết lập bảo mật, IPC trả phiên bản, chặn popup và điều hướng ngoài.
 
