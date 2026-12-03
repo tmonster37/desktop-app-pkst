@@ -1,0 +1,13 @@
+.env
+**/target/
+**/node_modules/
+**/.next/
+.tools/
+.runtime/
+**/__pycache__/
+*.log
+*.tsbuildinfo
+**/test-results/
+**/playwright-report/
+firmware/parking_config.h
+firmware/SPS_24_Doi_Cong/parking_config.h
