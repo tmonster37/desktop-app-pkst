@@ -41,7 +41,7 @@ app.once('browser-window-created', (_, window) => {
     const feedback = "document.querySelector('.auth-feedback')?.textContent"
     try {
       await waitFor(run, 'location.hash', '#/login')
-      assert.equal(await run("document.querySelector('h1')?.textContent"), 'Đăng nhập')
+      await waitFor(run, "document.querySelector('h1')?.textContent", 'Đăng nhập')
       assert.equal(await run("Boolean(document.querySelector('aside nav, .shell-topbar'))"), false)
       await run("location.hash='/cards'")
       await waitFor(run, 'location.hash', '#/login')
@@ -111,6 +111,14 @@ app.once('browser-window-created', (_, window) => {
           ]
         ]) {
           fixture.setMode(mode)
+          if (mode === 'offline') {
+            await waitFor(
+              run,
+              "document.querySelector('.auth-connection .ds-badge')?.textContent",
+              'Đã kết nối'
+            )
+            fixture.setProbeStatus(0)
+          }
           if (mode === 'disabled')
             await run("document.querySelector('.auth-password-toggle').click()")
           await fillLogin(
@@ -121,6 +129,20 @@ app.once('browser-window-created', (_, window) => {
           )
           await run("document.querySelector('form').requestSubmit()")
           await waitFor(run, feedback, message)
+          if (mode === 'offline') {
+            await waitFor(
+              run,
+              "document.querySelector('.auth-connection .ds-badge')?.textContent",
+              'Mất kết nối'
+            )
+            fixture.setProbeStatus(200)
+            await run("document.querySelector('.auth-connection button').click()")
+            await waitFor(
+              run,
+              "document.querySelector('.auth-connection .ds-badge')?.textContent",
+              'Đã kết nối'
+            )
+          }
           await waitFor(run, disabled, false)
           assert.equal(await run('location.hash'), '#/login')
           assert.equal(await run("document.querySelector('#login-password').value.length"), 0)
@@ -169,10 +191,10 @@ app.once('browser-window-created', (_, window) => {
         await run(
           "document.querySelector('.shell-navigation')?.textContent.includes('Người dùng')"
         ),
-        false
+        profile.data.role === 'ADMIN'
       )
       await run("location.hash = '#/users'")
-      await waitFor(run, 'location.hash', '#/403')
+      await waitFor(run, 'location.hash', profile.data.role === 'ADMIN' ? '#/users' : '#/403')
       await run("location.hash = '#/dashboard'")
       assert.equal(
         await run('Object.values(localStorage).some(v => /JSESSIONID|X-CSRF-TOKEN/.test(v))'),
@@ -227,13 +249,14 @@ app.once('browser-window-created', (_, window) => {
         fixture.setLogoutOffline(false)
         await signInForSmoke(run)
       }
+      const logoutsBefore = fixture?.logouts ?? 0
       await run("document.querySelector('.shell-topbar-actions button:last-child').click()")
       await waitFor(run, 'location.hash', '#/login')
       assert.equal(
         await run("parkingDesktop.backend.read('currentUser', crypto.randomUUID()).then(r=>r.ok)"),
         false
       )
-      if (fixture) await waitFor(() => fixture.logouts, '', 1)
+      if (fixture) await waitFor(() => fixture.logouts > logoutsBefore, '', true)
       console.log(
         'PASS: Windows login UI, guard, authenticated session and reload (' +
           (live ? 'Spring Boot' : 'HTTP fixture') +
