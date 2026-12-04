@@ -51,6 +51,8 @@ export async function signInForSmoke(run, credentials = fixtureCredentials) {
 export async function startLoginFixture() {
   let mode = 'success'
   let probeStatus = 200
+  let meStatus = 200
+  let logoutOffline = false
   let attempts = 0
   let verified = 0
   let logouts = 0
@@ -66,13 +68,16 @@ export async function startLoginFixture() {
       cookieSeen ||= cookies.includes('JSESSIONID=fixture-preflight')
       if (probeStatus === 0) return request.socket.destroy()
       if (probeStatus !== 200) return json(probeStatus, { code: 'FIXTURE_ERROR' })
-      response.setHeader(
-        'Set-Cookie',
-        'JSESSIONID=fixture-preflight; Path=/; HttpOnly; SameSite=Lax'
-      )
+      if (!cookies.includes('JSESSIONID=fixture-authenticated'))
+        response.setHeader(
+          'Set-Cookie',
+          'JSESSIONID=fixture-preflight; Path=/; HttpOnly; SameSite=Lax'
+        )
       return json(200, { headerName: 'X-CSRF-TOKEN', token: csrfToken })
     }
     if (request.url === '/api/v1/me') {
+      if (meStatus !== 200)
+        return json(meStatus, { code: meStatus === 403 ? 'FORBIDDEN' : 'AUTH_REQUIRED' })
       if (!cookies.includes('JSESSIONID=fixture-authenticated')) {
         return json(401, { code: 'AUTH_REQUIRED' })
       }
@@ -81,11 +86,12 @@ export async function startLoginFixture() {
     }
     if (request.url === '/api/v1/auth/logout' && request.method === 'POST') {
       if (
-        !cookies.includes('JSESSIONID=fixture-preflight') ||
+        !cookies.includes('JSESSIONID=fixture-authenticated') ||
         request.headers['x-csrf-token'] !== csrfToken
       ) {
         return json(403, { code: 'CSRF_INVALID' })
       }
+      if (logoutOffline) return request.socket.destroy()
       logouts++
       return response.writeHead(204).end()
     }
@@ -153,6 +159,12 @@ export async function startLoginFixture() {
     },
     setProbeStatus: (next) => {
       probeStatus = next
+    },
+    setMeStatus: (next) => {
+      meStatus = next
+    },
+    setLogoutOffline: (next) => {
+      logoutOffline = next
     },
     close: () => {
       server.closeAllConnections()

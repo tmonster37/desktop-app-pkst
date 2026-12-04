@@ -18,7 +18,7 @@
 
 - **Day 06.** Login qua session cookie và CSRF đã qua các ca fixture trên Windows và Spring Boot thật trong bản local và unpacked. App xác minh `/me` rồi mới mở Dashboard. Reload document quay về Login, thao tác đọc nghiệp vụ yêu cầu phiên xác minh. Review độc lập đã giúp sửa race khi đổi hash và reset chế độ hiện mật khẩu. Kiểm thử Spring DEBUG xác nhận DTO đăng nhập và CSRF đã che dữ liệu. Xem [TESTING](TESTING.md).
 
-- **Day 07 (đang kiểm chứng).** Đã thêm xác minh `/me` khi tải document, trạng thái khởi tạo và mạng không khả dụng, logout có CSRF và xóa cookie cục bộ, xóa cache API, chặn kết quả request cũ, xử lý 401/403 riêng, route và Sidebar theo `ADMIN`/`USER`. Backend không có refresh token; cookie partition bộ nhớ không tạo đăng nhập bền vững. Xem [AUTHENTICATION](../desktop/docs/AUTHENTICATION.md) và [PERMISSIONS](PERMISSIONS.md).
+- **Day 07 (đang kiểm chứng).** Đã thêm xác minh `/me` khi tải document, trạng thái khởi tạo và mạng không khả dụng, logout có CSRF và xóa cookie cục bộ, xóa cache API, chặn kết quả request cũ, xử lý 401/403 riêng, route và Sidebar theo `ADMIN`/`USER`. Fixture Windows đã kiểm tra 401, 403, hết phiên, đăng nhập lại, logout online/offline. Backend không có refresh token; cookie partition bộ nhớ không tạo đăng nhập bền vững. Xem [AUTHENTICATION](../desktop/docs/AUTHENTICATION.md) và [PERMISSIONS](PERMISSIONS.md).
 
 ## Modified Files
 
@@ -36,7 +36,7 @@ Day 06 thêm LoginPage, LoginForm, PasswordInput và AuthProvider/Store. Cập n
 
 ## Pending Tasks / Known Issues / Blockers
 
-- Các màn nghiệp vụ chưa gọi service đọc. Day 07 đã qua smoke Electron Windows với HTTP fixture, nhưng chưa tích hợp Spring Boot thật hoặc kiểm bản đóng gói trong phiên hiện tại; chưa đánh dấu hoàn tất. Kiểm tra ký mã, cài và gỡ bộ cài Windows thuộc Day 20.
+- Các màn nghiệp vụ chưa gọi service đọc. Day 07 đã qua smoke Electron Windows với HTTP fixture, nhưng chưa tích hợp Spring Boot thật. Bản Windows unpacked mới bị chặn khi tải Electron từ mirror (`connect EACCES`); chưa đánh dấu hoàn tất. Kiểm tra ký mã, cài và gỡ bộ cài Windows thuộc Day 20.
 - Contract check đang đỏ vì OpenAPI thiếu route mock chủ đơn. Đối chiếu [API_REFERENCE](API_REFERENCE.md) trước khi dùng generator cho Desktop.
 - Thiếu bằng chứng Wi-Fi/flash phần cứng. Không dùng thông tin đã lộ; không đọc hoặc commit cấu hình riêng tư.
 - Chưa kiểm thử trình đọc màn hình toàn diện. Showcase dùng dữ liệu minh họa và ký hiệu UI cục bộ, theo [Design System](../desktop/docs/DESIGN_SYSTEM.md).

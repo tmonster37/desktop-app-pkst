@@ -192,6 +192,41 @@ app.once('browser-window-created', (_, window) => {
         await run("parkingDesktop.backend.read('currentUser', crypto.randomUUID()).then(r=>r.ok)"),
         true
       )
+      if (fixture) {
+        fixture.setMeStatus(403)
+        assert.equal(
+          await run(
+            "parkingDesktop.backend.read('currentUser', crypto.randomUUID()).then(r=>r.error.kind)"
+          ),
+          'forbidden'
+        )
+        assert.equal(await run('location.hash'), '#/dashboard')
+        fixture.setMeStatus(401)
+        assert.equal(
+          await run(
+            "parkingDesktop.backend.read('currentUser', crypto.randomUUID()).then(r=>r.error.kind)"
+          ),
+          'unauthorized'
+        )
+        await run("window.dispatchEvent(new Event('parking:session-expired'))")
+        await waitFor(run, 'location.hash', '#/login')
+        assert.equal(
+          await run("document.querySelector('[role=alert]')?.textContent"),
+          'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
+        )
+        fixture.setMeStatus(200)
+        await signInForSmoke(run)
+        fixture.setLogoutOffline(true)
+        await run("document.querySelector('.shell-topbar-actions button:last-child').click()")
+        await waitFor(run, 'location.hash', '#/login')
+        await waitFor(
+          run,
+          "parkingDesktop.backend.read('currentUser', crypto.randomUUID()).then(r=>r.ok)",
+          false
+        )
+        fixture.setLogoutOffline(false)
+        await signInForSmoke(run)
+      }
       await run("document.querySelector('.shell-topbar-actions button:last-child').click()")
       await waitFor(run, 'location.hash', '#/login')
       assert.equal(

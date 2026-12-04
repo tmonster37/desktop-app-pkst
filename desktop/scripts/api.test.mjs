@@ -33,7 +33,7 @@ test('admin routes are hidden from USER and available to ADMIN', () => {
   }
   assert.equal(canAccessRoute('/dashboard', 'USER'), true)
 })
-const { ApiRequestError } = await import('../src/renderer/src/api/services.ts')
+const { ApiRequestError, authService } = await import('../src/renderer/src/api/services.ts')
 const { queryDefaults } = await import('../src/renderer/src/api/queryDefaults.ts')
 
 let mode = 'success'
@@ -231,4 +231,31 @@ test('query cache shares fresh results and never retries authorization errors', 
   assert.equal(queryDefaults.queries.retry(1, new ApiRequestError({ kind: 'network' })), false)
   assert.equal(queryDefaults.mutations.retry, false)
   queryClient.clear()
+})
+
+test('renderer expires session on 401 but keeps it on 403', async () => {
+  const previousWindow = globalThis.window
+  const ui = new EventTarget()
+  let expired = 0
+  ui.addEventListener('parking:session-expired', () => expired++)
+  let kind = 'forbidden'
+  ui.parkingDesktop = {
+    backend: {
+      read: async () => ({ ok: false, error: { kind } }),
+      cancel: () => {}
+    }
+  }
+  globalThis.window = ui
+  try {
+    await assert.rejects(authService.currentUser(), (error) => error.details.kind === 'forbidden')
+    assert.equal(expired, 0)
+    kind = 'unauthorized'
+    await assert.rejects(
+      authService.currentUser(),
+      (error) => error.details.kind === 'unauthorized'
+    )
+    assert.equal(expired, 1)
+  } finally {
+    globalThis.window = previousWindow
+  }
 })
