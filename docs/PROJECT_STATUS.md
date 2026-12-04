@@ -2,7 +2,7 @@
 
 ## Current Phase / Current Task
 
-Giai đoạn nền tảng. **Day 03 — Design System and Shared Components** đã triển khai và nghiệm thu trên Electron Windows ngày 04-12-2026. Day 04 là mốc triển khai tiếp theo theo [roadmap 2.0](DEVELOPMENT_PLAN.md).
+Giai đoạn nền tảng. **Day 04 — Application Layout and Routing** đã triển khai và kiểm thử trên Electron Windows ngày 04-12-2026. Day 05 là mốc tiếp theo theo [roadmap 2.0](DEVELOPMENT_PLAN.md).
 
 ## Completed Tasks / Verified Results
 
@@ -12,6 +12,7 @@ Giai đoạn nền tảng. **Day 03 — Design System and Shared Components** đ
 - **Day 02.2 — Electron Application Initialization.** TypeScript và build main/preload/renderer thành công. Electron Windows với bundle local xác minh cửa sổ, kích thước tối thiểu 1024 × 700, sandbox, bridge phiên bản và chặn điều hướng/popup ngoài.
 - **Day 02.3 — Testing and GitHub Integration.** Ngày 04-12-2026 chạy lại build và smoke Windows thành công. Lint thoát 0, vẫn có 60 cảnh báo CRLF. Tự review diff và ranh giới BrowserWindow/preload. Roadmap đã kiểm đủ 21 ngày, 23 phần và bảy trường mỗi phần. Đã đẩy commit triển khai `85bcd5e` và mở [PR #2](https://github.com/tmonster37/desktop-app-pkst/pull/2).
 - **Day 03.** Đã xác minh lại smoke Day 02 trước khi làm. Hoàn thành semantic tokens, theme Sáng/Tối/Hệ thống với lưu cục bộ, 12 component P0, 8 component P1 và Showcase dev tách khỏi bản mặc định. Build, lint và smoke Windows có bằng chứng trong [TESTING](TESTING.md). Review độc lập xác nhận ranh giới Electron và nêu hai điểm đã sửa ở theme root và màu hover Danger.
+- **Day 04.** HashRouter, MainLayout, AuthLayout, menu theo nhóm, các placeholder, Settings và trạng thái kết nối đã qua smoke test Windows. Review độc lập phát hiện và đã sửa đồng bộ active menu/breadcrumb với URL mã hóa. Đã xác minh lại smoke bảo mật Day 02, Showcase Day 03 và routing cơ bản từ bản Windows unpacked. Xem [TESTING](TESTING.md).
 
 ## Modified Files
 
@@ -21,17 +22,22 @@ Cập nhật main, preload, renderer, metadata ứng dụng, cấu hình Electro
 
 Day 03 thay đổi renderer Desktop và thêm smoke script riêng. Cập nhật [Design System](../desktop/docs/DESIGN_SYSTEM.md), Desktop README/AGENTS, ADR và hướng dẫn kiểm thử. Commit triển khai `f8efef9` đã được đưa lên nhánh `feature/desktop-day-03-design-system` và mở [PR #3](https://github.com/tmonster37/desktop-app-pkst/pull/3) vào nhánh Day 02.
 
+Day 04 dùng nhánh `feature/desktop-day-04-layout-routing` từ commit merge Day 03 `3950593`. Thay đổi tập trung vào `desktop/src/renderer`, manifest/lockfile Desktop, smoke scripts và tài liệu [layout](../desktop/docs/APP_LAYOUT.md), [routing](../desktop/docs/ROUTING.md).
+
 ## Pending Tasks / Known Issues / Blockers
 
-- Chưa có client API, routing hay trạng thái nghiệp vụ Desktop. Kiểm tra cài/gỡ bộ cài Windows thuộc Day 20.
+- Chưa có client API, đăng nhập và dữ liệu nghiệp vụ Desktop. Kiểm tra ký mã, cài và gỡ bộ cài Windows thuộc Day 20.
 - Contract check đang đỏ vì OpenAPI thiếu route mock chủ đơn. Đối chiếu [API_REFERENCE](API_REFERENCE.md) trước khi dùng generator cho Desktop.
 - Thiếu bằng chứng Wi-Fi/flash phần cứng. Không dùng thông tin đã lộ; không đọc hoặc commit cấu hình riêng tư.
 - Chưa kiểm thử trình đọc màn hình toàn diện. Showcase dùng dữ liệu minh họa và ký hiệu UI cục bộ, theo [Design System](../desktop/docs/DESIGN_SYSTEM.md).
+- npm audit báo 7 mục trong cây dependency đóng gói Electron Builder hiện có. Cần rà soát riêng trước khi phát hành bộ cài.
 
 ## Next Task / Handoff Notes
 
 PR #2 lấy `docs/agent-context` làm đích để review phần tăng thêm của Day 02 trong khi [PR #1](https://github.com/tmonster37/desktop-app-pkst/pull/1) còn mở. Sau khi PR #1 vào `feature/desktop`, kiểm tra hoặc chuyển đích PR #2 về `feature/desktop` trước khi tích hợp. Khi nhận phản hồi PR, xử lý trong phạm vi Day 02.
 
-PR #3 đang chờ review và dựa trên PR #2. Sau khi PR #2 được tích hợp, kiểm tra lại nhánh đích của PR #3 trước khi merge.
+[PR #3](https://github.com/tmonster37/desktop-app-pkst/pull/3) đã merge vào `feature/desktop-day-02`. Nhánh này là nền Day 04.
 
-Trước Day 04, đọc Design System và dùng PageHeader, Card, Button, ThemeToggle cùng semantic tokens để dựng layout thật. Xác minh điều hướng trong Electron với bundle local.
+[PR #4](https://github.com/tmonster37/desktop-app-pkst/pull/4) chứa commit triển khai Day 04 1bd2ee7 và đang mở để review vào feature/desktop-day-02.
+
+Trước Day 05, đối chiếu session/CSRF và hợp đồng lỗi của backend với bản Electron local. Giữ server state độc lập với theme và sidebar. Chỉ đổi trạng thái backend khi có bằng chứng từ client.

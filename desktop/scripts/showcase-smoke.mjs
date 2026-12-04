@@ -14,8 +14,12 @@ app.once('browser-window-created', (_, window) => {
     const run = contents.executeJavaScript.bind(contents)
     try {
       if (process.env.ELECTRON_RENDERER_URL) {
-        assert.equal(contents.getURL(), new URL(process.env.ELECTRON_RENDERER_URL).href)
+        assert.equal(
+          contents.getURL().split('#')[0],
+          new URL(process.env.ELECTRON_RENDERER_URL).href
+        )
       }
+      await run("location.hash = '/dev/components'")
       for (
         let attempt = 0;
         attempt < 20 && !(await run("Boolean(document.querySelector('.demo-shell'))"));
@@ -33,7 +37,7 @@ app.once('browser-window-created', (_, window) => {
       assert.equal(await run("document.querySelector('[aria-busy=true]').disabled"), true)
       assert.equal(await run("document.querySelector('[aria-invalid=true]').validity.valid"), false)
       assert.equal(await run("document.querySelector('select').options.length"), 4)
-      await run("document.querySelector('#theme-dark').click()")
+      await run("document.querySelector('#header-theme-dark').click()")
       await delay(125)
       assert.equal(await run('document.documentElement.dataset.theme'), 'dark')
       await new Promise((resolve) => {
@@ -48,7 +52,7 @@ app.once('browser-window-created', (_, window) => {
         await delay(125)
       }
       assert.equal(await run('document.documentElement.dataset.theme'), 'dark')
-      await run("document.querySelector('#theme-light').click()")
+      await run("document.querySelector('#header-theme-light').click()")
       await delay(125)
       assert.equal(await run('document.documentElement.dataset.theme'), 'light')
 
@@ -123,7 +127,7 @@ app.once('browser-window-created', (_, window) => {
       )
 
       nativeTheme.themeSource = 'dark'
-      await run("document.querySelector('#theme-system').click()")
+      await run("document.querySelector('#header-theme-system').click()")
       await delay(125)
       assert.equal(await run('document.documentElement.dataset.theme'), 'dark')
       nativeTheme.themeSource = 'light'
@@ -152,7 +156,7 @@ app.once('browser-window-created', (_, window) => {
         [1024, 700, 'dark']
       ]) {
         window.setSize(width, height)
-        await run("document.querySelector('#theme-" + theme + "').click(); scrollTo(0, 0)")
+        await run("document.querySelector('#header-theme-" + theme + "').click(); scrollTo(0, 0)")
         await delay(125)
         const [actualWidth, actualHeight] = window.getSize()
         assert.ok(Math.abs(actualWidth - width) <= 2 && Math.abs(actualHeight - height) <= 2)

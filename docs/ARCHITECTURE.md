@@ -38,7 +38,7 @@ flowchart LR
 
 - [Main](../desktop/src/main/index.ts) tạo cửa sổ 1440 × 900 với kích thước tối thiểu 1024 × 700. Dev chỉ nhận URL HTTP(S) loopback, bản build tải HTML local. Main chặn popup, điều hướng cấp trang và redirect do trang khởi tạo.
 - [Preload](../desktop/src/preload/index.ts) dùng contextBridge để cung cấp `parkingDesktop.getAppVersion()`. Main giới hạn IPC theo cửa sổ, frame chính và URL renderer, đồng thời bác đối số ngoài chữ ký. BrowserWindow bật sandbox và context isolation, tắt Node integration.
-- [Renderer](../desktop/src/renderer/src/App.tsx) hiển thị màn hình khởi tạo. [CSP](../desktop/src/renderer/index.html) giới hạn nguồn và cấm frame/object. [Smoke test Windows](../desktop/scripts/smoke.mjs) kiểm tra cửa sổ, bundle local, bridge và chính sách điều hướng.
+- [Renderer](../desktop/src/renderer/src/App.tsx) mở layout Desktop và các màn hình nền qua HashRouter. Route nội bộ nằm sau dấu # để cùng tải một HTML local. [CSP](../desktop/src/renderer/index.html) giới hạn nguồn và cấm frame/object. Xem [layout](../desktop/docs/APP_LAYOUT.md), [routing](../desktop/docs/ROUTING.md) và [smoke bảo mật](../desktop/scripts/smoke.mjs).
 
 ## 6. Các lớp Spring Boot
 
@@ -95,7 +95,7 @@ Tạo đơn gia hạn dùng Idempotency-Key. Backend xử lý biên nhận, mộ
 
 | Đã có trong checkout | Theo roadmap |
 | --- | --- |
-| Cửa sổ, metadata ứng dụng, bản build renderer local và IPC đọc phiên bản. | Design system, layout/routing, client dùng session/CSRF, đăng nhập Desktop, dashboard, RFID, người dùng, thiết bị, báo cáo và bộ cài. |
+| Cửa sổ, build renderer local, IPC đọc phiên bản, design system, layout/routing, tùy chọn theme/sidebar và màn hình nền. | Client dùng session/CSRF, đăng nhập Desktop, dashboard có dữ liệu, RFID, người dùng, thiết bị, báo cáo và bộ cài. |
 
 Có thể tái sử dụng quy tắc định dạng, nhãn trạng thái, loading/error và contract xác thực từ Web. Khi tích hợp Desktop, cần kiểm thử đường đi của cookie và CSRF từ bản đóng gói. Cơ chế rewrite của Next chỉ thuộc Web.
 
