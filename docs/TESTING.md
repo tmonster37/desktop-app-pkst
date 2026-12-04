@@ -10,6 +10,10 @@
 
 ## Bằng chứng
 
+- **Day 04 (04-12-2026)** chạy `npm.cmd run build` gồm TypeScript, và lint với 0 lỗi, 49 cảnh báo CRLF hiện có. Smoke `electron scripts/layout-smoke.mjs` qua trên bản `file:` và `npm.cmd run dev -- --rendererOnly --entry scripts/layout-smoke.mjs` qua trên dev server. Đã kiểm redirect, toàn bộ menu, route trực tiếp có mã hóa, active state, breadcrumb, back/forward, reload, theme và sidebar lưu cục bộ, 403/404, AuthLayout và Showcase dev. Đã xem ảnh Windows tại 1440 × 900 và 1024 × 700.
+- Chạy lại `electron scripts/smoke.mjs` cho ranh giới Day 02 và `npm.cmd run dev -- --rendererOnly --entry scripts/showcase-smoke.mjs` cho Day 03. Cả hai qua. Bundle mặc định loại chunk Showcase.
+- Tạo bản Windows unpacked với `npm.cmd exec -- electron-builder --win --dir --publish never '-c.win.signAndEditExecutable=false'`. Kiểm qua DevTools trên loopback của tiến trình thử tại `file:/.../app.asar/out/renderer/index.html`: phiên bản IPC 1.0.0, redirect, chuyển trang, reload và loại route dev. Chưa tạo bộ cài hoặc kiểm ký mã. npm audit báo 6 mục moderate và 1 high thuộc cây dependency đóng gói Electron Builder.
+
 - Day 03 (04-12-2026) chạy `npm.cmd run lint` với 0 lỗi và 49 cảnh báo CRLF từ các file sẵn có. `npm.cmd run build` qua TypeScript và bundle ở cấu hình mặc định và cấu hình thử Showcase.
 - [Smoke Showcase](../desktop/scripts/showcase-smoke.mjs) đạt trên Electron Windows với bản thử local và qua `npm.cmd run dev -- --rendererOnly --entry scripts/showcase-smoke.mjs`. Đã kiểm tra theme Sáng/Tối/Hệ thống, khôi phục lựa chọn sau reload, lỗi trường nhập, nút disabled/loading, Escape và trả focus, trạng thái bảng và retry, tìm kiếm/phân trang, toast và tooltip.
 - Đã xem ảnh chụp Windows ở kích thước cửa sổ 1440 × 900 và 1024 × 700, kiểm tra cuộn ngang khi zoom 125% tại cửa sổ nhỏ, và kiểm tỷ lệ chữ/nền tối thiểu 4.5:1 cho nhóm nút chính, nút nguy hiểm và badge trong mẫu. Bản build mặc định không có bundle Showcase và vượt smoke bảo mật Day 02. Chưa kiểm thử trình đọc màn hình toàn diện.

@@ -1,0 +1,70 @@
+import { Link } from 'react-router'
+import { navigationGroups } from '../routes/navigationConfig'
+import { routes } from '../routes/routeConfig'
+
+export function Sidebar({
+  collapsed,
+  version,
+  activePath
+}: {
+  collapsed: boolean
+  version: string | null
+  activePath: string
+}): React.JSX.Element {
+  return (
+    <aside className="shell-sidebar" id="app-sidebar">
+      <Link
+        to={routes.dashboard.path}
+        className="shell-brand"
+        aria-label="MAIN Smart Parking, tổng quan"
+      >
+        <span className="shell-brand-mark" aria-hidden="true">
+          P
+        </span>
+        {!collapsed && (
+          <span className="shell-brand-name">
+            <strong>MAIN</strong>
+            <small>SMART PARKING</small>
+          </span>
+        )}
+      </Link>
+      <nav className="shell-navigation" aria-label="Điều hướng chính">
+        {navigationGroups.map((group) => (
+          <section className="shell-nav-group" key={group.title} aria-label={group.title}>
+            {!collapsed && <p>{group.title}</p>}
+            <ul>
+              {group.items.map(({ route, icon: Icon }) => (
+                <li key={route.path}>
+                  <Link
+                    to={route.path}
+                    className="shell-nav-link"
+                    title={collapsed ? route.title : undefined}
+                    data-tooltip={collapsed ? route.title : undefined}
+                    aria-label={collapsed ? route.title : undefined}
+                    aria-current={activePath === route.path ? 'page' : undefined}
+                  >
+                    <Icon size={18} strokeWidth={1.8} aria-hidden="true" />
+                    {!collapsed && <span>{route.title}</span>}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </nav>
+      <div
+        className="shell-sidebar-footer"
+        data-app-version
+        title={version ? `Phiên bản ${version}` : undefined}
+      >
+        {collapsed
+          ? version
+            ? `v${version}`
+            : '—'
+          : version
+            ? `Desktop · v${version}`
+            : 'MAIN Desktop'}
+      </div>
+    </aside>
+  )
+}

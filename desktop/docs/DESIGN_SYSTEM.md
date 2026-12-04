@@ -54,6 +54,6 @@ Component nằm trong `desktop/src/renderer/src/components/ui/`. Giữ CSS bố 
 
 ## Chạy Showcase và giới hạn
 
-Từ `desktop`, chạy `npm.cmd run dev` để mở Showcase. Nút Sáng, Tối, Hệ thống ở thanh trên đổi theme. Có thể thử nút, form, hộp thoại, và các trạng thái bảng trong cửa sổ. Dữ liệu Showcase là minh họa. Bản production mặc định khởi động màn hình giới thiệu Day 02. Biến `VITE_COMPONENT_SHOWCASE=true` chỉ dùng để build bản thử phục vụ smoke Windows. Sau khi kiểm thử, xóa biến ở terminal và build lại bản mặc định.
+Từ `desktop`, chạy `npm.cmd run dev` rồi chọn **Phát triển → Bộ giao diện**. Nút Sáng, Tối, Hệ thống ở thanh trên đổi theme. Có thể thử nút, form, hộp thoại và các trạng thái bảng trong cửa sổ. Dữ liệu Showcase là minh họa. Bản build production mở Tổng quan và loại bundle Showcase. Xem [routing](ROUTING.md).
 
 Phông Inter lấy từ máy khi đã cài. Các ký hiệu minh họa dùng CSS/chữ, chưa có bộ icon là dependency. Kiểm tra cùng dữ liệu API, Windows installer và kiểm thử trình đọc màn hình toàn diện thuộc các công việc tiếp theo.
