@@ -28,7 +28,7 @@ export function LoginPage(): React.JSX.Element {
           phục hồi.
         </p>
       )}
-      <LoginForm available={available} />
+      <LoginForm available={available && session.status !== 'initializing'} />
       <section className="auth-connection" aria-label="Kết nối máy chủ">
         <div className="auth-connection-row">
           <BackendStatus status={status} announce />

@@ -9,4 +9,4 @@ Backend xác nhận vai trò `USER` và `ADMIN` trong `UserService` và `Securit
 | `/devices` | Không | Có | `/api/v1/admin/devices` |
 | `/logs` | Không | Có | `/api/v1/admin/access-events`, `/api/v1/admin/audit-logs` |
 
-`/403` hiển thị khi vào route quản trị bằng `USER`. Sidebar ẩn cùng những route đó. Guard phía client chỉ phục vụ điều hướng; Spring Security và service là ranh giới quyền thực sự. Nguồn: `backend/src/main/java/vn/parking/auth/SecurityConfig.java`, `backend/src/main/java/vn/parking/auth/AuthController.java`, `desktop/src/main/api/backend.ts`.
+`/403` hiển thị khi vào route quản trị bằng `USER`. Sidebar và phím tắt Tổng quan dùng cùng quy tắc để chọn các route người dùng được phép mở. Guard phía client phục vụ điều hướng. Spring Security và service kiểm tra quyền truy cập dữ liệu. Nguồn: `backend/src/main/java/vn/parking/auth/SecurityConfig.java`, `backend/src/main/java/vn/parking/auth/AuthController.java`, `desktop/src/main/api/backend.ts`.
