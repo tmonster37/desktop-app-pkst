@@ -50,4 +50,6 @@ PR #2 lấy `docs/agent-context` làm đích để review phần tăng thêm c�
 
 Day 05 phát triển từ commit Day 04 `2d1c365`. Commit triển khai `95df3ff` có trong [PR #5](https://github.com/tmonster37/desktop-app-pkst/pull/5), đang mở vào `feature/desktop-day-04-layout-routing`.
 
-Day 06 bắt đầu từ commit Day 05 `f36cd9f`. Day 07 sẽ quản lý hết phiên, restore/logout, cache theo phiên và quyền theo vai trò. Xem [handoff xác thực](../desktop/docs/AUTHENTICATION.md).
+Day 06 bắt đầu từ commit Day 05 `f36cd9f`. Commit triển khai `35c3cba` có trong [PR #6](https://github.com/tmonster37/desktop-app-pkst/pull/6), đang mở vào `feature/desktop-day-05-api-integration`.
+
+Day 07 sẽ quản lý hết phiên, restore/logout, cache theo phiên và quyền theo vai trò. Xem [handoff xác thực](../desktop/docs/AUTHENTICATION.md).
