@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { Navigate } from 'react-router'
 import { canSendLogin } from '../../../shared/authContract'
 import { useBackendConnection } from '../api/useBackendConnection'
@@ -11,6 +12,13 @@ export function LoginPage(): React.JSX.Element {
   const { session } = useAuth()
   const backend = useBackendConnection(false)
   const { config, checking, status, test } = backend
+  useEffect(() => {
+    if (session.status !== 'error') return
+    const { kind } = session.error
+    if (kind === 'network' || kind === 'timeout' || kind === 'server' || kind === 'unavailable') {
+      test()
+    }
+  }, [session, test])
   if (session.status === 'authenticated') return <Navigate to={routes.dashboard.path} replace />
 
   const configured = config?.state === 'configured'

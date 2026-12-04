@@ -16,7 +16,7 @@
 
 - **Day 05.** Đã đối chiếu route và DTO với Spring Boot, tích hợp host cấu hình trong Main, bridge đọc có giới hạn, TanStack Query, probe CSRF và nút kiểm tra trong Settings. Smoke Windows với fixture qua các trạng thái lỗi và phục hồi. Smoke thật và bản Windows unpacked xác minh probe 200 và `/me` trả 401 khi chưa đăng nhập. Xem [TESTING](TESTING.md).
 
-- **Day 06.** Login qua session cookie và CSRF đã qua các ca fixture trên Windows và Spring Boot thật trong bản local và unpacked. App xác minh `/me` rồi mới mở Dashboard. Reload document quay về Login, thao tác đọc nghiệp vụ yêu cầu phiên xác minh. Review độc lập đã giúp sửa race khi đổi hash và reset chế độ hiện mật khẩu. Kiểm thử Spring DEBUG xác nhận DTO đăng nhập và CSRF đã che dữ liệu. Xem [TESTING](TESTING.md).
+- **Day 06.** Login qua session cookie và CSRF đã qua kiểm thử Windows với fixture và Spring Boot, gồm bản unpacked tại thời điểm nghiệm thu Day 06. App xác minh `/me` rồi mới mở Dashboard. Phần bổ sung trên nhánh `fix/desktop-day-06-login-recovery` kiểm tra lại badge kết nối khi đăng nhập lỗi và cho phép kiểm tra thủ công sau khi backend phục hồi. Xem [TESTING](TESTING.md).
 
 - **Day 07 (đang kiểm chứng).** Đã thêm xác minh `/me` khi tải document, trạng thái khởi tạo và mạng không khả dụng, logout có CSRF và xóa cookie cục bộ, xóa cache API, chặn kết quả request cũ, xử lý 401/403 riêng, route và Sidebar theo `ADMIN`/`USER`. Fixture Windows đã kiểm tra 401, 403, hết phiên, đăng nhập lại, logout online/offline. Backend không có refresh token; cookie partition bộ nhớ không tạo đăng nhập bền vững. Xem [AUTHENTICATION](../desktop/docs/AUTHENTICATION.md) và [PERMISSIONS](PERMISSIONS.md).
 

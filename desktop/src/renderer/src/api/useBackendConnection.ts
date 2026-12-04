@@ -1,3 +1,4 @@
+import { useCallback } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type { ApiConfig, ApiErrorInfo, BackendCheck } from '../../../shared/apiTypes'
 import type { Tone } from '../components/ui/Display'
@@ -77,6 +78,10 @@ export function useBackendConnection(monitor = true): BackendConnection {
   const checking = configQuery.isFetching || probe.isFetching
   const result = probe.data
   const error = result && !result.ok ? result.error : undefined
+  const refetch = probe.refetch
+  const test = useCallback((): void => {
+    void refetch({ cancelRefetch: false })
+  }, [refetch])
 
   return {
     config,
@@ -84,6 +89,6 @@ export function useBackendConnection(monitor = true): BackendConnection {
     checking,
     result,
     message: error ? feedback[error.kind] : configQuery.isError ? feedback.unknown : undefined,
-    test: () => void probe.refetch({ cancelRefetch: false })
+    test
   }
 }
