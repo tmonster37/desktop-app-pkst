@@ -38,4 +38,6 @@ PR #2 lấy `docs/agent-context` làm đích để review phần tăng thêm c�
 
 [PR #3](https://github.com/tmonster37/desktop-app-pkst/pull/3) đã merge vào `feature/desktop-day-02`. Nhánh này là nền Day 04.
 
+[PR #4](https://github.com/tmonster37/desktop-app-pkst/pull/4) chứa commit triển khai Day 04 1bd2ee7 và đang mở để review vào feature/desktop-day-02.
+
 Trước Day 05, đối chiếu session/CSRF và hợp đồng lỗi của backend với bản Electron local. Giữ server state độc lập với theme và sidebar. Chỉ đổi trạng thái backend khi có bằng chứng từ client.
