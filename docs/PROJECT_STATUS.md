@@ -44,4 +44,6 @@ PR #2 lấy `docs/agent-context` làm đích để review phần tăng thêm c�
 
 [PR #4](https://github.com/tmonster37/desktop-app-pkst/pull/4) chứa commit triển khai Day 04 1bd2ee7 và đang mở để review vào feature/desktop-day-02.
 
-Day 05 phát triển từ commit Day 04 `2d1c365`. Day 06 dùng [hợp đồng đã xác minh](../desktop/docs/API_INTEGRATION.md) cho Login. Thêm thao tác login có validate input trong Main, gửi CSRF theo đúng session và xử lý mật khẩu trong phạm vi request. Sau khi đăng nhập thành công, đổi scope cache theo phiên trước khi nối dữ liệu nghiệp vụ.
+Day 05 phát triển từ commit Day 04 `2d1c365`. Commit triển khai `95df3ff` có trong [PR #5](https://github.com/tmonster37/desktop-app-pkst/pull/5), đang mở vào `feature/desktop-day-04-layout-routing`.
+
+Day 06 dùng [hợp đồng đã xác minh](../desktop/docs/API_INTEGRATION.md) cho Login. Thêm thao tác login có validate input trong Main, gửi CSRF theo đúng session và xử lý mật khẩu trong phạm vi request. Sau khi đăng nhập thành công, đổi scope cache theo phiên trước khi nối dữ liệu nghiệp vụ.
