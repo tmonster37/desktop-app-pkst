@@ -53,6 +53,7 @@ export async function startLoginFixture() {
   let probeStatus = 200
   let attempts = 0
   let verified = 0
+  let logouts = 0
   let cookieSeen = false
   let rejectedPaths = 0
   const server = createServer(async (request, response) => {
@@ -77,6 +78,16 @@ export async function startLoginFixture() {
       }
       verified++
       return json(200, user)
+    }
+    if (request.url === '/api/v1/auth/logout' && request.method === 'POST') {
+      if (
+        !cookies.includes('JSESSIONID=fixture-preflight') ||
+        request.headers['x-csrf-token'] !== csrfToken
+      ) {
+        return json(403, { code: 'CSRF_INVALID' })
+      }
+      logouts++
+      return response.writeHead(204).end()
     }
     if (request.url === '/api/v1/auth/login' && request.method === 'POST') {
       attempts++
@@ -127,6 +138,9 @@ export async function startLoginFixture() {
     },
     get verified() {
       return verified
+    },
+    get logouts() {
+      return logouts
     },
     get cookieSeen() {
       return cookieSeen

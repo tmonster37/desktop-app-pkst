@@ -1,4 +1,5 @@
 import { matchRoutes } from 'react-router'
+export { canAccessRoute } from '../../../shared/routePermissions'
 
 export const routes = {
   dashboard: {

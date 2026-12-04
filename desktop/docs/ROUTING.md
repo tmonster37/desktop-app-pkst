@@ -22,4 +22,4 @@ Renderer dùng React Router 7 ở chế độ khai báo với `HashRouter`. Main
 
 `routeConfig.ts` sở hữu đường dẫn, tiêu đề và mô tả. `navigationConfig.ts` quy định nhóm, thứ tự và icon bằng cách dẫn chiếu cấu hình route. `AppRouter.tsx` gắn page vào layout lồng nhau bằng Outlet. Các màn hình nghiệp vụ cùng dùng FeaturePage và metadata riêng cho đến khi có nội dung thực tế. Khi thêm màn hình, giữ tên và mô tả ở route config để menu, breadcrumbs và page header đồng bộ.
 
-Day 06 yêu cầu phiên đã được xác minh để vào MainLayout. Tải lại document hoặc mở app mới quay về `/login`. Menu vẫn dùng cấu hình chung. Lọc menu và điều hướng theo vai trò thuộc Day 07, quyền tài nguyên tiếp tục do backend xác định. Bản build mặc định trả trang không tìm thấy cho `/dev/components`.
+Day 07 xác minh `/me` khi tải lại document trước khi mở MainLayout. Mở ứng dụng mới yêu cầu đăng nhập vì cookie chỉ ở bộ nhớ. `/users`, `/devices`, `/logs` dùng role `ADMIN` đã xác minh; `USER` được chuyển tới `/403` và Sidebar ẩn các mục đó. Quyền tài nguyên tiếp tục do backend xác định. Bản build mặc định trả trang không tìm thấy cho `/dev/components`.

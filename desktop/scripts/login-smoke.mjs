@@ -163,8 +163,17 @@ app.once('browser-window-created', (_, window) => {
       assert.equal(profile.data.username, liveCredentials?.username ?? fixtureCredentials.username)
       assert.equal(
         await run("document.querySelector('.shell-user-name')?.textContent"),
-        profile.data.fullName
+        `${profile.data.fullName} · ${profile.data.role}`
       )
+      assert.equal(
+        await run(
+          "document.querySelector('.shell-navigation')?.textContent.includes('Người dùng')"
+        ),
+        false
+      )
+      await run("location.hash = '#/users'")
+      await waitFor(run, 'location.hash', '#/403')
+      await run("location.hash = '#/dashboard'")
       assert.equal(
         await run('Object.values(localStorage).some(v => /JSESSIONID|X-CSRF-TOKEN/.test(v))'),
         false
@@ -177,13 +186,19 @@ app.once('browser-window-created', (_, window) => {
       const reloaded = once(contents, 'did-finish-load')
       contents.reload()
       await reloaded
+      await waitFor(run, 'location.hash', '#/dashboard')
+      await waitFor(run, "Boolean(document.querySelector('.shell-topbar'))", true)
+      assert.equal(
+        await run("parkingDesktop.backend.read('currentUser', crypto.randomUUID()).then(r=>r.ok)"),
+        true
+      )
+      await run("document.querySelector('.shell-topbar-actions button:last-child').click()")
       await waitFor(run, 'location.hash', '#/login')
       assert.equal(
-        await run(
-          "parkingDesktop.backend.read('currentUser', crypto.randomUUID()).then(r=>r.error.kind)"
-        ),
-        'unauthorized'
+        await run("parkingDesktop.backend.read('currentUser', crypto.randomUUID()).then(r=>r.ok)"),
+        false
       )
+      if (fixture) await waitFor(() => fixture.logouts, '', 1)
       console.log(
         'PASS: Windows login UI, guard, authenticated session and reload (' +
           (live ? 'Spring Boot' : 'HTTP fixture') +

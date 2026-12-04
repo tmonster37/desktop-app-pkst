@@ -1,6 +1,8 @@
 import { Link } from 'react-router'
 import { navigationGroups } from '../routes/navigationConfig'
 import { routes } from '../routes/routeConfig'
+import { canAccessRoute } from '../routes/routeConfig'
+import { useAuth } from '../auth/authStore'
 
 export function Sidebar({
   collapsed,
@@ -11,6 +13,8 @@ export function Sidebar({
   version: string | null
   activePath: string
 }): React.JSX.Element {
+  const { session } = useAuth()
+  const role = session.status === 'authenticated' ? session.user.role : null
   return (
     <aside className="shell-sidebar" id="app-sidebar">
       <Link
@@ -29,28 +33,34 @@ export function Sidebar({
         )}
       </Link>
       <nav className="shell-navigation" aria-label="Điều hướng chính">
-        {navigationGroups.map((group) => (
-          <section className="shell-nav-group" key={group.title} aria-label={group.title}>
-            {!collapsed && <p>{group.title}</p>}
-            <ul>
-              {group.items.map(({ route, icon: Icon }) => (
-                <li key={route.path}>
-                  <Link
-                    to={route.path}
-                    className="shell-nav-link"
-                    title={collapsed ? route.title : undefined}
-                    data-tooltip={collapsed ? route.title : undefined}
-                    aria-label={collapsed ? route.title : undefined}
-                    aria-current={activePath === route.path ? 'page' : undefined}
-                  >
-                    <Icon size={18} strokeWidth={1.8} aria-hidden="true" />
-                    {!collapsed && <span>{route.title}</span>}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
+        {navigationGroups
+          .map((group) => ({
+            ...group,
+            items: group.items.filter(({ route }) => role && canAccessRoute(route.path, role))
+          }))
+          .filter((group) => group.items.length > 0)
+          .map((group) => (
+            <section className="shell-nav-group" key={group.title} aria-label={group.title}>
+              {!collapsed && <p>{group.title}</p>}
+              <ul>
+                {group.items.map(({ route, icon: Icon }) => (
+                  <li key={route.path}>
+                    <Link
+                      to={route.path}
+                      className="shell-nav-link"
+                      title={collapsed ? route.title : undefined}
+                      data-tooltip={collapsed ? route.title : undefined}
+                      aria-label={collapsed ? route.title : undefined}
+                      aria-current={activePath === route.path ? 'page' : undefined}
+                    >
+                      <Icon size={18} strokeWidth={1.8} aria-hidden="true" />
+                      {!collapsed && <span>{route.title}</span>}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
       </nav>
       <div
         className="shell-sidebar-footer"

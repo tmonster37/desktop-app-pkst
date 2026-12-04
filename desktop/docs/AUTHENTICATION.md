@@ -30,4 +30,10 @@ Login hiển thị thông báo riêng cho sai thông tin, phiên/CSRF, 403, gi�
 
 Chạy Spring Boot theo [hướng dẫn API](API_INTEGRATION.md), đặt origin rồi chạy `npm.cmd run dev` từ thư mục Desktop. Dùng tài khoản kiểm thử có quyền. Sau khi build, `npm.cmd exec -- electron scripts/login-smoke.mjs` chạy giao diện và HTTP fixture. Để chạy với Spring Boot tạm, cung cấp `PARKING_REAL_API_URL`, `PARKING_TEST_USERNAME` và `PARKING_TEST_PASSWORD` trong môi trường thử riêng. Xóa biến credentials sau khi chạy. Xem [TESTING](../../docs/TESTING.md).
 
-Day 07 sẽ quản lý khôi phục và hết phiên, logout server, cache theo phiên và điều hướng theo vai trò. Day 06 dùng guard nhị phân để vào workspace. Backend vẫn quyết định quyền truy cập tài nguyên và tất cả mutation nghiệp vụ.
+## Day 07: vòng đời phiên
+
+Main giữ cookie `JSESSIONID` trong partition bộ nhớ `parking-api`; không persist mật khẩu, token hay cookie vào Renderer. Khi tải lại document trong cùng tiến trình, Renderer ở trạng thái `initializing`, Main xác minh `/me` rồi mới mở route nghiệp vụ. Khi khởi động ứng dụng mới, partition bộ nhớ rỗng nên cần đăng nhập lại. Lỗi mạng khi xác minh chuyển sang `unavailable`; HTTP 401 chuyển về trạng thái chưa đăng nhập. Không có refresh token và Remember Me không áp dụng.
+
+Logout ngắt các request IPC đang chạy, xóa cache API nghiệp vụ, gọi `GET /auth/csrf` và `POST /auth/logout` nếu phiên còn xác thực, rồi xóa cookie cục bộ. Nếu server không phản hồi, logout cục bộ vẫn có hiệu lực; không coi đó là bằng chứng server đã thu hồi phiên. HTTP 401 của request nghiệp vụ khóa workspace và báo phiên hết hạn; HTTP 403 chỉ báo thiếu quyền. Kết quả request từ phiên cũ bị bỏ qua bằng thế hệ phiên trong Main.
+
+Route và Sidebar dùng cùng `canAccessRoute`. `/users`, `/devices`, `/logs` chỉ dành cho `ADMIN` theo endpoint `/admin/**` thực tế; các placeholder khác cần phiên `USER` hoặc `ADMIN`. Backend vẫn thực thi phân quyền và quyền sở hữu đối với từng API. Xem [ma trận quyền](../../docs/PERMISSIONS.md).

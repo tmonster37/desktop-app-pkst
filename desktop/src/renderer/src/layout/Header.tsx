@@ -14,7 +14,7 @@ export function Header({
   current: string
   layout: LayoutContext
 }): React.JSX.Element {
-  const { session } = useAuth()
+  const { session, logout } = useAuth()
   return (
     <header className="shell-topbar">
       <div className="shell-topbar-left">
@@ -50,11 +50,19 @@ export function Header({
         <BackendStatus status={layout.backend.status} announce />
         <ThemeToggle idPrefix="header-theme" value={layout.theme} onChange={layout.setTheme} />
         {session.status === 'authenticated' && (
-          <span className="shell-connection" title={session.user.fullName}>
+          <span
+            className="shell-connection"
+            title={`${session.user.username} · ${session.user.role}`}
+          >
             <UserRound size={17} aria-hidden="true" />
-            <span className="shell-user-name">{session.user.fullName}</span>
+            <span className="shell-user-name">
+              {session.user.fullName} · {session.user.role}
+            </span>
           </span>
         )}
+        <Button variant="ghost" size="sm" onClick={() => void logout()}>
+          Đăng xuất
+        </Button>
       </div>
     </header>
   )

@@ -10,6 +10,8 @@
 
 ## Bằng chứng
 
+- **Day 07 (04-12-2026)** `npm.cmd run build` qua typecheck Node/Renderer và bundle; `npm.cmd run lint` 0 lỗi, 49 cảnh báo CRLF ở file có sẵn; `npm.cmd run test:api` 7/7, gồm role route. `electron scripts/login-smoke.mjs` chạy trên Windows với HTTP fixture khi bỏ `ELECTRON_RUN_AS_NODE` và dùng môi trường ngoài hạn chế ACL của sandbox. Qua đăng nhập, `/me`, reload khôi phục phiên, USER bị chuyển khỏi `/users`, Sidebar ẩn mục quản trị, logout gửi CSRF và xóa quyền truy cập cục bộ. Chưa kiểm thử Spring Boot thật hoặc bản Windows đóng gói của Day 07.
+
 - **Day 06 (04-12-2026)** `npm.cmd run build` qua typecheck Node/Renderer và build. `npm.cmd run lint` có 0 lỗi và 49 cảnh báo CRLF hiện có. `npm.cmd run test:api` qua 6/6. Backend `mvnw.cmd -q -Dtest=AuthLoggingTest test` kiểm che dữ liệu và giữ JSON CSRF.
 - Windows chạy [login-smoke](../desktop/scripts/login-smoke.mjs) với fixture HTTP. Qua form rỗng, focus lỗi, hiện/ẩn mật khẩu, Enter, submit trùng, đổi hash khi đang gửi, sai thông tin, tài khoản bị vô hiệu hóa, 401/403/429/500, mất mạng, timeout, JSON sai và phản hồi 200 thiếu phiên hợp lệ. Đã xem giao diện Sáng tại 1440 × 900 và Tối tại 1024 × 700. Smoke bảo mật, layout, API và Showcase dev cũng qua khi dùng guard Day 06.
 - Spring Boot thật chạy trên PostgreSQL 18 tạm. Đăng nhập bằng tài khoản kiểm thử, xác minh `/me` và đọc occupancy, sau đó reload để kiểm guard. Lặp lại trên `MainSmartParking.exe` và renderer `app.asar`. Build unpacked dùng `npm.cmd exec -- electron-builder --win --dir --publish never '-c.win.signExecutable=false'`.

@@ -24,6 +24,15 @@ const { backendSchemas } = await import('../src/shared/apiContracts.ts')
 const { createBackend } = await import('../src/main/api/backend.ts')
 const { createLogin } = await import('../src/main/api/login.ts')
 const { canSendLogin } = await import('../src/shared/authContract.ts')
+const { canAccessRoute } = await import('../src/shared/routePermissions.ts')
+
+test('admin routes are hidden from USER and available to ADMIN', () => {
+  for (const path of ['/users', '/devices', '/logs']) {
+    assert.equal(canAccessRoute(path, 'USER'), false)
+    assert.equal(canAccessRoute(path, 'ADMIN'), true)
+  }
+  assert.equal(canAccessRoute('/dashboard', 'USER'), true)
+})
 const { ApiRequestError } = await import('../src/renderer/src/api/services.ts')
 const { queryDefaults } = await import('../src/renderer/src/api/queryDefaults.ts')
 

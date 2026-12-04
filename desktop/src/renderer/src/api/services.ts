@@ -26,7 +26,12 @@ async function invoke<T>(
       throw new ApiRequestError({ kind: 'unknown' })
     })
     if (signal?.aborted) throw new ApiRequestError({ kind: 'cancelled' })
-    if (!result.ok) throw new ApiRequestError(result.error)
+    if (!result.ok) {
+      if (result.error.kind === 'unauthorized' && result.error.code !== 'INVALID_CREDENTIALS') {
+        window.dispatchEvent(new Event('parking:session-expired'))
+      }
+      throw new ApiRequestError(result.error)
+    }
     return result
   } finally {
     signal?.removeEventListener('abort', cancel)
@@ -51,6 +56,12 @@ function service<K extends ApiOperation>(operation: K) {
 
 export const authService = {
   currentUser: service('currentUser'),
+  restore: async (signal?: AbortSignal): Promise<AuthenticatedUser | null> =>
+    (await invoke((requestId) => window.parkingDesktop.backend.restore(requestId), signal)).data,
+  logout: async (): Promise<void> => {
+    const result = await window.parkingDesktop.backend.logout()
+    if (!result.ok) throw new ApiRequestError(result.error)
+  },
   login: async (credentials: LoginRequest, signal?: AbortSignal): Promise<AuthenticatedUser> =>
     (
       await invoke(

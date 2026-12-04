@@ -19,6 +19,15 @@ export function LoginPage(): React.JSX.Element {
     <div className="auth-login">
       <h1 id="login-title">{routes.login.title}</h1>
       <p className="auth-login-description">{routes.login.description}</p>
+      {session.status === 'expired' && (
+        <p role="alert">Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.</p>
+      )}
+      {session.status === 'unavailable' && (
+        <p role="alert">
+          Chưa thể kiểm tra phiên vì không kết nối được máy chủ. Hãy thử đăng nhập lại khi kết nối
+          phục hồi.
+        </p>
+      )}
       <LoginForm available={available} />
       <section className="auth-connection" aria-label="Kết nối máy chủ">
         <div className="auth-connection-row">

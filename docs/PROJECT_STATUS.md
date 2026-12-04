@@ -2,7 +2,7 @@
 
 ## Current Phase / Current Task
 
-**Day 06 — Login Screen & Authentication Integration** đã triển khai và kiểm thử trên Windows với Spring Boot/PostgreSQL tạm ngày 04-12-2026. Day 07 là mốc tiếp theo theo [roadmap 2.0](DEVELOPMENT_PLAN.md).
+**Day 07 — Authentication, Session Management & Authorization** đang triển khai trên nhánh `feature/desktop-day-07-auth-authorization`. Day 06 đã kiểm thử trên Windows với Spring Boot/PostgreSQL tạm ngày 04-12-2026.
 
 ## Completed Tasks / Verified Results
 
@@ -17,6 +17,8 @@
 - **Day 05.** Đã đối chiếu route và DTO với Spring Boot, tích hợp host cấu hình trong Main, bridge đọc có giới hạn, TanStack Query, probe CSRF và nút kiểm tra trong Settings. Smoke Windows với fixture qua các trạng thái lỗi và phục hồi. Smoke thật và bản Windows unpacked xác minh probe 200 và `/me` trả 401 khi chưa đăng nhập. Xem [TESTING](TESTING.md).
 
 - **Day 06.** Login qua session cookie và CSRF đã qua các ca fixture trên Windows và Spring Boot thật trong bản local và unpacked. App xác minh `/me` rồi mới mở Dashboard. Reload document quay về Login, thao tác đọc nghiệp vụ yêu cầu phiên xác minh. Review độc lập đã giúp sửa race khi đổi hash và reset chế độ hiện mật khẩu. Kiểm thử Spring DEBUG xác nhận DTO đăng nhập và CSRF đã che dữ liệu. Xem [TESTING](TESTING.md).
+
+- **Day 07 (đang kiểm chứng).** Đã thêm xác minh `/me` khi tải document, trạng thái khởi tạo và mạng không khả dụng, logout có CSRF và xóa cookie cục bộ, xóa cache API, chặn kết quả request cũ, xử lý 401/403 riêng, route và Sidebar theo `ADMIN`/`USER`. Backend không có refresh token; cookie partition bộ nhớ không tạo đăng nhập bền vững. Xem [AUTHENTICATION](../desktop/docs/AUTHENTICATION.md) và [PERMISSIONS](PERMISSIONS.md).
 
 ## Modified Files
 
@@ -34,7 +36,7 @@ Day 06 thêm LoginPage, LoginForm, PasswordInput và AuthProvider/Store. Cập n
 
 ## Pending Tasks / Known Issues / Blockers
 
-- Các màn nghiệp vụ chưa gọi service đọc. Khôi phục phiên, hết phiên, logout, cập nhật CSRF khi cần và định tuyến theo vai trò thuộc Day 07. Kiểm tra ký mã, cài và gỡ bộ cài Windows thuộc Day 20.
+- Các màn nghiệp vụ chưa gọi service đọc. Day 07 đã qua smoke Electron Windows với HTTP fixture, nhưng chưa tích hợp Spring Boot thật hoặc kiểm bản đóng gói trong phiên hiện tại; chưa đánh dấu hoàn tất. Kiểm tra ký mã, cài và gỡ bộ cài Windows thuộc Day 20.
 - Contract check đang đỏ vì OpenAPI thiếu route mock chủ đơn. Đối chiếu [API_REFERENCE](API_REFERENCE.md) trước khi dùng generator cho Desktop.
 - Thiếu bằng chứng Wi-Fi/flash phần cứng. Không dùng thông tin đã lộ; không đọc hoặc commit cấu hình riêng tư.
 - Chưa kiểm thử trình đọc màn hình toàn diện. Showcase dùng dữ liệu minh họa và ký hiệu UI cục bộ, theo [Design System](../desktop/docs/DESIGN_SYSTEM.md).
@@ -52,4 +54,4 @@ Day 05 phát triển từ commit Day 04 `2d1c365`. Commit triển khai `95df3ff`
 
 Day 06 bắt đầu từ commit Day 05 `f36cd9f`. Commit triển khai `35c3cba` có trong [PR #6](https://github.com/tmonster37/desktop-app-pkst/pull/6), đang mở vào `feature/desktop-day-05-api-integration`.
 
-Day 07 sẽ quản lý hết phiên, restore/logout, cache theo phiên và quyền theo vai trò. Xem [handoff xác thực](../desktop/docs/AUTHENTICATION.md).
+Day 07 cần kiểm chứng logout/restore với Spring Boot thật và bản đóng gói trước khi bàn giao. Xem [handoff xác thực](../desktop/docs/AUTHENTICATION.md).

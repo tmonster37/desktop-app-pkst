@@ -1,5 +1,6 @@
 import { session, type IpcMainEvent, type IpcMainInvokeEvent, type WebContents } from 'electron'
 import { z } from 'zod'
+import { csrfResponse } from '../../shared/apiContracts'
 import { canSendLogin, isUsername, normalizeUsername } from '../../shared/authContract'
 import { apiOperations, type ApiOperation, type ApiResult } from '../../shared/apiTypes'
 import { createBackend } from './backend'
@@ -39,7 +40,9 @@ export function attachBackendIpc(
   const login = createLogin(send, () => backendSession.clearStorageData({ storages: ['cookies'] }))
   const pending = new Map<string, AbortController>()
   let loginPending = false
+  let logoutPending = false
   let authenticated = false
+  let generation = 0
 
   async function run<T>(
     id: string,
@@ -69,9 +72,58 @@ export function attachBackendIpc(
     }
     if (operation === 'probe') return run(requestId, (signal) => probe('probe', signal))
     if (!authenticated) return { ok: false, error: { kind: 'unauthorized', code: 'AUTH_REQUIRED' } }
+    const requestGeneration = generation
     const result = await run(requestId, (signal) => read(operation, signal))
-    if (!result.ok && result.error.kind === 'unauthorized') authenticated = false
+    if (requestGeneration !== generation) return { ok: false, error: { kind: 'cancelled' } }
+    if (!result.ok && result.error.kind === 'unauthorized') resetAuthentication()
     return result
+  })
+
+  contents.ipc.handle('backend:restore', async (event, ...args: unknown[]) => {
+    assertTrustedSender(event)
+    const [requestId] = args
+    if (args.length !== 1 || !isRequestId(requestId)) throw new Error('Invalid restore request')
+    if (authenticated || loginPending || logoutPending)
+      return { ok: false, error: { kind: 'conflict' } }
+    const requestGeneration = generation
+    const result = await run(requestId, (signal) => read('currentUser', signal))
+    if (requestGeneration !== generation) return { ok: false, error: { kind: 'cancelled' } }
+    if (!result.ok && result.error.kind === 'unauthorized')
+      return { ok: true, data: null, httpStatus: 200 }
+    if (result.ok && result.data.status !== 'ACTIVE') {
+      return { ok: false, error: { kind: 'unauthorized' } }
+    }
+    if (result.ok) authenticated = true
+    return result
+  })
+
+  contents.ipc.handle('backend:logout', async (event, ...args: unknown[]) => {
+    assertTrustedSender(event)
+    if (args.length !== 0) throw new Error('Unexpected arguments')
+    if (logoutPending) return { ok: false, error: { kind: 'conflict' } }
+    logoutPending = true
+    const wasAuthenticated = authenticated
+    resetAuthentication()
+    try {
+      let result: ApiResult<null> = { ok: true, data: null, httpStatus: 204 }
+      if (wasAuthenticated) {
+        const csrfResult = await send('/api/v1/auth/csrf')
+        if (!csrfResult.ok) result = csrfResult
+        else {
+          const csrf = csrfResponse.safeParse(csrfResult.data)
+          result = csrf.success
+            ? ((await send('/api/v1/auth/logout', {
+                method: 'POST',
+                csrf: csrf.data
+              })) as ApiResult<null>)
+            : { ok: false, error: { kind: 'invalid-response' } }
+        }
+      }
+      await backendSession.clearStorageData({ storages: ['cookies'] })
+      return result
+    } finally {
+      logoutPending = false
+    }
   })
 
   contents.ipc.handle('backend:login', async (event, ...args: unknown[]) => {
@@ -85,14 +137,19 @@ export function attachBackendIpc(
     if (config.state !== 'configured' || !canSendLogin(config.baseUrl)) {
       return { ok: false, error: { kind: 'configuration' } }
     }
-    if (loginPending || authenticated) return { ok: false, error: { kind: 'conflict' } }
+    if (loginPending || logoutPending || authenticated)
+      return { ok: false, error: { kind: 'conflict' } }
 
     loginPending = true
+    const requestGeneration = generation
     try {
       return await run(requestId, async (signal) => {
         const result = await login(parsed.data, signal)
-        authenticated = result.ok && !signal.aborted
-        return signal.aborted ? { ok: false, error: { kind: 'cancelled' } } : result
+        if (requestGeneration !== generation || signal.aborted) {
+          return { ok: false, error: { kind: 'cancelled' } }
+        }
+        authenticated = result.ok
+        return result
       })
     } finally {
       loginPending = false
@@ -110,6 +167,7 @@ export function attachBackendIpc(
   })
 
   function resetAuthentication(): void {
+    generation++
     authenticated = false
     for (const controller of pending.values()) controller.abort()
   }

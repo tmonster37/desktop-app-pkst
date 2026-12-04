@@ -48,6 +48,8 @@ export type BackendCheck =
 
 export type BackendBridge = {
   getConfig(): Promise<ApiConfig>
+  restore(requestId: string): Promise<ApiResult<AuthenticatedUser | null>>
+  logout(): Promise<ApiResult<null>>
   read<K extends ApiOperation>(operation: K, requestId: string): Promise<ApiResult<BackendData[K]>>
   login(credentials: LoginRequest, requestId: string): Promise<ApiResult<AuthenticatedUser>>
   cancel(requestId: string): void
