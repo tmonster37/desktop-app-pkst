@@ -25,6 +25,7 @@ const { createBackend } = await import('../src/main/api/backend.ts')
 const { createLogin } = await import('../src/main/api/login.ts')
 const { canSendLogin } = await import('../src/shared/authContract.ts')
 const { canAccessRoute } = await import('../src/shared/routePermissions.ts')
+const { occupancyMetrics } = await import('../src/renderer/src/pages/dashboardMetrics.ts')
 
 test('admin routes are hidden from USER and available to ADMIN', () => {
   for (const path of ['/users', '/devices', '/logs']) {
@@ -258,4 +259,38 @@ test('renderer expires session on 401 but keeps it on 403', async () => {
   } finally {
     globalThis.window = previousWindow
   }
+})
+
+test('dashboard occupancy excludes unknown and inconsistent readings', () => {
+  const occupied = { slotId: 'S1', state: 'OCCUPIED', reportedState: 'OCCUPIED', reportedAt: null }
+  const free = { slotId: 'S2', state: 'FREE', reportedState: 'FREE', reportedAt: null }
+  const unknown = { ...free, state: 'UNKNOWN', reportedState: 'UNKNOWN' }
+  const base = {
+    capacity: 2,
+    occupiedCount: 1,
+    freeCount: 1,
+    unknownCount: 0,
+    openSessionCount: 1,
+    admissionAvailable: 1,
+    stale: false,
+    updatedAt: null,
+    serverTime: '2026-12-04T00:00:00Z',
+    slots: [occupied, free]
+  }
+  assert.deepEqual(occupancyMetrics(base), { total: 2, rate: 50 })
+  assert.equal(occupancyMetrics({ ...base, stale: true }).rate, null)
+  assert.equal(
+    occupancyMetrics({
+      ...base,
+      freeCount: 0,
+      unknownCount: 1,
+      slots: [occupied, unknown]
+    }).rate,
+    null
+  )
+  assert.equal(occupancyMetrics({ ...base, freeCount: 2 }), null)
+  assert.deepEqual(
+    occupancyMetrics({ ...base, capacity: 0, freeCount: 0, occupiedCount: 0, slots: [] }),
+    { total: 0, rate: null }
+  )
 })

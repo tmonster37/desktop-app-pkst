@@ -58,6 +58,8 @@ export async function startLoginFixture() {
   let logouts = 0
   let cookieSeen = false
   let rejectedPaths = 0
+  let occupancyReads = 0
+  let deviceOffline = false
   const server = createServer(async (request, response) => {
     response.setHeader('Content-Type', 'application/json')
     const cookies = request.headers.cookie ?? ''
@@ -83,6 +85,41 @@ export async function startLoginFixture() {
       }
       verified++
       return json(200, user)
+    }
+    if (cookies.includes('JSESSIONID=fixture-authenticated')) {
+      if (request.url === '/api/v1/parking/occupancy') {
+        occupancyReads++
+        return json(200, {
+          capacity: 2,
+          occupiedCount: 1,
+          freeCount: 0,
+          unknownCount: 1,
+          openSessionCount: 1,
+          admissionAvailable: null,
+          stale: true,
+          updatedAt: null,
+          serverTime: '2026-12-04T04:00:00Z',
+          slots: [
+            { slotId: 'S1', state: 'OCCUPIED', reportedState: 'OCCUPIED', reportedAt: null },
+            { slotId: 'S2', state: 'UNKNOWN', reportedState: 'FREE', reportedAt: null }
+          ]
+        })
+      }
+      if (request.url === '/api/v1/devices/summary') {
+        if (deviceOffline) return json(503, { code: 'DEVICE_UNAVAILABLE' })
+        return json(200, {
+          code: 'ESP32-01',
+          status: 'OFFLINE',
+          lastSeenAt: null,
+          serverTime: '2026-12-04T04:00:00Z'
+        })
+      }
+      if (
+        request.url === '/api/v1/cards?effectiveStatus=ACTIVE&size=1' ||
+        request.url === '/api/v1/parking/sessions'
+      ) {
+        return json(200, { items: [], page: 0, size: 20, totalElements: 0, totalPages: 0 })
+      }
     }
     if (request.url === '/api/v1/auth/logout' && request.method === 'POST') {
       if (
@@ -153,6 +190,12 @@ export async function startLoginFixture() {
     },
     get rejectedPaths() {
       return rejectedPaths
+    },
+    get occupancyReads() {
+      return occupancyReads
+    },
+    setDeviceOffline: (next) => {
+      deviceOffline = next
     },
     setMode: (next) => {
       mode = next

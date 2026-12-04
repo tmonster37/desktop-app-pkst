@@ -7,6 +7,7 @@ export const apiOperations = [
   'occupancy',
   'parkingSessions',
   'cards',
+  'activeCardCount',
   'users',
   'deviceSummary',
   'devices',

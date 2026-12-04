@@ -6,7 +6,7 @@
 
 Desktop mở màn hình đăng nhập trước. Sau khi Spring Boot xác minh phiên, Desktop mở Tổng quan với thanh bên, theme và các màn hình nền tảng. Xem [layout](docs/APP_LAYOUT.md), [routing](docs/ROUTING.md) và [tiến độ](../docs/PROJECT_STATUS.md).
 
-Phiên dùng cookie trong bộ nhớ Electron Main. Reload xác minh lại `/me`; mở ứng dụng mới cần đăng nhập lại. Menu và route quản trị dựa trên role backend; xem [xác thực](docs/AUTHENTICATION.md) và [ma trận quyền](../docs/PERMISSIONS.md). Day 07 chưa kiểm chứng với Spring Boot thật và bản đóng gói trong phiên này.
+Phiên dùng cookie trong bộ nhớ Electron Main. Reload xác minh lại `/me`; mở ứng dụng mới cần đăng nhập lại. Menu và route quản trị dựa trên role backend; xem [xác thực](docs/AUTHENTICATION.md) và [ma trận quyền](../docs/PERMISSIONS.md). Day 07 đã kiểm chứng với Spring Boot thật và bản Windows unpacked; xem [bằng chứng](../docs/TESTING.md).
 
 ## Cấu trúc
 
@@ -36,3 +36,6 @@ Dùng `PARKING_API_BASE_URL=http://127.0.0.1:3000` khi chạy qua Compose. Màn 
 ## Hệ thống Web hiện tại
 
 Xem [README gốc](../README.md). Repository có `scripts/start-local.ps1` cho Windows hoặc `compose.yaml` cho Docker. Ngày 2026-12-03, Docker Compose đã build và chạy cả bốn service; Web tại `http://localhost:3000` trả HTTP 200. Đường chạy local không dùng Docker vẫn cần Maven Wrapper hợp lệ hoặc Maven cài sẵn.
+## Dashboard Day 08
+
+Dashboard dùng dữ liệu Spring Boot cho chỗ đỗ, thẻ RFID còn hiệu lực, trạng thái thiết bị và hoạt động theo vai trò. Xem [kiến trúc, mapping KPI và giới hạn](docs/DASHBOARD.md).

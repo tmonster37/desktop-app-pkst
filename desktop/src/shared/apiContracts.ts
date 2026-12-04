@@ -153,6 +153,7 @@ export const backendSchemas = {
   occupancy,
   parkingSessions: page(parkingSession),
   cards: page(card),
+  activeCardCount: z.object({ totalElements: count }).transform((result) => result.totalElements),
   users: page(user),
   deviceSummary: device,
   devices: z.array(
