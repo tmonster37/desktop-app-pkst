@@ -1,9 +1,10 @@
-import { ChevronRight, PanelLeft, Unplug, UserRound } from 'lucide-react'
+import { ChevronRight, PanelLeft, UserRound } from 'lucide-react'
 import { Link } from 'react-router'
 import { Button } from '../components/ui/Controls'
 import { ThemeToggle } from '../components/ui/ThemeToggle'
 import { routes } from '../routes/routeConfig'
-import { backendStatus, type LayoutContext } from './layoutPreferences'
+import { BackendStatus } from '../components/BackendStatus'
+import type { LayoutContext } from './layoutPreferences'
 
 export function Header({
   current,
@@ -44,10 +45,7 @@ export function Header({
         </nav>
       </div>
       <div className="shell-topbar-actions">
-        <span className="shell-connection">
-          <Unplug size={15} aria-hidden="true" />
-          <span>Backend: {backendStatus}</span>
-        </span>
+        <BackendStatus status={layout.backend.status} announce />
         <ThemeToggle idPrefix="header-theme" value={layout.theme} onChange={layout.setTheme} />
         <Button variant="ghost" size="sm" disabled icon={<UserRound size={17} />}>
           Chưa đăng nhập

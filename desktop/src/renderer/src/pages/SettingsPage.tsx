@@ -1,9 +1,10 @@
 import { useOutletContext } from 'react-router'
-import { Card, Badge } from '../components/ui/Display'
+import { Card } from '../components/ui/Display'
 import { PageHeader } from '../components/ui/Extras'
 import { ThemeToggle } from '../components/ui/ThemeToggle'
-import { backendStatus, type LayoutContext } from '../layout/layoutPreferences'
+import type { LayoutContext } from '../layout/layoutPreferences'
 import { routes } from '../routes/routeConfig'
+import { BackendConnectionCard } from './BackendConnectionCard'
 
 export function SettingsPage(): React.JSX.Element {
   const layout = useOutletContext<LayoutContext>()
@@ -32,6 +33,7 @@ export function SettingsPage(): React.JSX.Element {
           />
         </div>
       </Card>
+      <BackendConnectionCard connection={layout.backend} />
       <Card title="Thông tin ứng dụng">
         <dl className="shell-settings-info">
           <div>
@@ -41,12 +43,6 @@ export function SettingsPage(): React.JSX.Element {
           <div>
             <dt>Môi trường</dt>
             <dd>{import.meta.env.DEV ? 'Phát triển' : 'Ứng dụng cục bộ'}</dd>
-          </div>
-          <div>
-            <dt>Backend</dt>
-            <dd>
-              <Badge tone="neutral">{backendStatus}</Badge>
-            </dd>
           </div>
         </dl>
       </Card>

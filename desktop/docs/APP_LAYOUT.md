@@ -19,6 +19,6 @@ Workspace dùng grid với hàng header, vùng cuộn nội dung và status bar.
 
 Header và Settings dùng chung ThemeToggle và hook Day 03. Lựa chọn theme và sidebar lưu cục bộ dưới khóa `main-parking-theme` và `main-parking-sidebar`. Không có dữ liệu xác thực trong các khóa này. Phiên bản lấy từ `parkingDesktop.getAppVersion()`, fallback hiển thị chưa rõ.
 
-Day 04 hiển thị **Backend: Chưa cấu hình** vì chưa có cấu hình kết nối trong UI. Khi triển khai Day 05, dùng **Chưa kết nối** khi đã cấu hình nhưng chưa kết nối được, **Đã kết nối** khi có phản hồi xác nhận và **Chưa rõ** khi không có đủ dữ kiện. Thanh trạng thái hiện mô tả ứng dụng cục bộ, không gọi backend.
+Từ Day 05, Header, Status Bar, Tổng quan và Settings chia sẻ kết quả từ [probe backend](API_INTEGRATION.md). Cấu hình thiếu hiển thị **Chưa cấu hình**. **Đã kết nối** yêu cầu phản hồi đúng schema của API.
 
-Showcase dev dùng chung khung ứng dụng. MainLayout vẫn dùng Card, Badge, EmptyState, Button, PageHeader, ThemeToggle và CSS tokens Day 03. Day 05 sẽ nối client API vào từng tính năng thông qua các lớp đã tách, đồng thời giữ UI preferences độc lập với trạng thái máy chủ.
+Showcase dev dùng chung khung ứng dụng. MainLayout vẫn dùng Card, Badge, EmptyState, Button, PageHeader, ThemeToggle và CSS tokens Day 03. Các trang nghiệp vụ sẽ gọi các service đã xác minh theo từng mốc của roadmap. UI preferences và trạng thái máy chủ được quản lý độc lập.
