@@ -2,7 +2,7 @@
 
 ## Current Phase / Current Task
 
-Giai đoạn nền tảng. **Day 04 — Application Layout and Routing** đã triển khai và kiểm thử trên Electron Windows ngày 04-12-2026. Day 05 là mốc tiếp theo theo [roadmap 2.0](DEVELOPMENT_PLAN.md).
+**Day 05 — Backend API Client & Integration** đã triển khai và kiểm thử với Spring Boot/PostgreSQL tạm trên Windows ngày 04-12-2026. Day 06 là mốc tiếp theo theo [roadmap 2.0](DEVELOPMENT_PLAN.md).
 
 ## Completed Tasks / Verified Results
 
@@ -14,6 +14,8 @@ Giai đoạn nền tảng. **Day 04 — Application Layout and Routing** đã tr
 - **Day 03.** Đã xác minh lại smoke Day 02 trước khi làm. Hoàn thành semantic tokens, theme Sáng/Tối/Hệ thống với lưu cục bộ, 12 component P0, 8 component P1 và Showcase dev tách khỏi bản mặc định. Build, lint và smoke Windows có bằng chứng trong [TESTING](TESTING.md). Review độc lập xác nhận ranh giới Electron và nêu hai điểm đã sửa ở theme root và màu hover Danger.
 - **Day 04.** HashRouter, MainLayout, AuthLayout, menu theo nhóm, các placeholder, Settings và trạng thái kết nối đã qua smoke test Windows. Review độc lập phát hiện và đã sửa đồng bộ active menu/breadcrumb với URL mã hóa. Đã xác minh lại smoke bảo mật Day 02, Showcase Day 03 và routing cơ bản từ bản Windows unpacked. Xem [TESTING](TESTING.md).
 
+- **Day 05.** Đã đối chiếu route và DTO với Spring Boot, tích hợp host cấu hình trong Main, bridge đọc có giới hạn, TanStack Query, probe CSRF và nút kiểm tra trong Settings. Smoke Windows với fixture qua các trạng thái lỗi và phục hồi. Smoke thật và bản Windows unpacked xác minh probe 200 và `/me` trả 401 khi chưa đăng nhập. Xem [TESTING](TESTING.md).
+
 ## Modified Files
 
 Cập nhật main, preload, renderer, metadata ứng dụng, cấu hình Electron Builder và smoke test trong `desktop/`. Cập nhật hướng dẫn chạy, kiến trúc và bằng chứng kiểm thử. Nhánh `feature/desktop-day-02` bắt đầu từ commit tài liệu `19047c5`.
@@ -24,9 +26,11 @@ Day 03 thay đổi renderer Desktop và thêm smoke script riêng. Cập nhật 
 
 Day 04 dùng nhánh `feature/desktop-day-04-layout-routing` từ commit merge Day 03 `3950593`. Thay đổi tập trung vào `desktop/src/renderer`, manifest/lockfile Desktop, smoke scripts và tài liệu [layout](../desktop/docs/APP_LAYOUT.md), [routing](../desktop/docs/ROUTING.md).
 
+Day 05 thêm `desktop/src/main/api`, `src/shared`, preload bridge, `src/renderer/src/api`, thẻ kết nối và smoke scripts. Đã cập nhật [hướng dẫn tích hợp](../desktop/docs/API_INTEGRATION.md), [API Reference](API_REFERENCE.md), kiến trúc và ADR 006.
+
 ## Pending Tasks / Known Issues / Blockers
 
-- Chưa có client API, đăng nhập và dữ liệu nghiệp vụ Desktop. Kiểm tra ký mã, cài và gỡ bộ cài Windows thuộc Day 20.
+- Chưa có đăng nhập Desktop và các màn nghiệp vụ chưa gọi service đọc. Luồng session theo vai trò và CSRF cho mutation thuộc Day 06–07. Kiểm tra ký mã, cài và gỡ bộ cài Windows thuộc Day 20.
 - Contract check đang đỏ vì OpenAPI thiếu route mock chủ đơn. Đối chiếu [API_REFERENCE](API_REFERENCE.md) trước khi dùng generator cho Desktop.
 - Thiếu bằng chứng Wi-Fi/flash phần cứng. Không dùng thông tin đã lộ; không đọc hoặc commit cấu hình riêng tư.
 - Chưa kiểm thử trình đọc màn hình toàn diện. Showcase dùng dữ liệu minh họa và ký hiệu UI cục bộ, theo [Design System](../desktop/docs/DESIGN_SYSTEM.md).
@@ -40,4 +44,4 @@ PR #2 lấy `docs/agent-context` làm đích để review phần tăng thêm c�
 
 [PR #4](https://github.com/tmonster37/desktop-app-pkst/pull/4) chứa commit triển khai Day 04 1bd2ee7 và đang mở để review vào feature/desktop-day-02.
 
-Trước Day 05, đối chiếu session/CSRF và hợp đồng lỗi của backend với bản Electron local. Giữ server state độc lập với theme và sidebar. Chỉ đổi trạng thái backend khi có bằng chứng từ client.
+Day 05 phát triển từ commit Day 04 `2d1c365`. Day 06 dùng [hợp đồng đã xác minh](../desktop/docs/API_INTEGRATION.md) cho Login. Thêm thao tác login có validate input trong Main, gửi CSRF theo đúng session và xử lý mật khẩu trong phạm vi request. Sau khi đăng nhập thành công, đổi scope cache theo phiên trước khi nối dữ liệu nghiệp vụ.

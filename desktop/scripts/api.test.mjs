@@ -1,0 +1,170 @@
+import assert from 'node:assert/strict'
+import { once } from 'node:events'
+import { createServer } from 'node:http'
+import { registerHooks } from 'node:module'
+import { after, before, test } from 'node:test'
+import { QueryClient } from '@tanstack/react-query'
+
+// Run the actual TS modules with Node, resolving extensionless Vite imports.
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (
+      context.parentURL?.endsWith('.ts') &&
+      /^\.\.?\//.test(specifier) &&
+      !/\.[a-z]+$/i.test(specifier)
+    ) {
+      return nextResolve(specifier + '.ts', context)
+    }
+    return nextResolve(specifier, context)
+  }
+})
+const { createHttpClient } = await import('../src/main/api/client.ts')
+const { readApiConfig } = await import('../src/main/api/config.ts')
+const { backendSchemas } = await import('../src/shared/apiContracts.ts')
+const { createBackend } = await import('../src/main/api/backend.ts')
+const { ApiRequestError } = await import('../src/renderer/src/api/services.ts')
+const { queryDefaults } = await import('../src/renderer/src/api/queryDefaults.ts')
+
+let mode = 'success'
+let hits = 0
+let origin
+const server = createServer((req, res) => {
+  hits++
+  assert.equal(req.headers.accept, 'application/json')
+  if (mode === 'slow') return
+  if (mode === 'redirect') return res.writeHead(302, { Location: '/never-follow' }).end()
+  if (mode === 'empty') return res.writeHead(204).end()
+  res.setHeader('Content-Type', 'application/json')
+  if (typeof mode === 'number') {
+    return res
+      .writeHead(mode)
+      .end(JSON.stringify({ code: 'TEST_ERROR', message: 'private detail' }))
+  }
+  if (mode === 'invalid') return res.end('{}')
+  res.end(
+    JSON.stringify({ headerName: 'X-CSRF-TOKEN', token: 'a43d621e-da7f-4cb4-891d-b7eac482f493' })
+  )
+})
+
+before(async () => {
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  origin = 'http://127.0.0.1:' + server.address().port
+})
+after(() => {
+  server.closeAllConnections()
+  server.close()
+})
+
+test('config normalizes origins and rejects unsafe input', () => {
+  assert.deepEqual(readApiConfig(origin + '/', '1000', false), {
+    state: 'configured',
+    baseUrl: origin,
+    timeoutMs: 1000
+  })
+  assert.equal(readApiConfig('', '', false).state, 'missing')
+  for (const url of [
+    'file:///tmp/a',
+    'https://user:secret@backend.test',
+    'https://backend.test/a',
+    'http://backend.test',
+    'http://127.evil.example',
+    'https://backend.test?'
+  ]) {
+    assert.equal(readApiConfig(url, '', true).state, 'invalid')
+  }
+  assert.equal(readApiConfig('http://192.168.1.10:8080', '', true).state, 'configured')
+  assert.equal(readApiConfig('http://192.168.1.10:8080', '', false).state, 'invalid')
+  assert.equal(readApiConfig('https://parking.example', '0', false).state, 'invalid')
+})
+
+test('HTTP fixture validates probe, status codes, 204, recovery and redirect block', async () => {
+  const config = readApiConfig(origin, '1000', false)
+  const send = createHttpClient(config, fetch)
+  const backend = createBackend(send)
+  mode = 'success'
+  const connected = await backend('probe')
+  assert.deepEqual(connected.data, null)
+  assert.equal(connected.httpStatus, 200)
+  assert.doesNotMatch(JSON.stringify(connected), /a43d621e-da7f-4cb4-891d-b7eac482f493/)
+  mode = 'empty'
+  assert.deepEqual(await send('/empty'), { ok: true, data: null, httpStatus: 204 })
+  for (const [status, kind] of [
+    [400, 'invalid-request'],
+    [401, 'unauthorized'],
+    [403, 'forbidden'],
+    [404, 'not-found'],
+    [409, 'conflict'],
+    [429, 'rate-limited'],
+    [500, 'server'],
+    [503, 'unavailable']
+  ]) {
+    mode = status
+    const result = await backend('probe')
+    assert.deepEqual(result.error, { kind, httpStatus: status, code: 'TEST_ERROR' })
+  }
+  mode = 'invalid'
+  assert.equal((await backend('probe')).error.kind, 'invalid-response')
+  mode = 'redirect'
+  const beforeRedirect = hits
+  assert.equal((await backend('probe')).error.kind, 'invalid-response')
+  assert.equal(hits, beforeRedirect + 1)
+  mode = 'success'
+  assert.equal((await backend('probe')).ok, true)
+})
+
+test('request timeout, abort and network failure are distinct', async () => {
+  mode = 'slow'
+  const config = readApiConfig(origin, '250', false)
+  const send = createHttpClient(config, fetch)
+  assert.equal((await send('/slow')).error.kind, 'timeout')
+  const abort = new AbortController()
+  const pending = send('/slow', { signal: abort.signal })
+  abort.abort()
+  assert.equal((await pending).error.kind, 'cancelled')
+  const disconnected = createHttpClient(config, async () => {
+    throw new TypeError('private error')
+  })
+  assert.deepEqual((await disconnected('/')).error, { kind: 'network' })
+})
+
+test('valid exceptional payment receipt retains nullable provider values', () => {
+  const item = {
+    id: '00000000-0000-0000-0000-000000000001',
+    provider: 'payos',
+    transactionRef: null,
+    orderId: null,
+    providerOrderCode: -1,
+    amountVnd: null,
+    currency: null,
+    paidAt: null,
+    processingStatus: 'UNMATCHED',
+    receivedAt: '2026-12-04T04:00:00Z'
+  }
+  assert.deepEqual(
+    backendSchemas.paymentReceipts.parse({
+      items: [item],
+      page: 0,
+      size: 20,
+      totalElements: 1,
+      totalPages: 1
+    }).items,
+    [item]
+  )
+})
+
+test('query cache shares fresh results and never retries authorization errors', async () => {
+  const queryClient = new QueryClient({ defaultOptions: queryDefaults })
+  let requests = 0
+  const run = { queryKey: ['api', 'test'], queryFn: async () => ++requests }
+  assert.deepEqual(
+    await Promise.all([queryClient.fetchQuery(run), queryClient.fetchQuery(run)]),
+    [1, 1]
+  )
+  assert.equal(await queryClient.fetchQuery(run), 1)
+  assert.equal(queryDefaults.queries.retry(0, new ApiRequestError({ kind: 'unauthorized' })), false)
+  assert.equal(queryDefaults.queries.retry(0, new ApiRequestError({ kind: 'network' })), true)
+  assert.equal(queryDefaults.queries.retry(1, new ApiRequestError({ kind: 'network' })), false)
+  assert.equal(queryDefaults.mutations.retry, false)
+  queryClient.clear()
+})

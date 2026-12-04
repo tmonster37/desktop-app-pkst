@@ -41,6 +41,7 @@ app.once('browser-window-created', (_, window) => {
         (async () => ({
           heading: document.querySelector('h1')?.textContent,
           bridge: Object.keys(window.parkingDesktop),
+          backendBridge: Object.keys(window.parkingDesktop.backend),
           rawElectron: typeof window.electron,
           nodeRequire: typeof window.require,
           version: await window.parkingDesktop.getAppVersion(),
@@ -48,7 +49,8 @@ app.once('browser-window-created', (_, window) => {
         }))()
       `)
       assert.equal(state.heading, 'Tổng quan')
-      assert.deepEqual(state.bridge, ['getAppVersion'])
+      assert.deepEqual(state.bridge.sort(), ['backend', 'getAppVersion'])
+      assert.deepEqual(state.backendBridge.sort(), ['cancel', 'getConfig', 'read'])
       assert.equal(state.rawElectron, 'undefined')
       assert.equal(state.nodeRequire, 'undefined')
       assert.equal(state.version, app.getVersion())

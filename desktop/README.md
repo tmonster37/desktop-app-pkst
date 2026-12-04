@@ -27,6 +27,10 @@ Sau khi build, chạy `npm.cmd exec -- electron scripts/smoke.mjs` để kiểm 
 
 Ở chế độ phát triển, chọn **Phát triển → Bộ giao diện** trong thanh bên để mở Component Showcase. Xem [Design System](docs/DESIGN_SYSTEM.md) và [kiểm thử](../docs/TESTING.md).
 
+## Kết nối Spring Boot
+
+Dùng `PARKING_API_BASE_URL=http://127.0.0.1:3000` khi chạy qua Compose, rồi mở **Cài đặt → Kết nối backend**. Xem [cách cấu hình và kiểm thử API](docs/API_INTEGRATION.md).
+
 ## Hệ thống Web hiện tại
 
 Xem [README gốc](../README.md). Repository có `scripts/start-local.ps1` cho Windows hoặc `compose.yaml` cho Docker. Ngày 2026-12-03, Docker Compose đã build và chạy cả bốn service; Web tại `http://localhost:3000` trả HTTP 200. Đường chạy local không dùng Docker vẫn cần Maven Wrapper hợp lệ hoặc Maven cài sẵn.

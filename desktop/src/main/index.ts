@@ -1,4 +1,5 @@
-import { app, BrowserWindow } from 'electron'
+import { app, BrowserWindow, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
+import { attachBackendIpc } from './api/ipc'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
@@ -39,14 +40,18 @@ function createWindow(): void {
   contents.on('will-navigate', (event) => event.preventDefault())
   contents.on('will-redirect', (event) => event.preventDefault())
 
-  contents.ipc.handle('app:get-version', (event, ...args: unknown[]) => {
+  const assertTrustedSender = (event: IpcMainEvent | IpcMainInvokeEvent): void => {
     const frame = event.senderFrame
     if (!frame || frame !== contents.mainFrame || frame.url.split('#')[0] !== rendererUrl) {
       throw new Error('Untrusted sender')
     }
+  }
+  contents.ipc.handle('app:get-version', (event, ...args: unknown[]) => {
+    assertTrustedSender(event)
     if (args.length !== 0) throw new Error('Unexpected arguments')
     return app.getVersion()
   })
+  attachBackendIpc(contents, assertTrustedSender)
 
   mainWindow.once('ready-to-show', () => mainWindow.show())
 

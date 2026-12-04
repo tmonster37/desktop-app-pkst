@@ -284,6 +284,10 @@
   width: 20px;
   height: 20px;
 }
+.shell-api-address {
+  overflow-wrap: anywhere;
+}
+
 .shell-settings-info {
   margin: 0;
   display: grid;
