@@ -74,7 +74,7 @@ export const parkingService = {
   occupancy: service('occupancy'),
   sessions: service('parkingSessions')
 }
-export const cardService = { list: service('cards') }
+export const cardService = { list: service('cards'), activeCount: service('activeCardCount') }
 export const userService = { list: service('users') }
 export const deviceService = { summary: service('deviceSummary'), list: service('devices') }
 export const transactionService = {

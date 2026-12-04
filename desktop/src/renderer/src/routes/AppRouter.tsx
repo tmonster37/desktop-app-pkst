@@ -8,7 +8,8 @@ import { MainLayout } from '../layout/MainLayout'
 import { SettingsPage } from '../pages/SettingsPage'
 import { LoginPage } from '../pages/LoginPage'
 import { ErrorPage } from '../pages/UtilityPages'
-import { DashboardPage, FeaturePage } from '../pages/WorkspacePages'
+import { FeaturePage } from '../pages/WorkspacePages'
+import { DashboardPage } from '../pages/DashboardPage'
 import { canAccessRoute, featurePages, routes } from './routeConfig'
 
 const Showcase = import.meta.env.DEV ? lazy(() => import('../ComponentShowcase')) : null

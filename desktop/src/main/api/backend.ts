@@ -9,6 +9,7 @@ const endpoints: Record<ApiOperation, string> = {
   occupancy: '/parking/occupancy',
   parkingSessions: '/parking/sessions',
   cards: '/cards',
+  activeCardCount: '/cards?effectiveStatus=ACTIVE&size=1',
   users: '/admin/users',
   deviceSummary: '/devices/summary',
   devices: '/admin/devices',
