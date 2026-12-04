@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { HashRouter, Navigate, Outlet, Route, Routes } from 'react-router'
+import { HashRouter, Navigate, Outlet, Route, Routes, useOutletContext } from 'react-router'
 import { useAuth } from '../auth/authStore'
 import { LoadingSpinner } from '../components/ui/Controls'
 import type { useTheme } from '../components/ui/useTheme'
@@ -10,6 +10,7 @@ import { LoginPage } from '../pages/LoginPage'
 import { ErrorPage } from '../pages/UtilityPages'
 import { FeaturePage } from '../pages/WorkspacePages'
 import { DashboardPage } from '../pages/DashboardPage'
+import { ParkingPage } from '../pages/parking/ParkingPage'
 import { canAccessRoute, featurePages, routes } from './routeConfig'
 
 const Showcase = import.meta.env.DEV ? lazy(() => import('../ComponentShowcase')) : null
@@ -27,8 +28,9 @@ function RequireSession(): React.JSX.Element {
 
 function RequireRole({ path }: { path: string }): React.JSX.Element {
   const { session } = useAuth()
+  const layout = useOutletContext()
   return session.status === 'authenticated' && canAccessRoute(path, session.user.role) ? (
-    <Outlet />
+    <Outlet context={layout} />
   ) : (
     <Navigate to={routes.forbidden.path} replace />
   )
@@ -47,7 +49,12 @@ export function AppRouter({ theme }: { theme: ReturnType<typeof useTheme> }): Re
             <Route path={routes.dashboard.path} element={<DashboardPage />} />
             {featurePages.map((route) => (
               <Route key={route.path} element={<RequireRole path={route.path} />}>
-                <Route path={route.path} element={<FeaturePage route={route} />} />
+                <Route
+                  path={route.path}
+                  element={
+                    route === routes.parking ? <ParkingPage /> : <FeaturePage route={route} />
+                  }
+                />
               </Route>
             ))}
             <Route path={routes.settings.path} element={<SettingsPage />} />

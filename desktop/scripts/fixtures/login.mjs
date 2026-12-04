@@ -61,6 +61,7 @@ export async function startLoginFixture() {
   let occupancyReads = 0
   let deviceOffline = false
   let dashboardOffline = false
+  let parkingMode = 'default'
   const server = createServer(async (request, response) => {
     response.setHeader('Content-Type', 'application/json')
     const cookies = request.headers.cookie ?? ''
@@ -91,20 +92,31 @@ export async function startLoginFixture() {
       if (request.url === '/api/v1/parking/occupancy') {
         occupancyReads++
         if (dashboardOffline) return request.socket.destroy()
+        if (parkingMode === 'forbidden') return json(403, { code: 'FORBIDDEN' })
+        if (parkingMode === 'invalid') return json(200, { capacity: 3 })
+        if (parkingMode === 'timeout') return
+        const now = new Date().toISOString()
+        const slots =
+          parkingMode === 'empty'
+            ? []
+            : [
+                { slotId: 'S1', state: 'OCCUPIED', reportedState: 'OCCUPIED', reportedAt: now },
+                { slotId: 'S2', state: 'UNKNOWN', reportedState: 'FREE', reportedAt: now }
+              ]
+        if (parkingMode === 'expanded') {
+          slots.push({ slotId: 'S-17', state: 'FREE', reportedState: 'FREE', reportedAt: now })
+        }
         return json(200, {
-          capacity: 2,
-          occupiedCount: 1,
-          freeCount: 0,
-          unknownCount: 1,
-          openSessionCount: 1,
+          capacity: slots.length,
+          occupiedCount: slots.filter((slot) => slot.state === 'OCCUPIED').length,
+          freeCount: slots.filter((slot) => slot.state === 'FREE').length,
+          unknownCount: slots.filter((slot) => slot.state === 'UNKNOWN').length,
+          openSessionCount: slots.length ? 1 : 0,
           admissionAvailable: null,
-          stale: true,
-          updatedAt: null,
-          serverTime: '2026-12-04T04:00:00Z',
-          slots: [
-            { slotId: 'S1', state: 'OCCUPIED', reportedState: 'OCCUPIED', reportedAt: null },
-            { slotId: 'S2', state: 'UNKNOWN', reportedState: 'FREE', reportedAt: null }
-          ]
+          stale: false,
+          updatedAt: slots.length ? now : null,
+          serverTime: now,
+          slots
         })
       }
       if (request.url === '/api/v1/devices/summary') {
@@ -197,6 +209,9 @@ export async function startLoginFixture() {
     },
     get occupancyReads() {
       return occupancyReads
+    },
+    setParkingMode: (next) => {
+      parkingMode = next
     },
     setDeviceOffline: (next) => {
       deviceOffline = next

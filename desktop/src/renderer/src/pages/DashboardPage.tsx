@@ -8,7 +8,8 @@ import { Badge, Card, EmptyState, ErrorState, StatCard } from '../components/ui/
 import { DataTable } from '../components/ui/DataTable'
 import { PageHeader } from '../components/ui/Extras'
 import type { BackendData } from '../../../shared/apiContracts'
-import { occupancyMetrics } from './dashboardMetrics'
+import { occupancyMetrics, occupancySnapshot } from './dashboardMetrics'
+import { useParkingOccupancy } from '../api/useParkingOccupancy'
 import type { LayoutContext } from '../layout/layoutPreferences'
 import { canAccessRoute, routes } from '../routes/routeConfig'
 import { OccupancyChart } from './OccupancyChart'
@@ -112,11 +113,7 @@ export function DashboardPage(): React.JSX.Element {
   const scope = backend.config?.baseUrl
   const enabled = Boolean(user && scope)
   const isAdmin = user?.role === 'ADMIN'
-  const occupancy = useQuery({
-    queryKey: ['api', scope, 'occupancy', user?.id],
-    queryFn: ({ signal }) => parkingService.occupancy(signal),
-    enabled
-  })
+  const occupancy = useParkingOccupancy(scope)
   const device = useQuery({
     queryKey: ['api', scope, 'deviceSummary', user?.id],
     queryFn: ({ signal }) => deviceService.summary(signal),
@@ -192,7 +189,11 @@ export function DashboardPage(): React.JSX.Element {
         </Card>
       ) : (
         <OccupancySection
-          data={occupancy.isError ? undefined : occupancy.data}
+          data={
+            occupancy.isError || !occupancy.data
+              ? undefined
+              : occupancySnapshot(occupancy.data, occupancy.isStale)
+          }
           updatedAt={occupancy.dataUpdatedAt}
           retry={() => void occupancy.refetch()}
         />

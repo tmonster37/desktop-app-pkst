@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { once } from 'node:events'
 import { app } from 'electron'
+import { verifyParkingMonitor } from './fixtures/parking.mjs'
 import {
   fillLogin,
   fixtureCredentials,
@@ -32,7 +33,7 @@ if (live) {
 const timer = setTimeout(() => {
   console.error('Desktop login smoke timed out')
   app.exit(1)
-}, 35000)
+}, 55000)
 app.once('browser-window-created', (_, window) => {
   window.once('ready-to-show', async () => {
     const contents = window.webContents
@@ -45,6 +46,9 @@ app.once('browser-window-created', (_, window) => {
       assert.equal(await run("Boolean(document.querySelector('aside nav, .shell-topbar'))"), false)
       await run("location.hash='/cards'")
       await waitFor(run, 'location.hash', '#/login')
+      await run("location.hash='/parking'")
+      await waitFor(run, 'location.hash', '#/login')
+      if (fixture) assert.equal(fixture.occupancyReads, 0)
       const blocked = await run("parkingDesktop.backend.read('cards', crypto.randomUUID())")
       assert.equal(blocked.error.kind, 'unauthorized')
       await waitFor(run, disabled, false)
@@ -257,6 +261,7 @@ app.once('browser-window-created', (_, window) => {
         await run("document.querySelector('.dashboard-page .ds-page-header button').click()")
         await waitFor(run, "document.querySelector('.dashboard-donut') !== null", true)
         await waitFor(run, "document.querySelector('.dashboard-device') !== null", true)
+        await verifyParkingMonitor(fixture, run, window)
       }
       assert.equal(profile.data.username, liveCredentials?.username ?? fixtureCredentials.username)
       assert.equal(
@@ -277,6 +282,13 @@ app.once('browser-window-created', (_, window) => {
         false
       )
       if (live) {
+        await run("location.hash = '#/parking'")
+        await waitFor(
+          run,
+          "document.querySelectorAll('.parking-slot[data-state]').length > 0",
+          true
+        )
+        await run("location.hash = '#/dashboard'")
         await waitFor(run, "Boolean(document.querySelector('.dashboard-stats'))", true)
         await waitFor(run, "Boolean(document.querySelector('.dashboard-device'))", true)
         await waitFor(

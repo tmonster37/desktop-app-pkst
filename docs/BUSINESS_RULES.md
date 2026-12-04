@@ -14,3 +14,5 @@
 | Lỗi | Backend trả JSON code/message/fieldErrors/traceId. Từ chối nghiệp vụ quét hợp lệ trả 200 kèm DENY. Firmware không tự mở cổng khi mất kết nối hoặc khi phản hồi không hợp lệ. | common/Errors, devices/DeviceService, firmware |
 
 Dashboard và thao tác Desktop sẽ dựa trên các trạng thái này. Thông báo native, báo cáo xuất file và biểu đồ Desktop thuộc roadmap. Chưa có yêu cầu triển khai camera, MQTT hoặc điều khiển cổng từ Desktop.
+
+Parking Monitor hiển thị riêng trạng thái hiệu lực và lần cảm biến báo gần nhất. Khi snapshot quá hạn, Desktop hiển thị UNKNOWN cho trạng thái hiện tại và giữ giá trị lịch sử trong chi tiết vị trí. Quy tắc áp dụng cả Dashboard và sơ đồ. Xem [Parking Monitor](../desktop/docs/PARKING_MONITOR.md).

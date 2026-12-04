@@ -39,3 +39,7 @@ Xem [README gốc](../README.md). Repository có `scripts/start-local.ps1` cho W
 ## Dashboard Day 08
 
 Dashboard dùng dữ liệu Spring Boot cho chỗ đỗ, thẻ RFID còn hiệu lực, trạng thái thiết bị và hoạt động theo vai trò. Xem [kiến trúc, mapping KPI và giới hạn](docs/DASHBOARD.md).
+
+## Parking Monitor Day 09
+
+Mở **Bãi đỗ xe** để xem sơ đồ, danh sách và chi tiết từng vị trí. Xem [nguồn dữ liệu và hướng dẫn kiểm tra](docs/PARKING_MONITOR.md).
