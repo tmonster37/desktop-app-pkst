@@ -1,0 +1,172 @@
+import { z } from 'zod'
+
+const id = z.guid()
+const instant = z.iso.datetime({ offset: true })
+const count = z.number().int().nonnegative()
+const text = z.string()
+const slotState = z.enum(['FREE', 'OCCUPIED', 'UNKNOWN'])
+
+const user = z.object({
+  id,
+  username: text,
+  fullName: text,
+  phone: text.nullable(),
+  role: z.enum(['USER', 'ADMIN']),
+  status: z.enum(['ACTIVE', 'DISABLED']),
+  createdAt: instant
+})
+const card = z.object({
+  id,
+  uid: text,
+  ownerId: id,
+  ownerName: text,
+  status: z.enum(['ENABLED', 'BLOCKED']),
+  effectiveStatus: z.enum(['BLOCKED', 'NOT_ACTIVATED', 'EXPIRED', 'ACTIVE']),
+  expiresAt: instant.nullable(),
+  hasOpenSession: z.boolean(),
+  createdAt: instant
+})
+const occupancy = z.object({
+  capacity: count,
+  occupiedCount: count,
+  freeCount: count,
+  unknownCount: count,
+  openSessionCount: count,
+  admissionAvailable: count.nullable(),
+  stale: z.boolean(),
+  updatedAt: instant.nullable(),
+  serverTime: instant,
+  slots: z.array(
+    z.object({
+      slotId: text,
+      state: slotState,
+      reportedState: slotState,
+      reportedAt: instant.nullable()
+    })
+  )
+})
+const parkingSession = z.object({
+  id,
+  cardId: id,
+  cardUid: text,
+  ownerId: id,
+  ownerName: text,
+  status: z.enum(['OPEN', 'CLOSED', 'VOIDED']),
+  entryAt: instant,
+  exitAt: instant.nullable(),
+  closureType: z.enum(['SCAN', 'ADMIN']).nullable()
+})
+const device = z.object({
+  code: text,
+  status: z.enum(['NEVER_SEEN', 'OFFLINE', 'ONLINE']),
+  lastSeenAt: instant.nullable(),
+  serverTime: instant
+})
+const transaction = z.object({
+  id,
+  cardId: id,
+  packageCode: text,
+  durationDays: count,
+  amountVnd: count,
+  currency: z.literal('VND'),
+  paymentMode: z.enum(['mock', 'payos']),
+  status: z.enum(['CREATING', 'PENDING', 'PAID', 'EXPIRED', 'FAILED', 'REVIEW']),
+  createdAt: instant,
+  expiresAt: instant,
+  serverTime: instant,
+  qrPayload: text.nullable(),
+  checkoutUrl: text.nullable(),
+  paidAt: instant.nullable(),
+  renewalAppliedAt: instant.nullable(),
+  oldExpiresAt: instant.nullable(),
+  newExpiresAt: instant.nullable()
+})
+const scanLog = z.object({
+  id,
+  eventId: text,
+  deviceCode: text,
+  gate: z.enum(['IN', 'OUT']),
+  cardUid: text,
+  decision: z.enum(['ALLOW', 'DENY']),
+  reason: text,
+  sessionId: id.nullable(),
+  receivedAt: instant
+})
+const auditLog = z.object({
+  id,
+  actorType: text,
+  actorId: id.nullable(),
+  action: text,
+  entityType: text,
+  entityId: id.nullable(),
+  beforeJson: text.nullable(),
+  afterJson: text.nullable(),
+  reason: text.nullable(),
+  createdAt: instant
+})
+const receipt = z.object({
+  id,
+  provider: text,
+  transactionRef: text.nullable(),
+  orderId: id.nullable(),
+  providerOrderCode: z.number().int().nullable(),
+  amountVnd: z.number().int().nullable(),
+  currency: text.nullable(),
+  paidAt: instant.nullable(),
+  processingStatus: z.enum([
+    'RECEIVED',
+    'APPLIED',
+    'DUPLICATE',
+    'REVIEW',
+    'UNMATCHED',
+    'EXCESS_PAYMENT_REVIEW'
+  ]),
+  receivedAt: instant
+})
+
+type PageSchema<T extends z.ZodType> = z.ZodObject<{
+  items: z.ZodArray<T>
+  page: typeof count
+  size: typeof count
+  totalElements: typeof count
+  totalPages: typeof count
+}>
+
+function page<T extends z.ZodType>(item: T): PageSchema<T> {
+  return z.object({
+    items: z.array(item),
+    page: count,
+    size: count,
+    totalElements: count,
+    totalPages: count
+  })
+}
+
+export const csrfResponse = z.object({
+  headerName: z.literal('X-CSRF-TOKEN'),
+  token: z.uuid()
+})
+
+export const backendSchemas = {
+  probe: csrfResponse.transform(() => null),
+  currentUser: user,
+  occupancy,
+  parkingSessions: page(parkingSession),
+  cards: page(card),
+  users: page(user),
+  deviceSummary: device,
+  devices: z.array(
+    device.extend({
+      firmwareVersion: text.nullable(),
+      currentBootId: text.nullable(),
+      uptimeMs: count.nullable()
+    })
+  ),
+  transactions: page(transaction),
+  scanLogs: page(scanLog),
+  systemLogs: page(auditLog),
+  paymentReceipts: page(receipt)
+}
+export type BackendData = {
+  [K in keyof typeof backendSchemas]: z.infer<(typeof backendSchemas)[K]>
+}

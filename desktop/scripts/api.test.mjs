@@ -1,0 +1,261 @@
+import assert from 'node:assert/strict'
+import { once } from 'node:events'
+import { createServer } from 'node:http'
+import { registerHooks } from 'node:module'
+import { after, before, test } from 'node:test'
+import { QueryClient } from '@tanstack/react-query'
+
+// Run the actual TS modules with Node, resolving extensionless Vite imports.
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (
+      context.parentURL?.endsWith('.ts') &&
+      /^\.\.?\//.test(specifier) &&
+      !/\.[a-z]+$/i.test(specifier)
+    ) {
+      return nextResolve(specifier + '.ts', context)
+    }
+    return nextResolve(specifier, context)
+  }
+})
+const { createHttpClient } = await import('../src/main/api/client.ts')
+const { readApiConfig } = await import('../src/main/api/config.ts')
+const { backendSchemas } = await import('../src/shared/apiContracts.ts')
+const { createBackend } = await import('../src/main/api/backend.ts')
+const { createLogin } = await import('../src/main/api/login.ts')
+const { canSendLogin } = await import('../src/shared/authContract.ts')
+const { canAccessRoute } = await import('../src/shared/routePermissions.ts')
+
+test('admin routes are hidden from USER and available to ADMIN', () => {
+  for (const path of ['/users', '/devices', '/logs']) {
+    assert.equal(canAccessRoute(path, 'USER'), false)
+    assert.equal(canAccessRoute(path, 'ADMIN'), true)
+  }
+  assert.equal(canAccessRoute('/dashboard', 'USER'), true)
+})
+const { ApiRequestError, authService } = await import('../src/renderer/src/api/services.ts')
+const { queryDefaults } = await import('../src/renderer/src/api/queryDefaults.ts')
+
+let mode = 'success'
+let hits = 0
+let origin
+const server = createServer((req, res) => {
+  hits++
+  assert.equal(req.headers.accept, 'application/json')
+  if (mode === 'slow') return
+  if (mode === 'redirect') return res.writeHead(302, { Location: '/never-follow' }).end()
+  if (mode === 'empty') return res.writeHead(204).end()
+  res.setHeader('Content-Type', 'application/json')
+  if (typeof mode === 'number') {
+    return res
+      .writeHead(mode)
+      .end(JSON.stringify({ code: 'TEST_ERROR', message: 'private detail' }))
+  }
+  if (mode === 'invalid') return res.end('{}')
+  res.end(
+    JSON.stringify({ headerName: 'X-CSRF-TOKEN', token: 'a43d621e-da7f-4cb4-891d-b7eac482f493' })
+  )
+})
+
+before(async () => {
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  origin = 'http://127.0.0.1:' + server.address().port
+})
+after(() => {
+  server.closeAllConnections()
+  server.close()
+})
+
+test('config normalizes origins and rejects unsafe input', () => {
+  assert.deepEqual(readApiConfig(origin + '/', '1000', false), {
+    state: 'configured',
+    baseUrl: origin,
+    timeoutMs: 1000
+  })
+  assert.equal(readApiConfig('', '', false).state, 'missing')
+  for (const url of [
+    'file:///tmp/a',
+    'https://user:secret@backend.test',
+    'https://backend.test/a',
+    'http://backend.test',
+    'http://127.evil.example',
+    'https://backend.test?'
+  ]) {
+    assert.equal(readApiConfig(url, '', true).state, 'invalid')
+  }
+  assert.equal(readApiConfig('http://192.168.1.10:8080', '', true).state, 'configured')
+  assert.equal(readApiConfig('http://192.168.1.10:8080', '', false).state, 'invalid')
+  assert.equal(readApiConfig('https://parking.example', '0', false).state, 'invalid')
+  assert.equal(canSendLogin(origin), true)
+  assert.equal(canSendLogin('https://parking.example'), true)
+  assert.equal(canSendLogin('http://192.168.1.10:8080'), false)
+})
+
+test('HTTP fixture validates probe, status codes, 204, recovery and redirect block', async () => {
+  const config = readApiConfig(origin, '1000', false)
+  const send = createHttpClient(config, fetch)
+  const backend = createBackend(send)
+  mode = 'success'
+  const connected = await backend('probe')
+  assert.deepEqual(connected.data, null)
+  assert.equal(connected.httpStatus, 200)
+  assert.doesNotMatch(JSON.stringify(connected), /a43d621e-da7f-4cb4-891d-b7eac482f493/)
+  mode = 'empty'
+  assert.deepEqual(await send('/empty'), { ok: true, data: null, httpStatus: 204 })
+  for (const [status, kind] of [
+    [400, 'invalid-request'],
+    [401, 'unauthorized'],
+    [403, 'forbidden'],
+    [404, 'not-found'],
+    [409, 'conflict'],
+    [429, 'rate-limited'],
+    [500, 'server'],
+    [503, 'unavailable']
+  ]) {
+    mode = status
+    const result = await backend('probe')
+    assert.deepEqual(result.error, { kind, httpStatus: status, code: 'TEST_ERROR' })
+  }
+  mode = 'invalid'
+  assert.equal((await backend('probe')).error.kind, 'invalid-response')
+  mode = 'redirect'
+  const beforeRedirect = hits
+  assert.equal((await backend('probe')).error.kind, 'invalid-response')
+  assert.equal(hits, beforeRedirect + 1)
+  mode = 'success'
+  assert.equal((await backend('probe')).ok, true)
+})
+
+test('request timeout, abort and network failure are distinct', async () => {
+  mode = 'slow'
+  const config = readApiConfig(origin, '250', false)
+  const send = createHttpClient(config, fetch)
+  assert.equal((await send('/slow')).error.kind, 'timeout')
+  const abort = new AbortController()
+  const pending = send('/slow', { signal: abort.signal })
+  abort.abort()
+  assert.equal((await pending).error.kind, 'cancelled')
+  const disconnected = createHttpClient(config, async () => {
+    throw new TypeError('private error')
+  })
+  assert.deepEqual((await disconnected('/')).error, { kind: 'network' })
+})
+
+test('valid exceptional payment receipt retains nullable provider values', () => {
+  const item = {
+    id: '00000000-0000-0000-0000-000000000001',
+    provider: 'payos',
+    transactionRef: null,
+    orderId: null,
+    providerOrderCode: -1,
+    amountVnd: null,
+    currency: null,
+    paidAt: null,
+    processingStatus: 'UNMATCHED',
+    receivedAt: '2026-12-04T04:00:00Z'
+  }
+  assert.deepEqual(
+    backendSchemas.paymentReceipts.parse({
+      items: [item],
+      page: 0,
+      size: 20,
+      totalElements: 1,
+      totalPages: 1
+    }).items,
+    [item]
+  )
+})
+
+test('login verifies a new session and clears it on failed authentication', async () => {
+  const user = {
+    id: '00000000-0000-0000-0000-000000000001',
+    username: 'staff01',
+    fullName: 'Test Staff',
+    phone: null,
+    role: 'USER',
+    status: 'ACTIVE',
+    createdAt: '2026-12-04T04:00:00Z'
+  }
+  let signedIn = false
+  let sessionClears = 0
+  const calls = []
+  /** @returns {Promise<unknown>} */
+  // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
+  const send = async (path, options) => {
+    calls.push(path)
+    if (path.endsWith('/csrf'))
+      return {
+        ok: true,
+        httpStatus: 200,
+        data: {
+          headerName: 'X-CSRF-TOKEN',
+          token: 'a43d621e-da7f-4cb4-891d-b7eac482f493'
+        }
+      }
+    if (path.endsWith('/login')) {
+      assert.equal(options.method, 'POST')
+      assert.equal(options.csrf.token, 'a43d621e-da7f-4cb4-891d-b7eac482f493')
+      assert.equal(options.body.password, '  fixture only  ')
+      return { ok: true, httpStatus: 200, data: user }
+    }
+    if (!signedIn) return { ok: false, error: { kind: 'unauthorized', httpStatus: 401 } }
+    return { ok: true, httpStatus: 200, data: user }
+  }
+  const login = createLogin(send, async () => {
+    sessionClears++
+  })
+  const credentials = { username: 'staff01', password: '  fixture only  ' }
+  assert.equal((await login(credentials)).error.kind, 'unauthorized')
+  assert.equal(sessionClears, 2)
+  signedIn = true
+  assert.deepEqual((await login(credentials)).data, user)
+  assert.equal(sessionClears, 3)
+  assert.deepEqual(
+    calls,
+    [...Array(2)].flatMap(() => ['/api/v1/auth/csrf', '/api/v1/auth/login', '/api/v1/me'])
+  )
+})
+
+test('query cache shares fresh results and never retries authorization errors', async () => {
+  const queryClient = new QueryClient({ defaultOptions: queryDefaults })
+  let requests = 0
+  const run = { queryKey: ['api', 'test'], queryFn: async () => ++requests }
+  assert.deepEqual(
+    await Promise.all([queryClient.fetchQuery(run), queryClient.fetchQuery(run)]),
+    [1, 1]
+  )
+  assert.equal(await queryClient.fetchQuery(run), 1)
+  assert.equal(queryDefaults.queries.retry(0, new ApiRequestError({ kind: 'unauthorized' })), false)
+  assert.equal(queryDefaults.queries.retry(0, new ApiRequestError({ kind: 'network' })), true)
+  assert.equal(queryDefaults.queries.retry(1, new ApiRequestError({ kind: 'network' })), false)
+  assert.equal(queryDefaults.mutations.retry, false)
+  queryClient.clear()
+})
+
+test('renderer expires session on 401 but keeps it on 403', async () => {
+  const previousWindow = globalThis.window
+  const ui = new EventTarget()
+  let expired = 0
+  ui.addEventListener('parking:session-expired', () => expired++)
+  let kind = 'forbidden'
+  ui.parkingDesktop = {
+    backend: {
+      read: async () => ({ ok: false, error: { kind } }),
+      cancel: () => {}
+    }
+  }
+  globalThis.window = ui
+  try {
+    await assert.rejects(authService.currentUser(), (error) => error.details.kind === 'forbidden')
+    assert.equal(expired, 0)
+    kind = 'unauthorized'
+    await assert.rejects(
+      authService.currentUser(),
+      (error) => error.details.kind === 'unauthorized'
+    )
+    assert.equal(expired, 1)
+  } finally {
+    globalThis.window = previousWindow
+  }
+})

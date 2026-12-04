@@ -1,0 +1,44 @@
+# Kiểm thử
+
+| Phạm vi | Lệnh hoặc quy trình | Ca chính |
+| --- | --- | --- |
+| API contract (offline, gốc repo) | `python scripts/check_contract.py` | Đối chiếu route controller, schema refs, migration |
+| Backend (trong backend, Java 21) | `mvnw.cmd test` trên Windows hoặc `./mvnw test` trên hệ tương thích | IntegrationTest dùng PostgreSQL nhúng, auth, phân quyền, thiết bị, phiên, thanh toán. Có PaymentModeTest và PayosSignatureTest |
+| Web (trong frontend) | `npm.cmd ci`, `npm.cmd run typecheck`, `npm.cmd run build`, `npm.cmd run test:e2e` | Playwright cần stack local có cấu hình dev/mock và dữ liệu kiểm thử cô lập. Xem playwright.config.ts và parking.spec.ts |
+| Desktop (trong desktop) | `npm.cmd run lint`, `npm.cmd run build`, `npm.cmd run dev` | TypeScript, build 3 process, quan sát cửa sổ Windows và kiểm thử IPC khi thay đổi. Dùng `npm.cmd run build:win` cho kiểm tra installer |
+| ESP32 | Chạy host C++ cho hai file `firmware/test/*_test.cpp`; Verify/Upload bằng cấu hình Arduino trong README | Parse giao thức, trạng thái access controller, sau đó thử USB, Wi-Fi, RFID IN/OUT, cảm biến, mất mạng và servo trên mô hình |
+
+## Bằng chứng
+
+- **Day 07 (04-12-2026)** `npm.cmd run build` qua typecheck Node/Renderer và bundle; `npm.cmd run lint` 0 lỗi, 49 cảnh báo CRLF ở file có sẵn. Sau khi bổ sung ca 401/403, `npm.cmd run test:api` đạt 8/8. `electron scripts/login-smoke.mjs` chạy trên Windows với HTTP fixture khi bỏ `ELECTRON_RUN_AS_NODE` và dùng môi trường ngoài hạn chế ACL của sandbox. Qua đăng nhập, `/me`, reload khôi phục phiên, USER bị chuyển khỏi `/users`, Sidebar ẩn mục quản trị, 403 giữ phiên, 401 khóa phiên và báo hết hạn, đăng nhập lại, logout gửi CSRF và logout cục bộ khi request server mất mạng. Chưa kiểm thử Spring Boot thật hoặc bản Windows đóng gói của Day 07.
+- Thử `npm.cmd exec -- electron-builder --win --dir --publish never '-c.win.signExecutable=false'` cho Day 07: dừng khi tải Electron từ mirror tại `47.96.233.62:443` vì `connect EACCES`; chưa tạo bản unpacked mới. Không đổi cấu hình bảo mật để vượt giới hạn mạng.
+
+- **Day 06 (04-12-2026)** `npm.cmd run build` qua typecheck Node/Renderer và build. `npm.cmd run lint` có 0 lỗi và 49 cảnh báo CRLF hiện có. `npm.cmd run test:api` qua 6/6. Backend `mvnw.cmd -q -Dtest=AuthLoggingTest test` kiểm che dữ liệu và giữ JSON CSRF.
+- Windows chạy [login-smoke](../desktop/scripts/login-smoke.mjs) với fixture HTTP. Qua form rỗng, focus lỗi, hiện/ẩn mật khẩu, Enter, submit trùng, đổi hash khi đang gửi, sai thông tin, tài khoản bị vô hiệu hóa, 401/403/429/500, mất mạng, timeout, JSON sai và phản hồi 200 thiếu phiên hợp lệ. Đã xem giao diện Sáng tại 1440 × 900 và Tối tại 1024 × 700. Smoke bảo mật, layout, API và Showcase dev cũng qua khi dùng guard Day 06.
+- Spring Boot thật chạy trên PostgreSQL 18 tạm. Đăng nhập bằng tài khoản kiểm thử, xác minh `/me` và đọc occupancy, sau đó reload để kiểm guard. Lặp lại trên `MainSmartParking.exe` và renderer `app.asar`. Build unpacked dùng `npm.cmd exec -- electron-builder --win --dir --publish never '-c.win.signExecutable=false'`.
+- Lần thử đầu phát hiện Spring DEBUG ghi DTO chứa password và token thử. Sau khi redaction và chạy lại với DEBUG bật, log có các DTO đã che dữ liệu và không chứa mật khẩu thử, cookie header hoặc token CSRF thô. Dịch vụ kiểm thử đã dừng. Không thử tài khoản sản xuất, restore/logout hay bộ cài Windows.
+
+- **Day 05 (04-12-2026)** dùng `npm.cmd run test:api` với HTTP fixture trên loopback, typecheck qua `npm.cmd run build` và `npm.cmd run lint`. Unit/integration fixture kiểm URL, 204, 400, 401, 403, 404, 409, 429, 500, 503, JSON không hợp lệ, redirect, timeout, hủy và cache/retry. Review độc lập phát hiện và sửa một trạng thái UI khi Renderer offline và nullability của biên nhận.
+- `electron scripts/api-smoke.mjs` kiểm Settings, Header/StatusBar, cookie, phục hồi từ lỗi và allowlist qua IPC với fixture Windows. Đặt `PARKING_REAL_API_URL` trỏ tới Spring Boot để kiểm đường thật, sau đó chạy lại lệnh. Đã chạy với JAR từ `backend/mvnw.cmd -q -DskipTests package` và PostgreSQL 18 tạm, xác nhận Actuator HTTP 200, CSRF probe HTTP 200 và `/me` HTTP 401. Kiểm thử thật tập trung vào kết nối và phiên chưa xác thực. Typecheck/build qua, lint 0 lỗi với 49 cảnh báo CRLF hiện có và bộ test API qua 5/5.
+- Đóng gói Windows bằng `npm.cmd exec -- electron-builder --win --dir --publish never '-c.win.signExecutable=false'`. Chạy `MainSmartParking.exe` với profile tạm, xác minh renderer `app.asar`, Settings, probe 200 và `/me` 401 từ Spring Boot thật. Cờ `signExecutable=false` giữ bước chỉnh sửa executable. Lần thử `signAndEditExecutable=false` thoát khi khởi động.
+- Chạy lại Day 02 `scripts/smoke.mjs`, Day 03 `npm.cmd run dev -- --rendererOnly --entry scripts/showcase-smoke.mjs` và Day 04 `scripts/layout-smoke.mjs` trên Windows. `python scripts/check_contract.py` vẫn báo thiếu route mock chủ đơn trong OpenAPI. Tài liệu Day 05 đối chiếu controller và schema thực tế.
+
+- **Day 04 (04-12-2026)** chạy `npm.cmd run build` gồm TypeScript, và lint với 0 lỗi, 49 cảnh báo CRLF hiện có. Smoke `electron scripts/layout-smoke.mjs` qua trên bản `file:` và `npm.cmd run dev -- --rendererOnly --entry scripts/layout-smoke.mjs` qua trên dev server. Đã kiểm redirect, toàn bộ menu, route trực tiếp có mã hóa, active state, breadcrumb, back/forward, reload, theme và sidebar lưu cục bộ, 403/404, AuthLayout và Showcase dev. Đã xem ảnh Windows tại 1440 × 900 và 1024 × 700.
+- Chạy lại `electron scripts/smoke.mjs` cho ranh giới Day 02 và `npm.cmd run dev -- --rendererOnly --entry scripts/showcase-smoke.mjs` cho Day 03. Cả hai qua. Bundle mặc định loại chunk Showcase.
+- Tạo bản Windows unpacked với `npm.cmd exec -- electron-builder --win --dir --publish never '-c.win.signAndEditExecutable=false'`. Kiểm qua DevTools trên loopback của tiến trình thử tại `file:/.../app.asar/out/renderer/index.html`: phiên bản IPC 1.0.0, redirect, chuyển trang, reload và loại route dev. Chưa tạo bộ cài hoặc kiểm ký mã. npm audit báo 6 mục moderate và 1 high thuộc cây dependency đóng gói Electron Builder.
+
+- Day 03 (04-12-2026) chạy `npm.cmd run lint` với 0 lỗi và 49 cảnh báo CRLF từ các file sẵn có. `npm.cmd run build` qua TypeScript và bundle ở cấu hình mặc định và cấu hình thử Showcase.
+- [Smoke Showcase](../desktop/scripts/showcase-smoke.mjs) đạt trên Electron Windows với bản thử local và qua `npm.cmd run dev -- --rendererOnly --entry scripts/showcase-smoke.mjs`. Đã kiểm tra theme Sáng/Tối/Hệ thống, khôi phục lựa chọn sau reload, lỗi trường nhập, nút disabled/loading, Escape và trả focus, trạng thái bảng và retry, tìm kiếm/phân trang, toast và tooltip.
+- Đã xem ảnh chụp Windows ở kích thước cửa sổ 1440 × 900 và 1024 × 700, kiểm tra cuộn ngang khi zoom 125% tại cửa sổ nhỏ, và kiểm tỷ lệ chữ/nền tối thiểu 4.5:1 cho nhóm nút chính, nút nguy hiểm và badge trong mẫu. Bản build mặc định không có bundle Showcase và vượt smoke bảo mật Day 02. Chưa kiểm thử trình đọc màn hình toàn diện.
+
+- Day 02 (04-12-2026) chạy `npm.cmd run build` thành công. `npm.cmd run lint` thoát 0, có cảnh báo định dạng CRLF trong các file sẵn có.
+- Smoke test Electron Windows với bundle local qua `electron scripts/smoke.mjs` thành công. Đã xác minh cửa sổ hiển thị và tải HTML local, tên ứng dụng, kích thước tối thiểu, các thiết lập bảo mật, IPC trả phiên bản, chặn popup và điều hướng ngoài.
+
+- Phiên tài liệu: Desktop build exit 0. Typecheck node/web và build main/preload/renderer hoàn tất. npm cảnh báo cấu hình mirror cũ.
+- Phiên tài liệu: check_contract exit 1 vì thiếu POST /renewal-orders/{id}/simulate-payment trong OpenAPI. Tài liệu API đã kê route từ controller. Generator và OpenAPI hiện là việc theo dõi riêng.
+- Day 01 (03-12-2026): Docker Compose khởi động bốn service, DB healthy, Web 200, đăng nhập admin và 9 nhóm API smoke trả 200. Kiểm tra HTTP thành công chỉ xác nhận các request đã chạy.
+- Sau khi đổi khóa local, backend được tạo lại và CSRF endpoint trả 200. Kết quả này chưa xác minh ESP32.
+
+## Chưa kiểm thử trong phiên tài liệu
+
+Chưa chạy Maven suite, Playwright, installer Windows, payOS live, host C++ hoặc build/upload ESP32. Chưa kiểm tra trực quan đầy đủ Web, xác nhận Wi-Fi mới hoặc nạp OTA mới trên mô hình. Thông tin linh kiện và GPIO lấy từ sketch/README. Không ghi kết quả mô phỏng thành kết quả phần cứng.

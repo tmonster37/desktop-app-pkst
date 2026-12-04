@@ -4,7 +4,9 @@
 
 ## Trạng thái
 
-Ngày 1: đã khảo sát mã nguồn và tạo bộ khung Electron. Màn hình hiện tại vẫn là mẫu electron-vite; chưa có chức năng bãi xe. Xem [kế hoạch](docs/development-plan.md) và [danh mục API](docs/api-inventory.md).
+Desktop mở màn hình đăng nhập trước. Sau khi Spring Boot xác minh phiên, Desktop mở Tổng quan với thanh bên, theme và các màn hình nền tảng. Xem [layout](docs/APP_LAYOUT.md), [routing](docs/ROUTING.md) và [tiến độ](../docs/PROJECT_STATUS.md).
+
+Phiên dùng cookie trong bộ nhớ Electron Main. Reload xác minh lại `/me`; mở ứng dụng mới cần đăng nhập lại. Menu và route quản trị dựa trên role backend; xem [xác thực](docs/AUTHENTICATION.md) và [ma trận quyền](../docs/PERMISSIONS.md). Day 07 chưa kiểm chứng với Spring Boot thật và bản đóng gói trong phiên này.
 
 ## Cấu trúc
 
@@ -22,6 +24,14 @@ npm.cmd run dev
 ```
 
 `npm.cmd run build` kiểm tra TypeScript và tạo bundle. Đây chưa phải bộ cài Windows.
+
+Sau khi build, chạy `npm.cmd exec -- electron scripts/smoke.mjs` để kiểm tra cửa sổ, sandbox, IPC và chính sách điều hướng trên Windows. Dùng terminal Windows thông thường khi chạy kiểm tra này.
+
+Ở chế độ phát triển, chọn **Phát triển → Bộ giao diện** trong thanh bên để mở Component Showcase. Xem [Design System](docs/DESIGN_SYSTEM.md) và [kiểm thử](../docs/TESTING.md).
+
+## Kết nối Spring Boot
+
+Dùng `PARKING_API_BASE_URL=http://127.0.0.1:3000` khi chạy qua Compose. Màn hình đăng nhập hiển thị kết nối và cho kiểm tra lại. Sau khi đăng nhập, **Cài đặt → Kết nối backend** có thêm thông tin chẩn đoán. Xem [đăng nhập](docs/AUTHENTICATION.md) và [cấu hình API](docs/API_INTEGRATION.md).
 
 ## Hệ thống Web hiện tại
 
