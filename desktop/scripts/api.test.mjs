@@ -278,6 +278,15 @@ test('dashboard occupancy excludes unknown and inconsistent readings', () => {
     slots: [occupied, free]
   }
   assert.deepEqual(occupancyMetrics(base), { total: 2, rate: 50 })
+  assert.deepEqual(
+    occupancyMetrics({
+      ...base,
+      capacity: 3,
+      freeCount: 2,
+      slots: [...base.slots, { ...free, slotId: 'S3' }]
+    }),
+    { total: 3, rate: 33.3 }
+  )
   assert.equal(occupancyMetrics({ ...base, stale: true }).rate, null)
   assert.equal(
     occupancyMetrics({

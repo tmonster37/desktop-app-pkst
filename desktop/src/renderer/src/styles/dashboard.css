@@ -22,10 +22,9 @@
 .dashboard-rate {
   display: grid;
   justify-items: center;
-  min-width: 132px;
 }
 .dashboard-rate strong {
-  font-size: var(--text-display);
+  font-size: var(--text-heading);
   line-height: 1.1;
 }
 .dashboard-rate span {
@@ -38,22 +37,66 @@
   flex: 1;
   min-width: 0;
 }
-.dashboard-meter {
+.dashboard-chart {
+  --occupied-color: var(--primary);
+  --free-color: var(--success-text);
+  --unknown-color: var(--warning-text);
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  margin: 0;
+}
+.dashboard-donut {
+  display: grid;
+  place-items: center;
+  width: 128px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: conic-gradient(
+    var(--occupied-color) 0 var(--occupied-end),
+    var(--free-color) var(--occupied-end) var(--free-end),
+    var(--unknown-color) var(--free-end) 100%
+  );
+}
+.dashboard-donut[data-empty='true'] {
+  background: var(--border);
+}
+.dashboard-donut .dashboard-rate {
+  width: 100px;
+  aspect-ratio: 1;
+  align-content: center;
+  gap: var(--space-1);
+  border-radius: 50%;
+  background: var(--surface);
+}
+.dashboard-chart-legend {
   display: flex;
-  height: 12px;
-  background: var(--subtle);
-  border-radius: var(--radius-4);
-  overflow: hidden;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: var(--text-xs);
 }
-.dashboard-meter span {
-  display: block;
-  height: 100%;
+.dashboard-chart-legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
 }
-.dashboard-meter [data-kind='occupied'] {
-  background: var(--primary);
+.dashboard-chart-legend li::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
 }
-.dashboard-meter [data-kind='unknown'] {
-  background: var(--warning-text);
+.dashboard-chart-legend [data-kind='occupied']::before {
+  background: var(--occupied-color);
+}
+.dashboard-chart-legend [data-kind='free']::before {
+  background: var(--free-color);
+}
+.dashboard-chart-legend [data-kind='unknown']::before {
+  background: var(--unknown-color);
 }
 .dashboard-lower {
   display: grid;

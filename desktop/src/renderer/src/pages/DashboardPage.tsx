@@ -10,7 +10,8 @@ import { PageHeader } from '../components/ui/Extras'
 import type { BackendData } from '../../../shared/apiContracts'
 import { occupancyMetrics } from './dashboardMetrics'
 import type { LayoutContext } from '../layout/layoutPreferences'
-import { routes } from '../routes/routeConfig'
+import { canAccessRoute, routes } from '../routes/routeConfig'
+import { OccupancyChart } from './OccupancyChart'
 import '../styles/dashboard.css'
 
 type Occupancy = BackendData['occupancy']
@@ -52,36 +53,8 @@ function OccupancySection({
               <StatCard title="Phiên đang mở" value={data.openSessionCount} />
             </div>
             <div className="dashboard-occupancy">
-              <div
-                className="dashboard-rate"
-                aria-label={
-                  metrics.rate === null
-                    ? 'Tỷ lệ sử dụng chưa xác định'
-                    : `Tỷ lệ sử dụng ${metrics.rate}%`
-                }
-              >
-                <strong>{metrics.rate === null ? '—' : `${metrics.rate}%`}</strong>
-                <span>Tỷ lệ sử dụng</span>
-              </div>
+              <OccupancyChart data={data} total={metrics.total} rate={metrics.rate} />
               <div className="dashboard-occupancy-detail">
-                <div
-                  className="dashboard-meter"
-                  role="img"
-                  aria-label={`Đã đỗ ${data.occupiedCount}, còn trống ${data.freeCount}, chưa xác định ${data.unknownCount}`}
-                >
-                  <span
-                    data-kind="occupied"
-                    style={{
-                      width: `${metrics.total ? (data.occupiedCount / metrics.total) * 100 : 0}%`
-                    }}
-                  />
-                  <span
-                    data-kind="unknown"
-                    style={{
-                      width: `${metrics.total ? (data.unknownCount / metrics.total) * 100 : 0}%`
-                    }}
-                  />
-                </div>
                 <p>
                   {data.stale || data.unknownCount > 0
                     ? 'Cảm biến chưa đủ dữ liệu mới; không thể xác định tỷ lệ sử dụng.'
@@ -230,7 +203,11 @@ export function DashboardPage(): React.JSX.Element {
           description={
             user?.role === 'ADMIN' ? 'Thẻ còn hiệu lực trong hệ thống' : 'Thẻ còn hiệu lực của bạn'
           }
-          header={<Link to={routes.cards.path}>Xem thẻ</Link>}
+          header={
+            user && canAccessRoute(routes.cards.path, user.role) ? (
+              <Link to={routes.cards.path}>Trang thẻ · Day 12</Link>
+            ) : undefined
+          }
         >
           {!enabled ? (
             <EmptyState title="Chưa có dữ liệu" />
@@ -248,8 +225,8 @@ export function DashboardPage(): React.JSX.Element {
           <Card
             title="Thiết bị IoT"
             header={
-              user?.role === 'ADMIN' ? (
-                <Link to={routes.devices.path}>Xem trang thiết bị</Link>
+              user && canAccessRoute(routes.devices.path, user.role) ? (
+                <Link to={routes.devices.path}>Trang thiết bị · Day 14</Link>
               ) : undefined
             }
           >
@@ -287,6 +264,13 @@ export function DashboardPage(): React.JSX.Element {
         <section aria-label="Hoạt động gần đây">
           <Card
             title={isAdmin ? 'Lượt quét thẻ gần đây' : 'Phiên gửi xe gần đây'}
+            header={
+              user && canAccessRoute(routes.sessions.path, user.role) ? (
+                <Link to={routes.sessions.path} title="Danh sách đầy đủ thuộc Day 11">
+                  Xem tất cả · Day 11
+                </Link>
+              ) : undefined
+            }
             description={
               isAdmin
                 ? 'Quyết định tại cổng từ nhật ký RFID.'

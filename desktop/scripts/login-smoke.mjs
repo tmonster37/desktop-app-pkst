@@ -41,7 +41,7 @@ app.once('browser-window-created', (_, window) => {
     const feedback = "document.querySelector('.auth-feedback')?.textContent"
     try {
       await waitFor(run, 'location.hash', '#/login')
-      assert.equal(await run("document.querySelector('h1')?.textContent"), 'Đăng nhập')
+      await waitFor(run, "document.querySelector('h1')?.textContent", 'Đăng nhập')
       assert.equal(await run("Boolean(document.querySelector('aside nav, .shell-topbar'))"), false)
       await run("location.hash='/cards'")
       await waitFor(run, 'location.hash', '#/login')
@@ -191,6 +191,16 @@ app.once('browser-window-created', (_, window) => {
           await run("document.querySelector('.dashboard-rate strong')?.textContent"),
           '—'
         )
+        assert.deepEqual(
+          await run(
+            "Array.from(document.querySelectorAll('.dashboard-chart-legend strong'), item => item.textContent)"
+          ),
+          ['1', '0', '1']
+        )
+        await run('document.querySelector(\'[aria-label="Hoạt động gần đây"] a\').click()')
+        await waitFor(run, 'location.hash', '#/parking-sessions')
+        await run("location.hash = '#/dashboard'")
+        await waitFor(run, 'location.hash', '#/dashboard')
         await waitFor(
           run,
           "document.querySelector('.dashboard-device')?.textContent.includes('ESP32-01')",
@@ -207,13 +217,16 @@ app.once('browser-window-created', (_, window) => {
           true
         )
         const beforeRefresh = fixture.occupancyReads
-        await run("document.querySelector('.dashboard-page .ds-page-header button').click()")
+        await run(
+          "document.querySelector('.dashboard-page .ds-page-header button').click(); document.querySelector('.dashboard-page .ds-page-header button').click()"
+        )
         await waitFor(() => fixture.occupancyReads > beforeRefresh, '', true)
         await waitFor(
           run,
           "document.querySelector('.dashboard-page .ds-page-header button')?.disabled",
           false
         )
+        assert.equal(fixture.occupancyReads - beforeRefresh, 1)
         fixture.setDeviceOffline(true)
         await run("document.querySelector('.dashboard-page .ds-page-header button').click()")
         await waitFor(
@@ -223,6 +236,27 @@ app.once('browser-window-created', (_, window) => {
         )
         assert.equal(await run("document.querySelector('.dashboard-stats') !== null"), true)
         fixture.setDeviceOffline(false)
+        await waitFor(
+          run,
+          "document.querySelector('.dashboard-page .ds-page-header button')?.disabled",
+          false
+        )
+        fixture.setDashboardOffline(true)
+        await run("document.querySelector('.dashboard-page .ds-page-header button').click()")
+        await waitFor(
+          run,
+          "document.querySelector('.dashboard-section [role=alert]') !== null",
+          true
+        )
+        await waitFor(
+          run,
+          "document.querySelector('.dashboard-page .ds-page-header button')?.disabled",
+          false
+        )
+        fixture.setDashboardOffline(false)
+        await run("document.querySelector('.dashboard-page .ds-page-header button').click()")
+        await waitFor(run, "document.querySelector('.dashboard-donut') !== null", true)
+        await waitFor(run, "document.querySelector('.dashboard-device') !== null", true)
       }
       assert.equal(profile.data.username, liveCredentials?.username ?? fixtureCredentials.username)
       assert.equal(

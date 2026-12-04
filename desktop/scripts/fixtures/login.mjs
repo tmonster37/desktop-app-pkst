@@ -60,6 +60,7 @@ export async function startLoginFixture() {
   let rejectedPaths = 0
   let occupancyReads = 0
   let deviceOffline = false
+  let dashboardOffline = false
   const server = createServer(async (request, response) => {
     response.setHeader('Content-Type', 'application/json')
     const cookies = request.headers.cookie ?? ''
@@ -89,6 +90,7 @@ export async function startLoginFixture() {
     if (cookies.includes('JSESSIONID=fixture-authenticated')) {
       if (request.url === '/api/v1/parking/occupancy') {
         occupancyReads++
+        if (dashboardOffline) return request.socket.destroy()
         return json(200, {
           capacity: 2,
           occupiedCount: 1,
@@ -106,6 +108,7 @@ export async function startLoginFixture() {
         })
       }
       if (request.url === '/api/v1/devices/summary') {
+        if (dashboardOffline) return request.socket.destroy()
         if (deviceOffline) return json(503, { code: 'DEVICE_UNAVAILABLE' })
         return json(200, {
           code: 'ESP32-01',
@@ -118,6 +121,7 @@ export async function startLoginFixture() {
         request.url === '/api/v1/cards?effectiveStatus=ACTIVE&size=1' ||
         request.url === '/api/v1/parking/sessions'
       ) {
+        if (dashboardOffline) return request.socket.destroy()
         return json(200, { items: [], page: 0, size: 20, totalElements: 0, totalPages: 0 })
       }
     }
@@ -196,6 +200,9 @@ export async function startLoginFixture() {
     },
     setDeviceOffline: (next) => {
       deviceOffline = next
+    },
+    setDashboardOffline: (next) => {
+      dashboardOffline = next
     },
     setMode: (next) => {
       mode = next

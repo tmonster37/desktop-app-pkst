@@ -21,6 +21,7 @@
 - **Day 07.** Đã kiểm tra khôi phục phiên qua `/me`, đăng xuất, quản lý cache và phân quyền theo `ADMIN`/`USER`. Fixture Windows bao phủ 401, 403, hết phiên và đăng xuất khi mất mạng. Smoke trên Spring Boot và kiểm tra bản Windows unpacked đã qua. Xem [AUTHENTICATION](../desktop/docs/AUTHENTICATION.md), [PERMISSIONS](PERMISSIONS.md) và [TESTING](TESTING.md).
 
 - **Day 08.** Dashboard hiển thị chỗ đỗ, phiên đang mở, thẻ ACTIVE, trạng thái thiết bị và hoạt động gần đây theo vai trò. Nút làm mới gọi các query riêng để lỗi một nguồn không làm mất dữ liệu nguồn khác. Build, typecheck, lint và smoke Electron Windows với fixture USER và Spring Boot ADMIN đã chạy. Xem [TESTING](TESTING.md).
+- Bổ sung donut với chú giải ba trạng thái và liên kết **Xem tất cả** tới Xe vào/ra trong [PR #9](https://github.com/tmonster37/desktop-app-pkst/pull/9). Fixture kiểm tra làm mới liên tiếp, lỗi kết nối và phục hồi dữ liệu.
 
 ## Modified Files
 

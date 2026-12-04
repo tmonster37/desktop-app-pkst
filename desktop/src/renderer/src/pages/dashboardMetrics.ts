@@ -15,7 +15,7 @@ export function occupancyMetrics(data: Occupancy): { total: number; rate: number
     total,
     rate:
       total > 0 && data.unknownCount === 0 && !data.stale
-        ? Math.round((data.occupiedCount / total) * 100)
+        ? Math.round((data.occupiedCount / total) * 1000) / 10
         : null
   }
 }
