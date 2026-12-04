@@ -169,10 +169,11 @@ app.once('browser-window-created', (_, window) => {
         await run(
           "document.querySelector('.shell-navigation')?.textContent.includes('Người dùng')"
         ),
-        false
+        profile.data.role === 'ADMIN'
       )
       await run("location.hash = '#/users'")
-      await waitFor(run, 'location.hash', '#/403')
+      if (profile.data.role === 'USER') await waitFor(run, 'location.hash', '#/403')
+      else await waitFor(run, 'location.hash', '#/users')
       await run("location.hash = '#/dashboard'")
       assert.equal(
         await run('Object.values(localStorage).some(v => /JSESSIONID|X-CSRF-TOKEN/.test(v))'),
