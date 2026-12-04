@@ -19,7 +19,7 @@ Cập nhật main, preload, renderer, metadata ứng dụng, cấu hình Electro
 
 Đợt rà soát kiến trúc cập nhật [ARCHITECTURE](ARCHITECTURE.md), chỉ dẫn AGENTS ở root và năm module, cùng trang tiến độ này. Git diff của phần mã đã có từ Day 02 khớp trước và sau khi rà soát. Roadmap v2 cập nhật [DEVELOPMENT_PLAN](DEVELOPMENT_PLAN.md) và bảng bàn giao này.
 
-Day 03 thay đổi renderer Desktop và thêm smoke script riêng. Cập nhật [Design System](../desktop/docs/DESIGN_SYSTEM.md), Desktop README/AGENTS, ADR và hướng dẫn kiểm thử. Nhánh `feature/desktop-day-03-design-system` dựa trên `ad79a83` của Day 02.
+Day 03 thay đổi renderer Desktop và thêm smoke script riêng. Cập nhật [Design System](../desktop/docs/DESIGN_SYSTEM.md), Desktop README/AGENTS, ADR và hướng dẫn kiểm thử. Commit triển khai `f8efef9` đã được đưa lên nhánh `feature/desktop-day-03-design-system` và mở [PR #3](https://github.com/tmonster37/desktop-app-pkst/pull/3) vào nhánh Day 02.
 
 ## Pending Tasks / Known Issues / Blockers
 
@@ -31,5 +31,7 @@ Day 03 thay đổi renderer Desktop và thêm smoke script riêng. Cập nhật 
 ## Next Task / Handoff Notes
 
 PR #2 lấy `docs/agent-context` làm đích để review phần tăng thêm của Day 02 trong khi [PR #1](https://github.com/tmonster37/desktop-app-pkst/pull/1) còn mở. Sau khi PR #1 vào `feature/desktop`, kiểm tra hoặc chuyển đích PR #2 về `feature/desktop` trước khi tích hợp. Khi nhận phản hồi PR, xử lý trong phạm vi Day 02.
+
+PR #3 đang chờ review và dựa trên PR #2. Sau khi PR #2 được tích hợp, kiểm tra lại nhánh đích của PR #3 trước khi merge.
 
 Trước Day 04, đọc Design System và dùng PageHeader, Card, Button, ThemeToggle cùng semantic tokens để dựng layout thật. Xác minh điều hướng trong Electron với bundle local.
