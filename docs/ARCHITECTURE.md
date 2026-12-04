@@ -40,7 +40,7 @@ flowchart LR
 - [Preload](../desktop/src/preload/index.ts) dùng contextBridge để cung cấp `parkingDesktop.getAppVersion()`. Preload cũng expose các thao tác đọc cố định của [backend bridge](../desktop/docs/API_INTEGRATION.md). Main giới hạn IPC theo cửa sổ, frame chính và URL renderer, đồng thời bác đối số ngoài chữ ký. BrowserWindow bật sandbox và context isolation, tắt Node integration.
 - [Renderer](../desktop/src/renderer/src/App.tsx) mở layout Desktop và các màn hình nền qua HashRouter. Route nội bộ nằm sau dấu # để cùng tải một HTML local. [CSP](../desktop/src/renderer/index.html) giới hạn nguồn và cấm frame/object. Xem [layout](../desktop/docs/APP_LAYOUT.md), [routing](../desktop/docs/ROUTING.md) và [smoke bảo mật](../desktop/scripts/smoke.mjs).
 
-Client Day 05 gửi request GET qua một session Chromium trong Main. Renderer giữ CSP và tải file local. IPC xác minh frame rồi chọn endpoint từ danh sách cố định. TanStack Query chia sẻ trạng thái kết nối trong Renderer. Xem [ADR 006](DECISIONS.md) và [cấu hình Desktop](../desktop/docs/API_INTEGRATION.md).
+Client Day 05–06 dùng Chromium session trong Main để probe, gọi API đọc và chạy luồng đăng nhập có CSRF. Renderer giữ CSP và tải file local. IPC xác minh frame rồi chọn endpoint từ danh sách cố định. TanStack Query chia sẻ trạng thái kết nối trong Renderer. Xem [ADR 006](DECISIONS.md) và [cấu hình Desktop](../desktop/docs/API_INTEGRATION.md).
 
 ## 6. Các lớp Spring Boot
 
@@ -97,9 +97,9 @@ Tạo đơn gia hạn dùng Idempotency-Key. Backend xử lý biên nhận, mộ
 
 | Đã có trong checkout | Theo roadmap |
 | --- | --- |
-| Cửa sổ, build renderer local, IPC đọc phiên bản, design system, layout/routing, tùy chọn theme/sidebar, màn hình nền, client API đọc và probe CSRF. | Đăng nhập Desktop, khôi phục phiên và phân quyền, dashboard có dữ liệu, RFID, người dùng, thiết bị, báo cáo và bộ cài. |
+| Cửa sổ, build renderer local, IPC đọc phiên bản, design system, layout/routing, tùy chọn theme/sidebar, màn hình nền, client API đọc, probe CSRF và [đăng nhập Desktop](../desktop/docs/AUTHENTICATION.md). | Khôi phục phiên và phân quyền, dashboard có dữ liệu, RFID, người dùng, thiết bị, báo cáo và bộ cài. |
 
-Có thể tái sử dụng quy tắc định dạng, nhãn trạng thái, loading/error và contract xác thực từ Web. Khi tích hợp Desktop, cần kiểm thử đường đi của cookie và CSRF từ bản đóng gói. Cơ chế rewrite của Next chỉ thuộc Web.
+Có thể tái sử dụng quy tắc định dạng, nhãn trạng thái, loading/error và contract xác thực từ Web. Desktop xác minh cookie đăng nhập qua `GET /api/v1/me` trước khi mở workspace. Cơ chế rewrite của Next chỉ thuộc Web.
 
 ## 11. Bảo mật và độ tin cậy
 

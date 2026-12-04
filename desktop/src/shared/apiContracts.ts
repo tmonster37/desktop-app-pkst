@@ -147,8 +147,6 @@ export const csrfResponse = z.object({
   token: z.uuid()
 })
 
-export type LoginRequest = { username: string; password: string }
-
 export const backendSchemas = {
   probe: csrfResponse.transform(() => null),
   currentUser: user,

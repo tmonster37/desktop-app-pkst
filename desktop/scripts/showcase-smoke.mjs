@@ -4,6 +4,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { app, nativeTheme } from 'electron'
+import { signInForSmoke, startLoginFixture } from './fixtures/login.mjs'
+
+const fixture = await startLoginFixture()
 
 app.setPath('userData', mkdtempSync(join(tmpdir(), 'main-parking-showcase-')))
 
@@ -19,6 +22,7 @@ app.once('browser-window-created', (_, window) => {
           new URL(process.env.ELECTRON_RENDERER_URL).href
         )
       }
+      await signInForSmoke(run)
       await run("location.hash = '/dev/components'")
       for (
         let attempt = 0;
@@ -44,6 +48,8 @@ app.once('browser-window-created', (_, window) => {
         contents.once('did-finish-load', resolve)
         contents.reload()
       })
+      await signInForSmoke(run)
+      await run("location.hash = '/dev/components'")
       for (
         let attempt = 0;
         attempt < 20 && !(await run("Boolean(document.querySelector('.demo-shell'))"));
@@ -206,6 +212,7 @@ app.once('browser-window-created', (_, window) => {
       app.exit(1)
     } finally {
       clearTimeout(timeout)
+      fixture.close()
     }
   })
 })

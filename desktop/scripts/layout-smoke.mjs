@@ -4,6 +4,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { app } from 'electron'
+import { signInForSmoke, startLoginFixture } from './fixtures/login.mjs'
+
+const fixture = await startLoginFixture()
 
 app.setPath('userData', mkdtempSync(join(tmpdir(), 'main-parking-layout-')))
 
@@ -27,6 +30,7 @@ app.once('browser-window-created', (_, window) => {
     const run = contents.executeJavaScript.bind(contents)
     const heading = "document.querySelector('main h1')?.textContent"
     try {
+      await signInForSmoke(run)
       await expectValue(contents, heading, 'Tổng quan')
       assert.ok(window.isVisible())
       assert.equal(await run('location.hash'), '#/dashboard')
@@ -37,9 +41,10 @@ app.once('browser-window-created', (_, window) => {
         `document.querySelector('[data-app-version]')?.textContent.includes(${JSON.stringify(app.getVersion())})`,
         true
       )
-      assert.match(
-        await run("document.querySelector('[data-status-bar]').textContent"),
-        /Chưa cấu hình/
+      await expectValue(
+        contents,
+        "document.querySelector('[data-status-bar] .ds-badge')?.textContent",
+        'Đã kết nối'
       )
 
       for (const [path, label] of [
@@ -99,6 +104,9 @@ app.once('browser-window-created', (_, window) => {
         contents.once('did-finish-load', resolve)
         contents.reload()
       })
+      await expectValue(contents, heading, 'Đăng nhập')
+      await signInForSmoke(run)
+      await run("location.hash = '/settings'")
       await expectValue(contents, heading, 'Cài đặt')
       assert.equal(await run('document.documentElement.dataset.theme'), 'dark')
       assert.equal(await run("document.querySelector('#header-theme-dark').checked"), true)
@@ -121,7 +129,7 @@ app.once('browser-window-created', (_, window) => {
       for (const [path, label, sidebar] of [
         ['/403', 'Không có quyền truy cập', true],
         ['/missing', 'Không tìm thấy trang', true],
-        ['/login', 'Đăng nhập', false],
+        ['/login', 'Tổng quan', true],
         ['/dev/components', dev ? 'Bộ giao diện' : 'Không tìm thấy trang', true]
       ]) {
         await run(`location.hash = ${JSON.stringify(path)}`)
@@ -171,6 +179,7 @@ app.once('browser-window-created', (_, window) => {
       app.exit(1)
     } finally {
       clearTimeout(timeout)
+      fixture.close()
     }
   })
 })

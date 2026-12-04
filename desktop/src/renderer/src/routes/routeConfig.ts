@@ -64,7 +64,7 @@ export const routes = {
   login: {
     path: '/login',
     title: 'Đăng nhập',
-    description: 'Màn hình tài khoản sẽ được bổ sung ở Day 06.',
+    description: 'Dùng tài khoản MAIN Smart Parking để vào ứng dụng.',
     pending: ''
   },
   forbidden: {

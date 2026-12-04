@@ -301,17 +301,6 @@
 .shell-settings-info dd {
   margin: 0;
 }
-.shell-auth {
-  min-height: 100dvh;
-  padding: var(--space-6);
-  display: grid;
-  place-items: center;
-}
-.shell-auth-content {
-  width: min(100%, 510px);
-  display: grid;
-  gap: var(--space-4);
-}
 .shell-page-actions {
   display: flex;
   align-items: center;

@@ -27,7 +27,7 @@ Header, Status Bar, Tổng quan và Settings dùng cùng kết quả. Màn hình
 
 ## Session và hợp đồng dữ liệu
 
-Backend dùng `JSESSIONID` loại HttpOnly và CSRF gắn với session. Electron dùng partition không lưu ra đĩa cho cookie backend. GET bảo vệ dùng cùng partition. Đăng nhập thực tế sẽ lấy token và gửi `X-CSRF-TOKEN` với request ghi, rồi lấy lại token khi Spring Boot đổi session ID và hủy token sau login. Logout trả 204; không có refresh-token endpoint. Day 05 có hợp đồng login và helper chuyển CSRF trong Main. Login, restore/logout và chặn route thuộc Day 06–07.
+Backend dùng `JSESSIONID` loại HttpOnly và CSRF gắn với session. Electron dùng partition không lưu ra đĩa cho cookie backend. GET bảo vệ dùng cùng partition. Từ Day 06, Main dùng thao tác login cố định để lấy CSRF, POST login và xác minh cookie qua `/me`. Probe dùng partition riêng. Các mutation tương lai cần CSRF mới vì Spring Boot xóa token cũ khi đăng nhập. Xem [cơ chế đăng nhập](AUTHENTICATION.md).
 
 Các service đọc hồ sơ hiện tại, người dùng, thẻ, occupancy, phiên xe, thiết bị, đơn gia hạn, biên nhận, lượt quét và audit. [API Reference](../../docs/API_REFERENCE.md) có quyền và tham số. [Zod schemas](../src/shared/apiContracts.ts) kiểm tra runtime, suy ra TypeScript, bỏ các field ngoài hợp đồng, giữ nullable và thời gian ISO. Danh sách phân trang trả `items/page/size/totalElements/totalPages` và service hiện đọc trang mặc định của backend. Các màn nghiệp vụ sẽ chọn khi nào truy vấn trong từng ngày tương ứng.
 
@@ -35,8 +35,8 @@ Các service đọc hồ sơ hiện tại, người dùng, thẻ, occupancy, phi
 
 [HTTP client](../src/main/api/client.ts) chuẩn hóa header và credentials, áp timeout, hủy qua AbortSignal, từ chối redirect và xử lý 204 cùng các loại phản hồi JSON. Lỗi trả nhóm lỗi, HTTP status và mã backend nếu có. UI dùng thông báo nội bộ. Request body, token, cookie, response thô và stack trace không hiển thị trong Settings.
 
-Query key dùng `['api', baseUrl, resource, filters?]`. Tầng Query lưu server state trong bộ nhớ với stale time 30 giây và cache bất hoạt 5 phút. GET được retry một lần cho network, timeout hoặc HTTP 503. Probe dùng chu kỳ riêng, mutation tắt retry. Khi thêm API, đối chiếu controller và quyền, khai báo schema, thêm thao tác cố định bên Main rồi gọi service qua Query với `signal`. Tách scope cache theo phiên khi triển khai login ở Day 06–07.
+Query key dùng `['api', baseUrl, resource, filters?]`. Tầng Query lưu server state trong bộ nhớ với stale time 30 giây và cache bất hoạt 5 phút. GET được retry một lần cho network, timeout hoặc HTTP 503. Probe dùng chu kỳ riêng, mutation tắt retry. Khi thêm API, đối chiếu controller và quyền, khai báo schema, thêm thao tác cố định bên Main rồi gọi service qua Query với `signal`. Day 06 dọn cache tài nguyên khi xác thực. Day 07 hoàn thiện việc đặt scope cache theo phiên.
 
 ## Bảo mật và giới hạn
 
-IPC giới hạn ở frame chính và URL Renderer đã duyệt, danh sách thao tác, ID request và giới hạn request đang chờ. Electron giữ CSP, sandbox, context isolation và kiểm TLS. Preload chỉ expose cấu hình đã lọc, thao tác đọc và lệnh hủy. Frontend, backend, PostgreSQL và firmware giữ nguyên giao thức. Báo cáo tổng hợp chưa có endpoint riêng. Xem [kiểm thử](../../docs/TESTING.md) cho bằng chứng Windows, Spring Boot và giới hạn phát hành.
+IPC giới hạn ở frame chính và URL Renderer đã duyệt, danh sách thao tác, ID request và giới hạn request đang chờ. Electron giữ CSP, sandbox, context isolation và kiểm TLS. Preload expose cấu hình đã lọc, thao tác đọc, lệnh login riêng và lệnh hủy. Frontend, backend, PostgreSQL và firmware giữ nguyên giao thức. Báo cáo tổng hợp chưa có endpoint riêng. Xem [kiểm thử](../../docs/TESTING.md) cho bằng chứng Windows, Spring Boot và giới hạn phát hành.

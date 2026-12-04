@@ -56,7 +56,7 @@ function connectionStatus(checking: boolean, config?: ApiConfig, result?: Backen
   return result.ok ? { label: 'Đã kết nối', tone: 'success' } : errorLabel(result.error.kind)
 }
 
-export function useBackendConnection(): BackendConnection {
+export function useBackendConnection(monitor = true): BackendConnection {
   const configQuery = useQuery({
     queryKey: ['api', 'config'],
     queryFn: () => window.parkingDesktop.backend.getConfig(),
@@ -72,7 +72,7 @@ export function useBackendConnection(): BackendConnection {
     networkMode: 'always',
     retry: false,
     refetchOnReconnect: 'always',
-    refetchInterval: 60_000
+    refetchInterval: monitor ? 60_000 : false
   })
   const checking = configQuery.isFetching || probe.isFetching
   const result = probe.data

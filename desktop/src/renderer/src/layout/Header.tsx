@@ -1,5 +1,6 @@
 import { ChevronRight, PanelLeft, UserRound } from 'lucide-react'
 import { Link } from 'react-router'
+import { useAuth } from '../auth/authStore'
 import { Button } from '../components/ui/Controls'
 import { ThemeToggle } from '../components/ui/ThemeToggle'
 import { routes } from '../routes/routeConfig'
@@ -13,6 +14,7 @@ export function Header({
   current: string
   layout: LayoutContext
 }): React.JSX.Element {
+  const { session } = useAuth()
   return (
     <header className="shell-topbar">
       <div className="shell-topbar-left">
@@ -47,9 +49,12 @@ export function Header({
       <div className="shell-topbar-actions">
         <BackendStatus status={layout.backend.status} announce />
         <ThemeToggle idPrefix="header-theme" value={layout.theme} onChange={layout.setTheme} />
-        <Button variant="ghost" size="sm" disabled icon={<UserRound size={17} />}>
-          Chưa đăng nhập
-        </Button>
+        {session.status === 'authenticated' && (
+          <span className="shell-connection" title={session.user.fullName}>
+            <UserRound size={17} aria-hidden="true" />
+            <span className="shell-user-name">{session.user.fullName}</span>
+          </span>
+        )}
       </div>
     </header>
   )
