@@ -22,6 +22,8 @@ const { createHttpClient } = await import('../src/main/api/client.ts')
 const { readApiConfig } = await import('../src/main/api/config.ts')
 const { backendSchemas } = await import('../src/shared/apiContracts.ts')
 const { createBackend } = await import('../src/main/api/backend.ts')
+const { createLogin } = await import('../src/main/api/login.ts')
+const { canSendLogin } = await import('../src/shared/authContract.ts')
 const { ApiRequestError } = await import('../src/renderer/src/api/services.ts')
 const { queryDefaults } = await import('../src/renderer/src/api/queryDefaults.ts')
 
@@ -76,6 +78,9 @@ test('config normalizes origins and rejects unsafe input', () => {
   assert.equal(readApiConfig('http://192.168.1.10:8080', '', true).state, 'configured')
   assert.equal(readApiConfig('http://192.168.1.10:8080', '', false).state, 'invalid')
   assert.equal(readApiConfig('https://parking.example', '0', false).state, 'invalid')
+  assert.equal(canSendLogin(origin), true)
+  assert.equal(canSendLogin('https://parking.example'), true)
+  assert.equal(canSendLogin('http://192.168.1.10:8080'), false)
 })
 
 test('HTTP fixture validates probe, status codes, 204, recovery and redirect block', async () => {
@@ -150,6 +155,56 @@ test('valid exceptional payment receipt retains nullable provider values', () =>
       totalPages: 1
     }).items,
     [item]
+  )
+})
+
+test('login verifies a new session and clears it on failed authentication', async () => {
+  const user = {
+    id: '00000000-0000-0000-0000-000000000001',
+    username: 'staff01',
+    fullName: 'Test Staff',
+    phone: null,
+    role: 'USER',
+    status: 'ACTIVE',
+    createdAt: '2026-12-04T04:00:00Z'
+  }
+  let signedIn = false
+  let sessionClears = 0
+  const calls = []
+  /** @returns {Promise<unknown>} */
+  // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
+  const send = async (path, options) => {
+    calls.push(path)
+    if (path.endsWith('/csrf'))
+      return {
+        ok: true,
+        httpStatus: 200,
+        data: {
+          headerName: 'X-CSRF-TOKEN',
+          token: 'a43d621e-da7f-4cb4-891d-b7eac482f493'
+        }
+      }
+    if (path.endsWith('/login')) {
+      assert.equal(options.method, 'POST')
+      assert.equal(options.csrf.token, 'a43d621e-da7f-4cb4-891d-b7eac482f493')
+      assert.equal(options.body.password, '  fixture only  ')
+      return { ok: true, httpStatus: 200, data: user }
+    }
+    if (!signedIn) return { ok: false, error: { kind: 'unauthorized', httpStatus: 401 } }
+    return { ok: true, httpStatus: 200, data: user }
+  }
+  const login = createLogin(send, async () => {
+    sessionClears++
+  })
+  const credentials = { username: 'staff01', password: '  fixture only  ' }
+  assert.equal((await login(credentials)).error.kind, 'unauthorized')
+  assert.equal(sessionClears, 2)
+  signedIn = true
+  assert.deepEqual((await login(credentials)).data, user)
+  assert.equal(sessionClears, 3)
+  assert.deepEqual(
+    calls,
+    [...Array(2)].flatMap(() => ['/api/v1/auth/csrf', '/api/v1/auth/login', '/api/v1/me'])
   )
 })
 

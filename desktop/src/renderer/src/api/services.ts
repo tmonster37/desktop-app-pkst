@@ -1,5 +1,6 @@
-import type { ApiOperation, ApiErrorInfo, BackendCheck } from '../../../shared/apiTypes'
+import type { ApiOperation, ApiErrorInfo, ApiResult, BackendCheck } from '../../../shared/apiTypes'
 import type { BackendData } from '../../../shared/apiContracts'
+import type { AuthenticatedUser, LoginRequest } from '../../../shared/authContract'
 
 export class ApiRequestError extends Error {
   readonly details: ApiErrorInfo
@@ -11,17 +12,17 @@ export class ApiRequestError extends Error {
   }
 }
 
-async function read<K extends ApiOperation>(
-  operation: K,
+async function invoke<T>(
+  run: (requestId: string) => Promise<ApiResult<T>>,
   signal?: AbortSignal
-): Promise<{ ok: true; data: BackendData[K]; httpStatus: number }> {
+): Promise<{ ok: true; data: T; httpStatus: number }> {
   if (signal?.aborted) throw new ApiRequestError({ kind: 'cancelled' })
   const requestId = crypto.randomUUID()
   const bridge = window.parkingDesktop.backend
   const cancel = (): void => bridge.cancel(requestId)
   signal?.addEventListener('abort', cancel, { once: true })
   try {
-    const result = await bridge.read(operation, requestId).catch(() => {
+    const result = await run(requestId).catch(() => {
       throw new ApiRequestError({ kind: 'unknown' })
     })
     if (signal?.aborted) throw new ApiRequestError({ kind: 'cancelled' })
@@ -32,12 +33,32 @@ async function read<K extends ApiOperation>(
   }
 }
 
+function read<K extends ApiOperation>(
+  operation: K,
+  signal?: AbortSignal
+): Promise<{
+  ok: true
+  data: BackendData[K]
+  httpStatus: number
+}> {
+  return invoke((requestId) => window.parkingDesktop.backend.read(operation, requestId), signal)
+}
+
 function service<K extends ApiOperation>(operation: K) {
   return async (signal?: AbortSignal): Promise<BackendData[K]> =>
     (await read(operation, signal)).data
 }
 
-export const authService = { currentUser: service('currentUser') }
+export const authService = {
+  currentUser: service('currentUser'),
+  login: async (credentials: LoginRequest, signal?: AbortSignal): Promise<AuthenticatedUser> =>
+    (
+      await invoke(
+        (requestId) => window.parkingDesktop.backend.login(credentials, requestId),
+        signal
+      )
+    ).data
+}
 export const parkingService = {
   occupancy: service('occupancy'),
   sessions: service('parkingSessions')

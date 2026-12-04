@@ -4,6 +4,7 @@ import type { BackendBridge } from '../shared/apiTypes'
 const backend: BackendBridge = {
   getConfig: () => ipcRenderer.invoke('backend:get-config'),
   read: (operation, requestId) => ipcRenderer.invoke('backend:read', operation, requestId),
+  login: (credentials, requestId) => ipcRenderer.invoke('backend:login', credentials, requestId),
   cancel: (requestId) => ipcRenderer.send('backend:cancel', requestId)
 }
 

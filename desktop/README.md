@@ -4,7 +4,7 @@
 
 ## Trạng thái
 
-Desktop mở trang Tổng quan với thanh bên, theme và các màn hình nền tảng. Xem [layout](docs/APP_LAYOUT.md), [routing](docs/ROUTING.md) và [tiến độ](../docs/PROJECT_STATUS.md).
+Desktop mở màn hình đăng nhập trước. Sau khi Spring Boot xác minh phiên, Desktop mở Tổng quan với thanh bên, theme và các màn hình nền tảng. Xem [layout](docs/APP_LAYOUT.md), [routing](docs/ROUTING.md) và [tiến độ](../docs/PROJECT_STATUS.md).
 
 ## Cấu trúc
 
@@ -29,7 +29,7 @@ Sau khi build, chạy `npm.cmd exec -- electron scripts/smoke.mjs` để kiểm 
 
 ## Kết nối Spring Boot
 
-Dùng `PARKING_API_BASE_URL=http://127.0.0.1:3000` khi chạy qua Compose, rồi mở **Cài đặt → Kết nối backend**. Xem [cách cấu hình và kiểm thử API](docs/API_INTEGRATION.md).
+Dùng `PARKING_API_BASE_URL=http://127.0.0.1:3000` khi chạy qua Compose. Màn hình đăng nhập hiển thị kết nối và cho kiểm tra lại. Sau khi đăng nhập, **Cài đặt → Kết nối backend** có thêm thông tin chẩn đoán. Xem [đăng nhập](docs/AUTHENTICATION.md) và [cấu hình API](docs/API_INTEGRATION.md).
 
 ## Hệ thống Web hiện tại
 
