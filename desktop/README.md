@@ -6,7 +6,7 @@
 
 Desktop mở màn hình đăng nhập trước. Sau khi Spring Boot xác minh phiên, Desktop mở Tổng quan với thanh bên, theme và các màn hình nền tảng. Xem [layout](docs/APP_LAYOUT.md), [routing](docs/ROUTING.md) và [tiến độ](../docs/PROJECT_STATUS.md).
 
-Phiên dùng cookie trong bộ nhớ Electron Main. Reload xác minh lại `/me`; mở ứng dụng mới cần đăng nhập lại. Menu và route quản trị dựa trên role backend; xem [xác thực](docs/AUTHENTICATION.md) và [ma trận quyền](../docs/PERMISSIONS.md). Day 07 chưa kiểm chứng với Spring Boot thật và bản đóng gói trong phiên này.
+Phiên dùng cookie trong bộ nhớ Electron Main. Reload xác minh lại `/me`. Mở ứng dụng mới cần đăng nhập lại. Nhấn tên tài khoản trên Header để xem hồ sơ và đăng xuất. Menu và route quản trị dựa trên role backend. Xem [xác thực](docs/AUTHENTICATION.md), [ma trận quyền](../docs/PERMISSIONS.md) và [kết quả kiểm thử](../docs/TESTING.md).
 
 ## Cấu trúc
 

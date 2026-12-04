@@ -1,7 +1,9 @@
 import { ChevronRight, PanelLeft, UserRound } from 'lucide-react'
+import { useState } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../auth/authStore'
 import { Button } from '../components/ui/Controls'
+import { Modal } from '../components/ui/Modal'
 import { ThemeToggle } from '../components/ui/ThemeToggle'
 import { routes } from '../routes/routeConfig'
 import { BackendStatus } from '../components/BackendStatus'
@@ -15,6 +17,7 @@ export function Header({
   layout: LayoutContext
 }): React.JSX.Element {
   const { session, logout } = useAuth()
+  const [profileOpen, setProfileOpen] = useState(false)
   return (
     <header className="shell-topbar">
       <div className="shell-topbar-left">
@@ -50,19 +53,40 @@ export function Header({
         <BackendStatus status={layout.backend.status} announce />
         <ThemeToggle idPrefix="header-theme" value={layout.theme} onChange={layout.setTheme} />
         {session.status === 'authenticated' && (
-          <span
-            className="shell-connection"
-            title={`${session.user.username} · ${session.user.role}`}
-          >
-            <UserRound size={17} aria-hidden="true" />
-            <span className="shell-user-name">
-              {session.user.fullName} · {session.user.role}
-            </span>
-          </span>
+          <>
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<UserRound size={17} />}
+              aria-haspopup="dialog"
+              data-user-menu
+              onClick={() => setProfileOpen(true)}
+            >
+              <span className="shell-user-name">
+                {session.user.fullName} · {session.user.role}
+              </span>
+            </Button>
+            <Modal
+              title="Tài khoản"
+              open={profileOpen}
+              onClose={() => setProfileOpen(false)}
+              footer={
+                <Button variant="outline" data-user-logout onClick={() => void logout()}>
+                  Đăng xuất
+                </Button>
+              }
+            >
+              <dl className="shell-profile">
+                <dt>Họ và tên</dt>
+                <dd>{session.user.fullName}</dd>
+                <dt>Tên đăng nhập</dt>
+                <dd data-profile-username>{session.user.username}</dd>
+                <dt>Vai trò</dt>
+                <dd data-profile-role>{session.user.role}</dd>
+              </dl>
+            </Modal>
+          </>
         )}
-        <Button variant="ghost" size="sm" onClick={() => void logout()}>
-          Đăng xuất
-        </Button>
       </div>
     </header>
   )

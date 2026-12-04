@@ -1,8 +1,9 @@
 import { ArrowRight, Cable, CarFront, ArrowLeftRight, Radio } from 'lucide-react'
 import { Link, useOutletContext } from 'react-router'
+import { useAuth } from '../auth/authStore'
 import { Badge, Card, EmptyState } from '../components/ui/Display'
 import { PageHeader } from '../components/ui/Extras'
-import { routes, type featurePages } from '../routes/routeConfig'
+import { canAccessRoute, routes, type featurePages } from '../routes/routeConfig'
 import type { LayoutContext } from '../layout/layoutPreferences'
 
 const shortcuts = [
@@ -13,6 +14,11 @@ const shortcuts = [
 
 export function DashboardPage(): React.JSX.Element {
   const { backend } = useOutletContext<LayoutContext>()
+  const { session } = useAuth()
+  const visibleShortcuts = shortcuts.filter(
+    ({ route }) =>
+      session.status === 'authenticated' && canAccessRoute(route.path, session.user.role)
+  )
   return (
     <div className="shell-page">
       <PageHeader title={routes.dashboard.title} description={routes.dashboard.description} />
@@ -31,7 +37,7 @@ export function DashboardPage(): React.JSX.Element {
       <section className="shell-shortcuts" aria-labelledby="workspace-shortcuts">
         <h2 id="workspace-shortcuts">Khu vực vận hành</h2>
         <div className="shell-shortcut-grid">
-          {shortcuts.map(({ route, icon: Icon }) => (
+          {visibleShortcuts.map(({ route, icon: Icon }) => (
             <Link key={route.path} to={route.path} className="shell-shortcut">
               <div className="shell-shortcut-top">
                 <span className="shell-feature-icon">

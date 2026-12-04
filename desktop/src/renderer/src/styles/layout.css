@@ -166,6 +166,19 @@
 .shell-topbar-actions {
   flex-wrap: wrap;
 }
+.shell-profile {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+}
+.shell-profile dt {
+  color: var(--muted);
+}
+.shell-profile dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
 .shell-icon-button {
   width: 36px;
   padding-inline: 0;

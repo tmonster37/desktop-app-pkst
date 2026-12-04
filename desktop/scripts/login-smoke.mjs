@@ -41,7 +41,7 @@ app.once('browser-window-created', (_, window) => {
     const feedback = "document.querySelector('.auth-feedback')?.textContent"
     try {
       await waitFor(run, 'location.hash', '#/login')
-      assert.equal(await run("document.querySelector('h1')?.textContent"), 'Đăng nhập')
+      await waitFor(run, "document.querySelector('h1')?.textContent", 'Đăng nhập')
       assert.equal(await run("Boolean(document.querySelector('aside nav, .shell-topbar'))"), false)
       await run("location.hash='/cards'")
       await waitFor(run, 'location.hash', '#/login')
@@ -161,6 +161,27 @@ app.once('browser-window-created', (_, window) => {
       const profile = await run("parkingDesktop.backend.read('currentUser', crypto.randomUUID())")
       assert.equal(profile.ok, true)
       assert.equal(profile.data.username, liveCredentials?.username ?? fixtureCredentials.username)
+      await run(
+        "document.querySelector('[data-user-menu]').focus(); document.activeElement.click()"
+      )
+      await waitFor(
+        run,
+        "document.querySelector('dialog[open] [data-profile-username]')?.textContent",
+        profile.data.username
+      )
+      assert.equal(
+        await run("document.querySelector('dialog[open] [data-profile-role]')?.textContent"),
+        profile.data.role
+      )
+      if (fixture) {
+        await run(
+          'new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))'
+        )
+        writeFileSync(join('out', 'day07-account-menu.png'), (await contents.capturePage()).toPNG())
+      }
+      await run("Array.from(document.querySelectorAll('dialog[open] header button')).at(0).click()")
+      await waitFor(run, "document.querySelector('dialog[open]') === null", true)
+      assert.equal(await run("document.activeElement.matches('[data-user-menu]')"), true)
       assert.equal(
         await run("document.querySelector('.shell-user-name')?.textContent"),
         `${profile.data.fullName} · ${profile.data.role}`
@@ -169,11 +190,16 @@ app.once('browser-window-created', (_, window) => {
         await run(
           "document.querySelector('.shell-navigation')?.textContent.includes('Người dùng')"
         ),
-        false
+        profile.data.role === 'ADMIN'
       )
       await run("location.hash = '#/users'")
-      await waitFor(run, 'location.hash', '#/403')
+      await waitFor(run, 'location.hash', profile.data.role === 'ADMIN' ? '#/users' : '#/403')
       await run("location.hash = '#/dashboard'")
+      await waitFor(run, "Boolean(document.querySelector('.shell-shortcuts'))", true)
+      assert.equal(
+        await run('Boolean(document.querySelector(\'.shell-shortcuts a[href="#/devices"]\'))'),
+        profile.data.role === 'ADMIN'
+      )
       assert.equal(
         await run('Object.values(localStorage).some(v => /JSESSIONID|X-CSRF-TOKEN/.test(v))'),
         false
@@ -217,7 +243,13 @@ app.once('browser-window-created', (_, window) => {
         fixture.setMeStatus(200)
         await signInForSmoke(run)
         fixture.setLogoutOffline(true)
-        await run("document.querySelector('.shell-topbar-actions button:last-child').click()")
+        await run("document.querySelector('[data-user-menu]').click()")
+        await waitFor(
+          run,
+          "Boolean(document.querySelector('dialog[open] [data-user-logout]'))",
+          true
+        )
+        await run("document.querySelector('[data-user-logout]').click()")
         await waitFor(run, 'location.hash', '#/login')
         await waitFor(
           run,
@@ -227,13 +259,21 @@ app.once('browser-window-created', (_, window) => {
         fixture.setLogoutOffline(false)
         await signInForSmoke(run)
       }
-      await run("document.querySelector('.shell-topbar-actions button:last-child').click()")
+      const logoutsBefore = fixture?.logouts ?? 0
+      await run("document.querySelector('[data-user-menu]').click()")
+      await waitFor(run, "Boolean(document.querySelector('dialog[open] [data-user-logout]'))", true)
+      await run("document.querySelector('[data-user-logout]').click()")
       await waitFor(run, 'location.hash', '#/login')
       assert.equal(
         await run("parkingDesktop.backend.read('currentUser', crypto.randomUUID()).then(r=>r.ok)"),
         false
       )
-      if (fixture) await waitFor(() => fixture.logouts, '', 1)
+      if (fixture) await waitFor(() => fixture.logouts > logoutsBefore, '', true)
+      await run("location.hash = '#/dashboard'")
+      await waitFor(run, 'location.hash', '#/login')
+      await run('history.back()')
+      await waitFor(run, 'location.hash', '#/login')
+      assert.equal(await run("document.querySelector('.shell-topbar') === null"), true)
       console.log(
         'PASS: Windows login UI, guard, authenticated session and reload (' +
           (live ? 'Spring Boot' : 'HTTP fixture') +

@@ -2,7 +2,7 @@
 
 ## Current Phase / Current Task
 
-**Day 07 — Authentication, Session Management & Authorization** đang triển khai trên nhánh `feature/desktop-day-07-auth-authorization`. Day 06 đã kiểm thử trên Windows với Spring Boot/PostgreSQL tạm ngày 04-12-2026.
+**Day 07 — Authentication, Session Management & Authorization.** Nền tảng đã merge qua [PR #7](https://github.com/tmonster37/desktop-app-pkst/pull/7). Nhánh `fix/desktop-day-07-user-menu` bổ sung menu tài khoản và đồng bộ phím tắt với quyền của Sidebar.
 
 ## Completed Tasks / Verified Results
 
@@ -18,7 +18,7 @@
 
 - **Day 06.** Login qua session cookie và CSRF đã qua các ca fixture trên Windows và Spring Boot thật trong bản local và unpacked. App xác minh `/me` rồi mới mở Dashboard. Reload document quay về Login, thao tác đọc nghiệp vụ yêu cầu phiên xác minh. Review độc lập đã giúp sửa race khi đổi hash và reset chế độ hiện mật khẩu. Kiểm thử Spring DEBUG xác nhận DTO đăng nhập và CSRF đã che dữ liệu. Xem [TESTING](TESTING.md).
 
-- **Day 07 (đang kiểm chứng).** Đã thêm xác minh `/me` khi tải document, trạng thái khởi tạo và mạng không khả dụng, logout có CSRF và xóa cookie cục bộ, xóa cache API, chặn kết quả request cũ, xử lý 401/403 riêng, route và Sidebar theo `ADMIN`/`USER`. Fixture Windows đã kiểm tra 401, 403, hết phiên, đăng nhập lại, logout online/offline. Backend không có refresh token; cookie partition bộ nhớ không tạo đăng nhập bền vững. Xem [AUTHENTICATION](../desktop/docs/AUTHENTICATION.md) và [PERMISSIONS](PERMISSIONS.md).
+- **Day 07.** Đã kiểm tra xác minh `/me`, logout có CSRF, xóa cache nghiệp vụ, xử lý 401/403 và phân quyền theo `ADMIN`/`USER`. Fixture Windows bao phủ phiên hết hạn, đăng nhập lại và logout khi mất mạng. Xem [AUTHENTICATION](../desktop/docs/AUTHENTICATION.md), [PERMISSIONS](PERMISSIONS.md) và [TESTING](TESTING.md).
 
 ## Modified Files
 
@@ -36,7 +36,7 @@ Day 06 thêm LoginPage, LoginForm, PasswordInput và AuthProvider/Store. Cập n
 
 ## Pending Tasks / Known Issues / Blockers
 
-- Các màn nghiệp vụ chưa gọi service đọc. Day 07 đã qua smoke Electron Windows với HTTP fixture, nhưng chưa tích hợp Spring Boot thật. Bản Windows unpacked mới bị chặn khi tải Electron từ mirror (`connect EACCES`); chưa đánh dấu hoàn tất. Kiểm tra ký mã, cài và gỡ bộ cài Windows thuộc Day 20.
+- Backend dùng session cookie và chưa cung cấp refresh token, nên refresh token không áp dụng. Remember Me nằm ngoài phạm vi vì phiên Desktop chỉ được giữ trong bộ nhớ. Kiểm tra ký mã, cài và gỡ bộ cài Windows thuộc Day 20.
 - Contract check đang đỏ vì OpenAPI thiếu route mock chủ đơn. Đối chiếu [API_REFERENCE](API_REFERENCE.md) trước khi dùng generator cho Desktop.
 - Thiếu bằng chứng Wi-Fi/flash phần cứng. Không dùng thông tin đã lộ; không đọc hoặc commit cấu hình riêng tư.
 - Chưa kiểm thử trình đọc màn hình toàn diện. Showcase dùng dữ liệu minh họa và ký hiệu UI cục bộ, theo [Design System](../desktop/docs/DESIGN_SYSTEM.md).
@@ -54,4 +54,4 @@ Day 05 phát triển từ commit Day 04 `2d1c365`. Commit triển khai `95df3ff`
 
 Day 06 bắt đầu từ commit Day 05 `f36cd9f`. Commit triển khai `35c3cba` có trong [PR #6](https://github.com/tmonster37/desktop-app-pkst/pull/6), đang mở vào `feature/desktop-day-05-api-integration`.
 
-Day 07 cần kiểm chứng logout/restore với Spring Boot thật và bản đóng gói trước khi bàn giao. Xem [handoff xác thực](../desktop/docs/AUTHENTICATION.md).
+Phần bổ sung Day 07 được review trên nhánh riêng. Dashboard nghiệp vụ theo dõi ở [PR #9](https://github.com/tmonster37/desktop-app-pkst/pull/9).
