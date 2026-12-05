@@ -1,6 +1,6 @@
 # Tham chiếu REST API
 
-> Khảo sát Desktop ngày 05-12-2026: bảng dưới là các endpoint hiện có, không phải danh sách chức năng đã nối vào UI. Bridge hiện cho phép login/logout và 13 thao tác GET cố định; query filter/paging động và mutation nghiệp vụ còn phải bổ sung trong Main/preload. Xem [feature mapping](FEATURE_MAPPING.md) và [roadmap](DEVELOPMENT_PLAN.md). Không có API báo cáo tổng hợp, export server, quản trị thiết bị, cấu hình hệ thống, mặt bằng slot hoặc xác nhận chuyển động cổng. Những API này chỉ là đề xuất cần duyệt nếu bắt buộc.
+> Đối chiếu source ngày 05-12-2026: bảng dưới là các endpoint Backend hiện có. Bridge Desktop đã hỗ trợ query filter/paging động và bốn mutation Day 10; các thao tác đó mới qua fixture, chưa nghiệm thu với Backend thật. Xem [kiểm toán 11 màn](../desktop/docs/INTEGRATION_AUDIT.md), [feature mapping](FEATURE_MAPPING.md) và [roadmap](DEVELOPMENT_PLAN.md). Không có API báo cáo tổng hợp, export server, quản trị thiết bị, cấu hình hệ thống, mặt bằng slot hoặc xác nhận chuyển động cổng. Những API này chỉ là đề xuất cần duyệt nếu bắt buộc.
 
 > Day 10 đã bổ sung bridge riêng cho query động của sessions/scans/cards/users và bốn thao tác ghi createCard/cardStatus/createUser/updateUser. Bảng `Client` bên dưới là ảnh chụp khảo sát Day 05, không phản ánh hết Day 10; xem [mapping chi tiết](FEATURE_MAPPING.md#day-10--hợp-đồng-chi-tiết). Chưa xác minh các mutation trên Backend thử nghiệm.
 

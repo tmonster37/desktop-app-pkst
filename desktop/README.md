@@ -43,3 +43,7 @@ Dashboard dùng dữ liệu Spring Boot cho chỗ đỗ, thẻ RFID còn hiệu 
 ## Parking Monitor Day 09
 
 Mở **Bãi đỗ xe** để xem sơ đồ, danh sách và chi tiết từng vị trí. Xem [nguồn dữ liệu và hướng dẫn kiểm tra](docs/PARKING_MONITOR.md).
+
+## Trạng thái tích hợp Day 12
+
+Xem [kiểm toán 11 màn hình](docs/INTEGRATION_AUDIT.md) và [hướng dẫn kết nối API](docs/API_INTEGRATION.md). Các smoke hiện dùng fixture; cần Spring Boot/PostgreSQL thử nghiệm để nghiệm thu CRUD và đối chiếu Web–Desktop trước Day 13.

@@ -1,5 +1,11 @@
 # Tiến độ và bàn giao
 
+## Day 12 — kiểm toán và sửa cache occupancy, chưa nghiệm thu tích hợp thật
+
+Nhánh `feature/desktop-day-12-api-integration` tiếp tục từ Day 11. Đã rà 11 màn hình, controller/DTO/query Backend và Web client; xem [kiểm toán tích hợp](../desktop/docs/INTEGRATION_AUDIT.md). Sửa Reports dùng chung query occupancy với Dashboard/Parking Monitor: smoke Electron tái hiện 2 request trước sửa và 1 request sau sửa khi dữ liệu còn mới. Không có endpoint/DTO mới, không sửa Web/Backend/Firmware.
+
+Trạng thái **Partially Completed**. Tại phiên này không có Backend chạy ở 3000/8080, Docker CLI hoặc PostgreSQL CLI; mutation Day 10, tài khoản USER/ADMIN, đối chiếu cùng DB giữa Web–Desktop và bản đóng gói mới chưa được nghiệm thu. Không tính smoke fixture là kiểm thử Backend thật. Bằng chứng lệnh mới xem [TESTING](TESTING.md). Bước tiếp: chạy môi trường thử nghiệm và TC12-01–12, sửa sai khác thực tế trước Day 13.
+
 ## Day 11 — triển khai giao diện, chưa nghiệm thu Backend thật
 
 Nhánh `feature/desktop-day-11-management-modules` tiếp tục từ worktree Day 10 chưa commit, không ghi đè các thay đổi đó. Đã thay placeholder của IoT Devices, Reports, Transactions và System Logs bằng màn React riêng; Settings bổ sung trạng thái tính năng chưa bật và thông tin app. Bridge đọc thêm orders, receipts, audit với allowlist filter/paging; audit JSON trước/sau được xóa ở schema trước khi đến Renderer. Reports dùng `totalElements` theo kỳ và snapshot occupancy hiện tại, không bịa doanh thu hoặc xe ra vật lý. Không thêm dependency, không sửa Web/Backend/Firmware.

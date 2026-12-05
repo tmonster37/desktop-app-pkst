@@ -1,5 +1,7 @@
 # Feature Mapping — Website, Backend, Desktop
 
+**Day 12:** Bảng bên dưới giữ đối chiếu hợp đồng; trạng thái nghiệm thu từng màn nằm ở [Integration Audit](../desktop/docs/INTEGRATION_AUDIT.md). Nhiều dòng mô tả mốc Day 09 trước khi Day 10–11 được triển khai, nên không dùng cột “Desktop hiện tại” của bảng tổng quan làm trạng thái hiện hành. Backend thật chưa chạy trong phiên Day 12.
+
 Khảo sát checkout `8f1e4fb` ngày 05-12-2026. `Reuse directly` nghĩa là dùng lại hợp đồng hoặc ý tưởng độc lập Next.js; chưa có package mã nguồn dùng chung. `Reuse with adaptation` cần đổi transport, kiểu dữ liệu hoặc cách quản lý state. `Implement new desktop UI` là màn hình React riêng. `Backend capability missing` cần trình chủ dự án duyệt trước khi sửa backend. Nguồn: [Web](../frontend/src/components/ParkingApp.tsx), [Web API](../frontend/src/lib/api.ts), [Web query](../frontend/src/lib/useResource.ts), [Desktop routes](../desktop/src/renderer/src/routes/AppRouter.tsx), [Desktop bridge](../desktop/src/shared/apiTypes.ts), [controller](../backend/src/main/java/vn/parking/common/WebController.java), [API reference](API_REFERENCE.md).
 
 | Website / nghiệp vụ | Backend hiện có | Desktop hiện tại → đích | Phân loại |

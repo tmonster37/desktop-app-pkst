@@ -1,7 +1,8 @@
 ﻿import { useState } from 'react'
 import { useQuery, type UseQueryResult } from '@tanstack/react-query'
 import { useAuth } from '../auth/authStore'
-import { deviceService, parkingService, managementRead } from '../api/services'
+import { deviceService, managementRead } from '../api/services'
+import { useParkingOccupancy } from '../api/useParkingOccupancy'
 import type { BackendData } from '../../../shared/apiContracts'
 import type { ManagementQuery, ManagementResource } from '../../../shared/apiTypes'
 import { Button, Input, Select } from '../components/ui/Controls'
@@ -260,6 +261,7 @@ export function DevicesPage(): React.JSX.Element {
 }
 
 export function ReportsPage(): React.JSX.Element {
+  const layout = useOutletContext<LayoutContext>()
   const [from, setFrom] = useState(''),
     [to, setTo] = useState('')
   const { session } = useAuth()
@@ -281,11 +283,7 @@ export function ReportsPage(): React.JSX.Element {
     admin
   )
   const denied = usePage<Scan>('scans', { page: 0, size: 1, decision: 'DENY', ...filters }, admin)
-  const occupancy = useQuery({
-    queryKey: ['api', 'report-occupancy'],
-    queryFn: ({ signal }) => parkingService.occupancy(signal),
-    retry: false
-  })
+  const occupancy = useParkingOccupancy(layout.backend.config?.baseUrl)
   const snapshot = occupancy.data && occupancySnapshot(occupancy.data, occupancy.isStale)
   const metrics = snapshot && occupancyMetrics(snapshot)
   const refresh = (): void => {

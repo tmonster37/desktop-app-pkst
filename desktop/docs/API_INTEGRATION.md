@@ -2,6 +2,8 @@
 
 Renderer dùng TanStack Query và [các service](../src/renderer/src/api/services.ts). Preload chuyển tên thao tác đã định kiểu qua IPC. [Main](../src/main/api/ipc.ts) xác minh frame và tham số, ánh xạ thao tác sang route cố định rồi gửi request qua Chromium `Session.fetch`. Day 10–11 thêm allowlist resource/query cho màn quản lý và mutation cụ thể; Renderer không cung cấp URL tùy ý. Dữ liệu audit JSON trước/sau được xóa theo schema trước IPC. Renderer vẫn tải từ `file:` khi đóng gói. Quyết định và đánh giá phương án Renderer nằm ở [ADR 006](../../docs/DECISIONS.md).
 
+Day 12 đối chiếu 11 màn và Backend source trong [kiểm toán tích hợp](INTEGRATION_AUDIT.md). Reports dùng lại query occupancy của Dashboard/Parking Monitor để không gửi request thứ hai khi dữ liệu còn mới. Chưa nghiệm thu các mutation Day 10 trên Backend thử nghiệm.
+
 ## Chạy ứng dụng và kiểm tra kết nối
 
 Từ thư mục gốc, chạy `docker compose up --build -d` với cấu hình riêng theo [README](../../README.md). Gateway Compose trên máy host là `http://127.0.0.1:3000`. Nếu chạy Spring Boot trực tiếp theo hướng dẫn của repository, dùng cổng đang chạy của Spring Boot, mặc định 8080.
@@ -27,7 +29,7 @@ Header, Status Bar, Tổng quan và Settings dùng cùng kết quả. Màn hình
 
 ## Session và hợp đồng dữ liệu
 
-Backend dùng `JSESSIONID` loại HttpOnly và CSRF gắn với session. Electron dùng partition không lưu ra đĩa cho cookie backend. GET bảo vệ dùng cùng partition. Từ Day 06, Main dùng thao tác login cố định để lấy CSRF, POST login và xác minh cookie qua `/me`. Probe dùng partition riêng. Các mutation tương lai cần CSRF mới vì Spring Boot xóa token cũ khi đăng nhập. Xem [cơ chế đăng nhập](AUTHENTICATION.md).
+Backend dùng `JSESSIONID` loại HttpOnly và CSRF gắn với session. Electron dùng partition không lưu ra đĩa cho cookie backend. GET bảo vệ dùng cùng partition. Từ Day 06, Main dùng thao tác login cố định để lấy CSRF, POST login và xác minh cookie qua `/me`. Probe dùng partition riêng. Bốn mutation Day 10 lấy CSRF mới trước request vì Spring Boot xóa token cũ khi đăng nhập. Xem [cơ chế đăng nhập](AUTHENTICATION.md).
 
 Các service đọc hồ sơ hiện tại, người dùng, thẻ, occupancy, phiên xe, thiết bị, đơn gia hạn, biên nhận, lượt quét và audit. [API Reference](../../docs/API_REFERENCE.md) có quyền và tham số. [Zod schemas](../src/shared/apiContracts.ts) kiểm tra runtime, suy ra TypeScript, bỏ các field ngoài hợp đồng, giữ nullable và thời gian ISO. Danh sách phân trang trả `items/page/size/totalElements/totalPages` và service hiện đọc trang mặc định của backend. Các màn nghiệp vụ sẽ chọn khi nào truy vấn trong từng ngày tương ứng.
 

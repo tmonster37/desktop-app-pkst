@@ -140,7 +140,8 @@ const server = createServer(async (req, res) => {
   }
   if (!authed) return json(401, { code: 'AUTH_REQUIRED' })
   if (url.pathname === '/api/v1/me') return json(200, account)
-  if (url.pathname === '/api/v1/parking/occupancy')
+  if (url.pathname === '/api/v1/parking/occupancy') {
+    hits.push(url.pathname)
     return json(200, {
       capacity: 3,
       occupiedCount: 1,
@@ -172,6 +173,7 @@ const server = createServer(async (req, res) => {
         }
       ]
     })
+  }
   if (url.pathname === '/api/v1/devices/summary')
     return json(200, {
       code: 'ESP32-01',
@@ -328,8 +330,14 @@ app.once('browser-window-created', (_, window) =>
           `document.querySelector('.shell-content')?.textContent?.includes('${text}')`,
           true
         )
-        if (path === 'reports')
+        if (path === 'reports') {
           await waitFor(run, "document.querySelectorAll('.operations-bar-row').length", 3)
+          assert.equal(
+            hits.filter((value) => value === '/api/v1/parking/occupancy').length,
+            1,
+            'Dashboard and Reports should share the fresh occupancy result'
+          )
+        }
         for (const [w, h] of [
           [1440, 900],
           [1024, 700]

@@ -1,5 +1,20 @@
 # Kiểm thử
 
+## Day 12 — kết quả 05-12-2026
+
+- `npm.cmd run test:api`: 10/10 PASS. `npm.cmd run build`: TypeScript Node/Renderer và Vite build PASS. `npm.cmd run lint`: exit 0, 0 lỗi, 358 cảnh báo Prettier/CRLF hiện có.
+- `npm.cmd exec -- electron scripts/operations-smoke.mjs` (gỡ `ELECTRON_RUN_AS_NODE` trong tiến trình thử): MOCK PASS trên Windows, gồm các màn Day 10–11, IPC và layout. Ca mới đo occupancy: trước sửa Dashboard → Reports gửi 2 GET; sau dùng query chung còn 1 GET khi dữ liệu mới. Chạy Electron trong sandbox bị chặn khởi động; lệnh thành công khi chạy ngoài sandbox.
+- Source review: [kiểm toán 11 màn](../desktop/docs/INTEGRATION_AUDIT.md). Không có Backend lắng nghe ở 3000/8080; không có Docker CLI/PostgreSQL CLI trong môi trường. TC12-01–12 với Backend/DB thật, mutation, đối chiếu Web–Desktop và bản đóng gói mới: **NOT TESTED/BLOCKED**.
+
+| Ca nghiệm thu thật | Trạng thái phiên này |
+| --- | --- |
+| TC12-01–02 đăng nhập, Dashboard Web/Desktop | BLOCKED — chưa có Backend/DB thử nghiệm |
+| TC12-03–05 tạo/sửa/khóa thẻ thử nghiệm | BLOCKED — không ghi trên dữ liệu production |
+| TC12-06–07 lịch sử và quyền USER/ADMIN | BLOCKED — thiếu tài khoản/môi trường thử nghiệm |
+| TC12-08–09 dừng/khởi động Backend | BLOCKED — chưa có dịch vụ để điều khiển |
+| TC12-10–11 logout và đổi tài khoản | BLOCKED — cần kiểm Backend thật; fixture lịch sử đã có |
+| TC12-12 theme hai chế độ | MOCK PASS — smoke Windows fixture ở 1440×900 và 1024×700 |
+
 ## Day 11 — kết quả 05-12-2026
 
 - `npm.cmd run build`: typecheck Node/Renderer và bundle main/preload/renderer qua.
