@@ -1,8 +1,26 @@
 # Tiến độ và bàn giao
 
+## Day 11 — triển khai giao diện, chưa nghiệm thu Backend thật
+
+Nhánh `feature/desktop-day-11-management-modules` tiếp tục từ worktree Day 10 chưa commit, không ghi đè các thay đổi đó. Đã thay placeholder của IoT Devices, Reports, Transactions và System Logs bằng màn React riêng; Settings bổ sung trạng thái tính năng chưa bật và thông tin app. Bridge đọc thêm orders, receipts, audit với allowlist filter/paging; audit JSON trước/sau được xóa ở schema trước khi đến Renderer. Reports dùng `totalElements` theo kỳ và snapshot occupancy hiện tại, không bịa doanh thu hoặc xe ra vật lý. Không thêm dependency, không sửa Web/Backend/Firmware.
+
+**Bằng chứng:** build/typecheck qua, API test 10/10, lint 0 lỗi (358 cảnh báo định dạng), smoke Electron Windows với fixture qua cho route Day 11, hai kích thước cửa sổ, nguồn báo cáo, giao dịch, logs và redaction. Day 10 chỉ có fixture, mutation Backend thật vẫn chưa kiểm. Day 11 cũng chưa chạy Spring Boot/PostgreSQL thử nghiệm, nên trạng thái **Partially Completed**. Chưa commit hoặc mở PR. Bước Day 12: kiểm tất cả nút/API trên Backend thử nghiệm, đặc biệt mutation Day 10, owner/ADMIN, trạng thái đơn/biên nhận và báo cáo theo kỳ; sửa lỗi tìm được trước khi chốt.
+
+## Cập nhật chiến lược 05-12-2026
+
+## Day 10 — đang triển khai
+
+Nhánh `feature/desktop-day-10-management-ui` kế thừa Day 09 và giữ các thay đổi tài liệu chưa commit của phiên chiến lược. Đã tạo ba màn Xe vào/ra, RFID, Người dùng, nối query động qua Main IPC allowlist và nối create/status card, create/update USER bằng session/CSRF. Có form, bảng, lọc, phân trang, modal, lỗi và làm mới. Đã sửa xóa cache quản lý khi hết phiên/đăng xuất. Build/typecheck, lint và 9/9 test API đã qua; smoke Windows ba màn với fixture đã qua, gồm IPC ghi và CSRF (xem TESTING). Chưa kiểm mutation với Backend thử nghiệm, nên **Day 10 chưa nghiệm thu**. Card renewal, correction phiên và role management không thuộc phần đã nối; xem tài liệu ba màn. Bước tiếp: kiểm backend cô lập, xử lý lỗi tìm được, rồi mới commit/PR.
+
+Checkout `8f1e4fb`, nhánh `feature/desktop-day-09-parking-visualization`, worktree sạch trước phiên tài liệu. Đã rà AGENTS, kiến trúc, status, roadmap, Web components/API/query, Desktop routes/bridge và Backend controllers. Không sửa Web, backend, firmware hoặc mã Desktop trong phiên này. [Roadmap UI first](DEVELOPMENT_PLAN.md), [feature mapping](FEATURE_MAPPING.md), API reference, kiến trúc, ADR và testing đã được cập nhật.
+
+**Thực tế tại cuối Day 09:** Parking Monitor đã có sơ đồ/danh sách, tìm/lọc, chọn slot và chi tiết, dùng occupancy API chung với Dashboard. Khi đó Entry/Exit, RFID, Users, IoT, Transactions, Reports và Logs vẫn là placeholder; Day 10 đã thay ba màn đầu như mục trên. Settings chỉ có theme/sidebar, thông tin phiên bản và kiểm tra kết nối. Báo cáo tổng hợp toàn dữ liệu cần API mới hoặc giới hạn phạm vi rõ; chưa có đề xuất backend nào được thực hiện.
+
+**Bước kế tiếp:** Kiểm các mutation Day 10 trên Spring Boot/PostgreSQL cô lập và sửa lỗi tìm được; sau nghiệm thu mới chuyển Day 11. Không dùng dữ liệu giả trong bản production.
+
 ## Current Phase / Current Task
 
-**Day 09 — Parking Visualization.** Nhánh Day 09 kế thừa [Dashboard Day 08](https://github.com/tmonster37/desktop-app-pkst/pull/9). Sơ đồ, danh sách và Dashboard dùng chung snapshot occupancy từ Spring Boot.
+**Day 11 — Management Modules.** Day 09 đã có Parking Monitor; Day 10 và Day 11 có UI và smoke fixture nhưng còn cần nghiệm thu trên Backend thử nghiệm như ghi ở đầu trang.
 
 ## Completed Tasks / Verified Results
 

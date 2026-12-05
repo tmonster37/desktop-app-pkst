@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict'
+﻿import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
 import { registerHooks } from 'node:module'
@@ -35,6 +35,7 @@ test('admin routes are hidden from USER and available to ADMIN', () => {
   }
   assert.equal(canAccessRoute('/dashboard', 'USER'), true)
 })
+
 const { ApiRequestError, authService } = await import('../src/renderer/src/api/services.ts')
 const { queryDefaults } = await import('../src/renderer/src/api/queryDefaults.ts')
 
@@ -69,6 +70,32 @@ after(() => {
   server.close()
 })
 
+test('audit contract removes raw before and after JSON before renderer use', () => {
+  const id = 'a43d621e-da7f-4cb4-891d-b7eac482f493'
+  const result = backendSchemas.systemLogs.parse({
+    items: [
+      {
+        id,
+        actorType: 'ADMIN',
+        actorId: id,
+        action: 'CARD_STATUS_CHANGED',
+        entityType: 'CARD',
+        entityId: id,
+        beforeJson: '{"password":"secret"}',
+        afterJson: '{"deviceKey":"secret"}',
+        reason: null,
+        createdAt: '2026-12-05T00:00:00Z'
+      }
+    ],
+    page: 0,
+    size: 1,
+    totalElements: 1,
+    totalPages: 1
+  })
+  assert.equal(result.items[0].beforeJson, null)
+  assert.equal(result.items[0].afterJson, null)
+  assert.doesNotMatch(JSON.stringify(result), /secret/)
+})
 test('config normalizes origins and rejects unsafe input', () => {
   assert.deepEqual(readApiConfig(origin + '/', '1000', false), {
     state: 'configured',

@@ -52,6 +52,21 @@ export type BackendBridge = {
   restore(requestId: string): Promise<ApiResult<AuthenticatedUser | null>>
   logout(): Promise<ApiResult<null>>
   read<K extends ApiOperation>(operation: K, requestId: string): Promise<ApiResult<BackendData[K]>>
+  managementRead(
+    resource: ManagementResource,
+    query: ManagementQuery,
+    requestId: string
+  ): Promise<ApiResult<unknown>>
+  managementWrite(
+    action: ManagementAction,
+    payload: unknown,
+    requestId: string
+  ): Promise<ApiResult<unknown>>
   login(credentials: LoginRequest, requestId: string): Promise<ApiResult<AuthenticatedUser>>
   cancel(requestId: string): void
 }
+
+export type ManagementResource =
+  'sessions' | 'scans' | 'cards' | 'users' | 'orders' | 'audit' | 'receipts'
+export type ManagementQuery = Record<string, string | number | undefined>
+export type ManagementAction = 'createCard' | 'cardStatus' | 'createUser' | 'updateUser'

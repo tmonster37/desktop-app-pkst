@@ -1,5 +1,20 @@
 # Kiểm thử
 
+## Day 11 — kết quả 05-12-2026
+
+- `npm.cmd run build`: typecheck Node/Renderer và bundle main/preload/renderer qua.
+- `npm.cmd run test:api`: 10/10 qua, gồm ca audit schema xóa JSON trước/sau. `npm.cmd run lint`: 0 lỗi, 358 cảnh báo định dạng từ checkout Windows.
+- `npm.cmd exec -- electron scripts/operations-smoke.mjs`: PASS trên Windows với HTTP fixture loopback, kiểm route Devices/Reports/Transactions/Logs/Settings, nội dung từ API fixture, kích thước 1440 × 900 và 1024 × 700, query orders và audit JSON redaction. Smoke có cả regression Day 10. Đã xem ảnh Reports 1440 × 900 sau khi dữ liệu tải và Devices 1024 × 700; bảng và biểu đồ không tràn ngang. Chạy ngoài sandbox công cụ do ACL AppContainer của thư mục Electron; không thay đổi ACL.
+- Chưa chạy Spring Boot/PostgreSQL thật, thử hardware, thanh toán thật hoặc kiểm installer trong phiên Day 11. Kết quả fixture không chứng minh integration thật.
+
+## Day 10 — kết quả hiện tại
+
+`npm.cmd run build` đã qua sau cập nhật ba màn, validation, cache và filter (typecheck Node/Renderer và bundle). `npm.cmd run lint` thoát 0 với 0 lỗi, 531 cảnh báo CRLF/Prettier từ checkout Windows. `npm.cmd run test:api` đạt 9/9. Smoke `npm.cmd exec -- electron scripts/login-smoke.mjs` qua regression phiên/điều hướng. Smoke `npm.cmd exec -- electron scripts/management-smoke.mjs` qua trên Windows với HTTP fixture: ba route, bảng, hai kích thước 1440 × 900 và 1024 × 700, theme sáng/tối, query filter, bốn mutation IPC/CSRF, đầu vào sai và phản hồi 403. Electron phải chạy ngoài sandbox công cụ vì ACL AppContainer trên thư mục Electron; không thay đổi ACL. Chưa kiểm mutation với Spring Boot/PostgreSQL thử nghiệm hoặc phần cứng. Vì vậy chưa đánh dấu Day 10 hoàn tất.
+
+## Rà soát tài liệu chiến lược 05-12-2026
+
+Đã đối chiếu `git status --short --branch`, `git log -15 --oneline`, route Web/Desktop, danh sách controller, `apiContracts.ts`, `apiTypes.ts` và `services.ts`. Đây là kiểm tra tĩnh, không phải kết quả chạy chức năng mới. `python scripts/check_contract.py` vẫn exit 1 vì OpenAPI thiếu `POST /renewal-orders/{id}/simulate-payment`; route dev/mock có trong controller. Kết quả build/smoke Day 01–09 bên dưới là bằng chứng từ các phiên trước; chưa chạy lại Maven, Playwright, Electron UI, installer hoặc phần cứng trong phiên tài liệu này.
+
 | Phạm vi | Lệnh hoặc quy trình | Ca chính |
 | --- | --- | --- |
 | API contract (offline, gốc repo) | `python scripts/check_contract.py` | Đối chiếu route controller, schema refs, migration |

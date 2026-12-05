@@ -1,5 +1,11 @@
 # Tham chiếu REST API
 
+> Khảo sát Desktop ngày 05-12-2026: bảng dưới là các endpoint hiện có, không phải danh sách chức năng đã nối vào UI. Bridge hiện cho phép login/logout và 13 thao tác GET cố định; query filter/paging động và mutation nghiệp vụ còn phải bổ sung trong Main/preload. Xem [feature mapping](FEATURE_MAPPING.md) và [roadmap](DEVELOPMENT_PLAN.md). Không có API báo cáo tổng hợp, export server, quản trị thiết bị, cấu hình hệ thống, mặt bằng slot hoặc xác nhận chuyển động cổng. Những API này chỉ là đề xuất cần duyệt nếu bắt buộc.
+
+> Day 10 đã bổ sung bridge riêng cho query động của sessions/scans/cards/users và bốn thao tác ghi createCard/cardStatus/createUser/updateUser. Bảng `Client` bên dưới là ảnh chụp khảo sát Day 05, không phản ánh hết Day 10; xem [mapping chi tiết](FEATURE_MAPPING.md#day-10--hợp-đồng-chi-tiết). Chưa xác minh các mutation trên Backend thử nghiệm.
+
+> Day 11 mở rộng bridge đọc cho renewal-orders, payment-receipts và audit-logs. Báo cáo theo kỳ dùng `totalElements` từ query Backend (size=1); occupancy là snapshot hiện tại, không chịu bộ lọc ngày. Schema audit loại `beforeJson`/`afterJson` trước khi trả dữ liệu sang Renderer. Xem [mapping Day 11](FEATURE_MAPPING.md#day-11--hợp-đồng-chi-tiết). Chưa có API tổng doanh thu hoặc thống kê theo `exitAt`.
+
 Base path /api/v1. Session dùng cookie JSESSIONID cho USER và ADMIN. Owner yêu cầu chủ tài nguyên hoặc ADMIN. Request ghi của người dùng cần CSRF, kể cả đăng ký và đăng nhập. Device dùng ID/key, webhook dùng chữ ký payOS. Day 05 dùng endpoint CSRF làm probe và cung cấp service đọc cho các route ghi Desktop ở bảng. Header CSRF do phản hồi cung cấp. Các trang nghiệp vụ sẽ sử dụng các service theo roadmap.
 
 [OpenAPI](openapi.yaml) lưu định nghĩa schema, tham số và nhóm lỗi JSON (code, message, fieldErrors, traceId). Mã lỗi trong bảng là nhóm theo contract, tùy nhánh xử lý.

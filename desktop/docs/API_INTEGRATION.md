@@ -1,6 +1,6 @@
 # Kết nối API Desktop
 
-Renderer dùng TanStack Query và [các service](../src/renderer/src/api/services.ts). Preload chuyển tên thao tác đã định kiểu qua IPC. [Main](../src/main/api/ipc.ts) xác minh frame và tham số, ánh xạ thao tác sang route GET cố định rồi gửi request qua Chromium `Session.fetch`. Renderer vẫn tải từ `file:` khi đóng gói. Quyết định và đánh giá phương án Renderer nằm ở [ADR 006](../../docs/DECISIONS.md).
+Renderer dùng TanStack Query và [các service](../src/renderer/src/api/services.ts). Preload chuyển tên thao tác đã định kiểu qua IPC. [Main](../src/main/api/ipc.ts) xác minh frame và tham số, ánh xạ thao tác sang route cố định rồi gửi request qua Chromium `Session.fetch`. Day 10–11 thêm allowlist resource/query cho màn quản lý và mutation cụ thể; Renderer không cung cấp URL tùy ý. Dữ liệu audit JSON trước/sau được xóa theo schema trước IPC. Renderer vẫn tải từ `file:` khi đóng gói. Quyết định và đánh giá phương án Renderer nằm ở [ADR 006](../../docs/DECISIONS.md).
 
 ## Chạy ứng dụng và kiểm tra kết nối
 

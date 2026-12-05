@@ -1,5 +1,17 @@
 # Quyết định kỹ thuật
 
+## ADR 009 — Multiple Clients, Shared Backend (05-12-2026)
+
+**Đã chốt chiến lược phát triển Desktop:** Web hiện tại, Spring Boot, PostgreSQL và ESP32 giữ nguyên vai trò. Electron có UI React riêng và dùng API Spring Boot qua Main/preload với allowlist IPC; backend tiếp tục sở hữu authentication, authorization và business rules. Không có backend thứ hai, truy cập DB/ESP32 trực tiếp hoặc sao chép Server Components/Actions của Next. Tái sử dụng hợp đồng API, cách định dạng, nhãn trạng thái và thành phần Desktop đã có; xem [feature mapping](FEATURE_MAPPING.md). Roadmap UI first Day 09–17 là kế hoạch công việc, không phải bằng chứng tính năng đã hoàn tất. API còn thiếu cần đề xuất chủ dự án duyệt trước khi sửa.
+
+## ADR 010 — Day 10 management bridge (05-12-2026)
+
+**Đang kiểm chứng:** Main nhận resource/action theo allowlist, query theo khóa được phép, kiểm DTO phản hồi bằng schema hiện có và lấy CSRF trước mutation. Renderer không nhận URL tùy ý, cookie hoặc token. TanStack Query giữ dữ liệu từng màn và xóa cache quản lý khi phiên hết hạn/đăng xuất. Fixture Windows đã qua; cần kiểm Spring Boot thử nghiệm trước khi coi tích hợp hoàn tất.
+
+## ADR 011 — Day 11 reports và cấu hình (05-12-2026)
+
+**Đang kiểm chứng:** Báo cáo kỳ dùng `totalElements` của query có lọc tại Backend; không suy từ một trang dữ liệu. Occupancy chỉ là snapshot hiện tại, biểu đồ ba trạng thái dùng CSS và nhãn trợ năng nên không thêm dependency. URL Backend vẫn đọc từ môi trường lúc mở app; Settings không đổi origin runtime vì chưa có quy trình cách ly cookie và xác minh lại phiên khi chuyển server. Schema audit xóa JSON trước/sau trước khi chuyển sang Renderer. Fixture Windows đã qua, Backend thật chưa được kiểm trong phiên này.
+
 | ADR | Trạng thái | Bối cảnh và quyết định | Phương án đã cân nhắc | Lý do và hệ quả |
 | --- | --- | --- | --- | --- |
 | 001 | Đã thống nhất, có bộ khung | Electron + React + TypeScript dùng Electron Vite cho Desktop Windows. Electron Builder đã có cấu hình mẫu. | Web-only, bọc website, viết UI native mới. | Dùng kỹ năng React và có khả năng tích hợp Windows. Phải bảo mật các process, IPC và thử bản đóng gói. |

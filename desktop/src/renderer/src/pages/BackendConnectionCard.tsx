@@ -32,6 +32,10 @@ export function BackendConnectionCard({
           <dd>{result ? new Date(result.checkedAt).toLocaleString('vi-VN') : '—'}</dd>
         </div>
         <div>
+          <dt>Kết quả thành công hiện tại</dt>
+          <dd>{result?.ok ? new Date(result.checkedAt).toLocaleString('vi-VN') : 'Chưa có'}</dd>
+        </div>
+        <div>
           <dt>Mã HTTP</dt>
           <dd>{httpStatus ?? '—'}</dd>
         </div>

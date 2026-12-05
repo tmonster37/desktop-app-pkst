@@ -2,7 +2,7 @@
 
 ## 1. Mục tiêu và phạm vi
 
-MAIN Smart Parking quản lý mô hình bãi xe ba vị trí với hai cổng IN/OUT. Web phục vụ USER và ADMIN. ESP32 đọc RFID, đo trạng thái chỗ đỗ và vận hành cổng trên mô hình. Desktop Windows đang ở giai đoạn nền tảng và sẽ dùng cùng backend. Tài liệu phản ánh mã nguồn trong checkout ngày 04-12-2026, gồm các thay đổi local của Day 02. Xem [tiến độ](PROJECT_STATUS.md) để phân biệt kết quả chạy thử và phần còn mở.
+MAIN Smart Parking quản lý mô hình bãi xe ba vị trí với hai cổng IN/OUT. Web phục vụ USER và ADMIN. ESP32 đọc RFID, đo trạng thái chỗ đỗ và vận hành cổng trên mô hình. Desktop Windows đã có login, Dashboard và Parking Monitor dùng cùng backend. Tài liệu phản ánh checkout `8f1e4fb` ngày 05-12-2026. Xem [tiến độ](PROJECT_STATUS.md) để phân biệt kết quả chạy thử và phần còn mở.
 
 ## 2. Kiến trúc tổng thể
 
@@ -12,13 +12,13 @@ flowchart LR
   N -->|Giao diện| F["Next.js"]
   N -->|REST /api/v1| B["Spring Boot :8080"]
   E["ESP32"] -->|HTTP JSON qua LAN| N
-  D["Electron · bộ khung chạy local"] -.->|Tích hợp API dự kiến| N
+  D["Electron · UI riêng, Main API client"] -->|Session.fetch qua REST /api/v1| N
   B -->|JPA và Flyway| DBASE[("PostgreSQL")]
   B -->|API khi bật payOS| P["payOS"]
   P -->|Webhook qua điểm nhận đã cấu hình| B
 ```
 
-Đường đứt thể hiện tích hợp dự kiến. Desktop và Web dùng chung quy tắc nghiệp vụ qua backend, còn PostgreSQL chỉ do backend truy cập. ESP32 thực thi lệnh cổng sau khi kiểm tra phản hồi từ backend. Nguồn cấu hình [Compose](../compose.yaml) và [Nginx](../infra/nginx.conf).
+Desktop và Web là hai client của cùng backend và PostgreSQL; chỉ backend truy cập database. Renderer Desktop gọi bridge có allowlist qua preload/Main, không gọi DB hay ESP32. ESP32 thực thi lệnh cổng sau khi kiểm tra phản hồi từ backend. Nguồn cấu hình [Compose](../compose.yaml), [Nginx](../infra/nginx.conf) và [Desktop API](../desktop/src/main/api/client.ts).
 
 ## 3. Module và công nghệ đã xác minh
 
@@ -97,9 +97,9 @@ Tạo đơn gia hạn dùng Idempotency-Key. Backend xử lý biên nhận, mộ
 
 | Đã có trong checkout | Theo roadmap |
 | --- | --- |
-| Cửa sổ, build renderer local, IPC đọc phiên bản, design system, layout/routing, tùy chọn theme/sidebar, màn hình nền, client API đọc, probe CSRF và [đăng nhập Desktop](../desktop/docs/AUTHENTICATION.md). | Khôi phục phiên và phân quyền, dashboard có dữ liệu, RFID, người dùng, thiết bị, báo cáo và bộ cài. |
+| Cửa sổ và renderer local, IPC có allowlist, design system, layout/routing, theme/sidebar, API đọc, login/restore/logout và phân quyền, Dashboard, Parking Monitor; UI Day 10–11 cho Xe vào/ra, RFID, người dùng, thiết bị, giao dịch, báo cáo, nhật ký và Settings. | Nghiệm thu Backend thật cho Day 10–11, gia hạn/correction, live monitoring và bộ cài còn mở. |
 
-Có thể tái sử dụng quy tắc định dạng, nhãn trạng thái, loading/error và contract xác thực từ Web. Desktop xác minh cookie đăng nhập qua `GET /api/v1/me` trước khi mở workspace. Cơ chế rewrite của Next chỉ thuộc Web.
+Có thể tái sử dụng quy tắc định dạng, nhãn trạng thái, loading/error và contract xác thực từ Web. Desktop xác minh cookie đăng nhập qua `GET /api/v1/me` trước khi mở workspace. Cơ chế rewrite, Server Components và Server Actions của Next không chuyển vào Electron. Xem [feature mapping](FEATURE_MAPPING.md).
 
 ## 11. Bảo mật và độ tin cậy
 
@@ -115,7 +115,7 @@ Xem [TESTING](TESTING.md) cho Maven, Playwright, contract check, smoke Electron 
 
 ## 14. Roadmap và ADR
 
-[Roadmap 21 ngày](DEVELOPMENT_PLAN.md) giữ thứ tự phụ thuộc. [ADR](DECISIONS.md) ghi quyết định dùng Electron và backend dùng chung. [PROJECT_STATUS](PROJECT_STATUS.md) là nơi ghi kết quả thực tế và mốc tiếp theo.
+[Roadmap UI first Day 09–17](DEVELOPMENT_PLAN.md) giữ thứ tự phụ thuộc. [ADR](DECISIONS.md) ghi quyết định dùng Electron và backend dùng chung. [PROJECT_STATUS](PROJECT_STATUS.md) là nơi ghi kết quả thực tế và mốc tiếp theo.
 
 ## 15. Quy trình AI agent
 

@@ -1,4 +1,12 @@
-import type { ApiOperation, ApiErrorInfo, ApiResult, BackendCheck } from '../../../shared/apiTypes'
+import type {
+  ApiOperation,
+  ApiErrorInfo,
+  ApiResult,
+  BackendCheck,
+  ManagementResource,
+  ManagementQuery,
+  ManagementAction
+} from '../../../shared/apiTypes'
 import type { BackendData } from '../../../shared/apiContracts'
 import type { AuthenticatedUser, LoginRequest } from '../../../shared/authContract'
 
@@ -82,6 +90,27 @@ export const transactionService = {
   receipts: service('paymentReceipts')
 }
 export const logService = { scans: service('scanLogs'), audit: service('systemLogs') }
+
+export async function managementRead<T>(
+  resource: ManagementResource,
+  query: ManagementQuery,
+  signal?: AbortSignal
+): Promise<T> {
+  return (
+    await invoke(
+      (requestId) => window.parkingDesktop.backend.managementRead(resource, query, requestId),
+      signal
+    )
+  ).data as T
+}
+
+export async function managementWrite<T>(action: ManagementAction, payload: unknown): Promise<T> {
+  return (
+    await invoke((requestId) =>
+      window.parkingDesktop.backend.managementWrite(action, payload, requestId)
+    )
+  ).data as T
+}
 
 export async function checkConnection(signal?: AbortSignal): Promise<BackendCheck> {
   const started = performance.now()

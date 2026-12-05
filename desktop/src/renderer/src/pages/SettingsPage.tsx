@@ -34,11 +34,34 @@ export function SettingsPage(): React.JSX.Element {
         </div>
       </Card>
       <BackendConnectionCard connection={layout.backend} />
+      <Card
+        title="Giám sát và tính năng Windows"
+        description="Các tính năng dự kiến trong roadmap; chưa có tùy chọn runtime để lưu."
+      >
+        <dl className="shell-settings-info">
+          <div>
+            <dt>Tự làm mới dữ liệu</dt>
+            <dd>Day 13 · Chưa bật</dd>
+          </div>
+          <div>
+            <dt>Thông báo và system tray</dt>
+            <dd>Day 14 · Chưa bật</dd>
+          </div>
+        </dl>
+      </Card>
       <Card title="Thông tin ứng dụng">
         <dl className="shell-settings-info">
           <div>
             <dt>Phiên bản</dt>
             <dd>{layout.version ?? 'Chưa rõ'}</dd>
+          </div>
+          <div>
+            <dt>Tên ứng dụng</dt>
+            <dd>MAIN Smart Parking</dd>
+          </div>
+          <div>
+            <dt>Nền tảng</dt>
+            <dd>{navigator.platform}</dd>
           </div>
           <div>
             <dt>Môi trường</dt>

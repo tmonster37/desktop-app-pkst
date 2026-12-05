@@ -165,7 +165,10 @@ export const backendSchemas = {
   ),
   transactions: page(transaction),
   scanLogs: page(scanLog),
-  systemLogs: page(auditLog),
+  systemLogs: page(auditLog).transform((result) => ({
+    ...result,
+    items: result.items.map((item) => ({ ...item, beforeJson: null, afterJson: null }))
+  })),
   paymentReceipts: page(receipt)
 }
 export type BackendData = {

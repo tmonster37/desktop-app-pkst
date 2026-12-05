@@ -11,6 +11,8 @@ import { ErrorPage } from '../pages/UtilityPages'
 import { FeaturePage } from '../pages/WorkspacePages'
 import { DashboardPage } from '../pages/DashboardPage'
 import { ParkingPage } from '../pages/parking/ParkingPage'
+import { EntryExitPage, RfidPage, UsersPage } from '../pages/ManagementPages'
+import { DevicesPage, ReportsPage, TransactionsPage, LogsPage } from '../pages/OperationsPages'
 import { canAccessRoute, featurePages, routes } from './routeConfig'
 
 const Showcase = import.meta.env.DEV ? lazy(() => import('../ComponentShowcase')) : null
@@ -52,7 +54,25 @@ export function AppRouter({ theme }: { theme: ReturnType<typeof useTheme> }): Re
                 <Route
                   path={route.path}
                   element={
-                    route === routes.parking ? <ParkingPage /> : <FeaturePage route={route} />
+                    route === routes.parking ? (
+                      <ParkingPage />
+                    ) : route === routes.sessions ? (
+                      <EntryExitPage />
+                    ) : route === routes.cards ? (
+                      <RfidPage />
+                    ) : route === routes.users ? (
+                      <UsersPage />
+                    ) : route === routes.devices ? (
+                      <DevicesPage />
+                    ) : route === routes.transactions ? (
+                      <TransactionsPage />
+                    ) : route === routes.reports ? (
+                      <ReportsPage />
+                    ) : route === routes.logs ? (
+                      <LogsPage />
+                    ) : (
+                      <FeaturePage route={route} />
+                    )
                   }
                 />
               </Route>

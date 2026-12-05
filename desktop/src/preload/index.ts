@@ -6,6 +6,10 @@ const backend: BackendBridge = {
   restore: (requestId) => ipcRenderer.invoke('backend:restore', requestId),
   logout: () => ipcRenderer.invoke('backend:logout'),
   read: (operation, requestId) => ipcRenderer.invoke('backend:read', operation, requestId),
+  managementRead: (resource, query, requestId) =>
+    ipcRenderer.invoke('backend:management-read', resource, query, requestId),
+  managementWrite: (action, payload, requestId) =>
+    ipcRenderer.invoke('backend:management-write', action, payload, requestId),
   login: (credentials, requestId) => ipcRenderer.invoke('backend:login', credentials, requestId),
   cancel: (requestId) => ipcRenderer.send('backend:cancel', requestId)
 }

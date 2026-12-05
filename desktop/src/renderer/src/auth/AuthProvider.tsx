@@ -34,10 +34,13 @@ export function AuthProvider({ children }: { children: ReactNode }): React.JSX.E
       setSession((current) =>
         current.status === 'authenticated' ? { status: 'expired' } : current
       )
-      void queryClient.cancelQueries({ predicate: ({ queryKey }) => queryKey[0] === 'api' })
+      void queryClient.cancelQueries({
+        predicate: ({ queryKey }) => queryKey[0] === 'api' || queryKey[0] === 'management'
+      })
       queryClient.removeQueries({
         predicate: ({ queryKey }) =>
-          queryKey[0] === 'api' && queryKey[1] !== 'config' && queryKey[2] !== 'connection'
+          queryKey[0] === 'management' ||
+          (queryKey[0] === 'api' && queryKey[1] !== 'config' && queryKey[2] !== 'connection')
       })
     }
     window.addEventListener('parking:session-expired', expire)
@@ -46,10 +49,13 @@ export function AuthProvider({ children }: { children: ReactNode }): React.JSX.E
 
   async function logout(): Promise<void> {
     setSession({ status: 'unauthenticated' })
-    await queryClient.cancelQueries({ predicate: ({ queryKey }) => queryKey[0] === 'api' })
+    await queryClient.cancelQueries({
+      predicate: ({ queryKey }) => queryKey[0] === 'api' || queryKey[0] === 'management'
+    })
     queryClient.removeQueries({
       predicate: ({ queryKey }) =>
-        queryKey[0] === 'api' && queryKey[1] !== 'config' && queryKey[2] !== 'connection'
+        queryKey[0] === 'management' ||
+        (queryKey[0] === 'api' && queryKey[1] !== 'config' && queryKey[2] !== 'connection')
     })
     try {
       await authService.logout()
