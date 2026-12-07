@@ -15,7 +15,7 @@ export function OccupancyChart({
   const chartData =
     total > 0
       ? [
-          { name: 'Đã đỗ', value: data.occupiedCount, color: 'var(--brand-danger)' },
+          { name: 'Đang sử dụng', value: data.occupiedCount, color: 'var(--brand-danger)' },
           { name: 'Còn trống', value: data.freeCount, color: 'var(--brand-success)' },
           { name: 'Chưa xác định', value: data.unknownCount, color: 'var(--brand-secondary)' }
         ].filter((item) => item.value > 0)
@@ -63,7 +63,7 @@ export function OccupancyChart({
       <figcaption>
         <ul className="dashboard-chart-legend">
           <li data-kind="occupied">
-            Đã đỗ <strong>{data.occupiedCount}</strong>
+            Đang sử dụng <strong>{data.occupiedCount}</strong>
           </li>
           <li data-kind="free">
             Còn trống <strong>{data.freeCount}</strong>

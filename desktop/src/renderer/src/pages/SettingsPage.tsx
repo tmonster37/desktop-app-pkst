@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type KeyboardEvent } from 'react'
 import { Activity, Info, Palette, RotateCcw, Server, Shield } from 'lucide-react'
 import { useOutletContext } from 'react-router'
 import { useAuth } from '../auth/authStore'
@@ -29,6 +29,21 @@ export function SettingsPage(): React.JSX.Element {
   const layout = useOutletContext<LayoutContext>()
   const { session, logout } = useAuth()
   const [activeTab, setActiveTab] = useState<SettingsTab>('appearance')
+  function moveTab(event: KeyboardEvent<HTMLButtonElement>, index: number): void {
+    const targetByKey: Partial<Record<string, number>> = {
+      ArrowRight: (index + 1) % tabs.length,
+      ArrowLeft: (index + tabs.length - 1) % tabs.length,
+      Home: 0,
+      End: tabs.length - 1
+    }
+    const next = targetByKey[event.key]
+    if (next === undefined) return
+    event.preventDefault()
+    const target = tabs[next].id
+    setActiveTab(target)
+    document.getElementById('tab-' + target)?.focus()
+  }
+
   const [toast, setToast] = useState<string | null>(null)
 
   const autoRefresh = useMonitoringStore((state) => state.autoRefresh)
@@ -47,13 +62,15 @@ export function SettingsPage(): React.JSX.Element {
       {toast && <Toast message={toast} onDismiss={() => setToast(null)} />}
 
       <div className="shell-settings-tabs" role="tablist" aria-label="Danh mục cài đặt">
-        {tabs.map(({ id, label, icon: Icon }) => (
+        {tabs.map(({ id, label, icon: Icon }, index) => (
           <button
             key={id}
             type="button"
             role="tab"
             id={`tab-${id}`}
             aria-selected={activeTab === id}
+            tabIndex={activeTab === id ? 0 : -1}
+            onKeyDown={(event) => moveTab(event, index)}
             aria-controls={`panel-${id}`}
             className="shell-settings-tab"
             onClick={() => setActiveTab(id)}
@@ -198,7 +215,10 @@ export function SettingsPage(): React.JSX.Element {
 
       {activeTab === 'account' && (
         <div role="tabpanel" id="panel-account" aria-labelledby="tab-account">
-          <Card title="Tài khoản & Phiên làm việc" description="Phiên xác thực qua cookie bảo mật trong Main Process.">
+          <Card
+            title="Tài khoản & Phiên làm việc"
+            description="Phiên xác thực qua cookie bảo mật trong Main Process."
+          >
             {session.status === 'authenticated' ? (
               <>
                 <dl className="shell-settings-info">

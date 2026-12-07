@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict'
+﻿import assert from 'node:assert/strict'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -212,13 +212,19 @@ app.once('browser-window-created', (_, window) => {
         )
         await waitFor(
           run,
-          'document.querySelector(\'[aria-label="Thẻ RFID"] .ds-stat-value\')?.textContent',
+          'document.querySelector(\'[aria-label="Thẻ RFID"] .dashboard-card-count strong\')?.textContent',
           '0'
         )
         await waitFor(
           run,
           "document.querySelector('[aria-label=\"Hoạt động gần đây\"]')?.textContent.includes('Chưa có phiên gửi xe')",
           true
+        )
+        await run("document.querySelector('.shell-live-pill[aria-pressed=true]')?.click()")
+        await waitFor(
+          run,
+          "document.querySelector('.dashboard-page .ds-page-header button')?.disabled",
+          false
         )
         const beforeRefresh = fixture.occupancyReads
         await run(
@@ -262,6 +268,7 @@ app.once('browser-window-created', (_, window) => {
         await waitFor(run, "document.querySelector('.dashboard-donut') !== null", true)
         await waitFor(run, "document.querySelector('.dashboard-device') !== null", true)
         await verifyParkingMonitor(fixture, run, window)
+        await run("document.querySelector('.shell-live-pill[aria-pressed=false]')?.click()")
       }
       assert.equal(profile.data.username, liveCredentials?.username ?? fixtureCredentials.username)
       assert.equal(
@@ -293,7 +300,7 @@ app.once('browser-window-created', (_, window) => {
         await waitFor(run, "Boolean(document.querySelector('.dashboard-device'))", true)
         await waitFor(
           run,
-          'Boolean(document.querySelector(\'[aria-label="Thẻ RFID"] .ds-stat-value\'))',
+          'Boolean(document.querySelector(\'[aria-label="Thẻ RFID"] .dashboard-card-count strong\'))',
           true
         )
         const slots = await run("parkingDesktop.backend.read('occupancy', crypto.randomUUID())")

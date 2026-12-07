@@ -23,6 +23,7 @@ import { useMonitoringStore } from '../stores/monitoringStore'
 import type { LayoutContext } from '../layout/layoutPreferences'
 import { canAccessRoute, routes } from '../routes/routeConfig'
 import { OccupancyChart } from './OccupancyChart'
+import { SlotStatus } from './parking/ParkingMap'
 import '../styles/dashboard.css'
 
 type Occupancy = BackendData['occupancy']
@@ -56,13 +57,6 @@ function OccupancySection({
           />
         ) : (
           <>
-            <div className="dashboard-stats">
-              <StatCard title="Tổng vị trí" value={metrics.total} />
-              <StatCard title="Còn trống" value={data.freeCount} tone="success" />
-              <StatCard title="Đã đỗ" value={data.occupiedCount} tone="info" />
-              <StatCard title="Chưa xác định" value={data.unknownCount} tone="warning" />
-              <StatCard title="Phiên đang mở" value={data.openSessionCount} />
-            </div>
             <div className="dashboard-occupancy">
               <OccupancyChart data={data} total={metrics.total} rate={metrics.rate} />
               <div className="dashboard-occupancy-detail">
@@ -176,6 +170,13 @@ export function DashboardPage(): React.JSX.Element {
     if (latest > 0) markUpdated(latest)
   }, [latest, markUpdated])
 
+  const snapshot =
+    occupancy.isError || !occupancy.data
+      ? undefined
+      : occupancySnapshot(occupancy.data, occupancy.isStale)
+  const metrics = snapshot && occupancyMetrics(snapshot)
+  const loadingOccupancy = enabled && occupancy.isPending
+
   return (
     <div className="shell-page dashboard-page">
       <PageHeader
@@ -199,28 +200,74 @@ export function DashboardPage(): React.JSX.Element {
           : 'Chưa có dữ liệu cập nhật'}
         {refreshing && latest ? ' · Đang cập nhật…' : ''}
       </p>
-      {!enabled ? (
-        <Card title="Tình trạng bãi đỗ">
-          <EmptyState
-            title="Chưa cấu hình máy chủ"
-            description="Cấu hình địa chỉ backend trong Cài đặt để xem dữ liệu."
-          />
-        </Card>
-      ) : occupancy.isPending ? (
-        <Card title="Tình trạng bãi đỗ">
-          <LoadingSpinner label="Đang tải tình trạng bãi đỗ" />
-        </Card>
-      ) : (
-        <OccupancySection
-          data={
-            occupancy.isError || !occupancy.data
-              ? undefined
-              : occupancySnapshot(occupancy.data, occupancy.isStale)
-          }
-          updatedAt={occupancy.dataUpdatedAt}
-          retry={() => void occupancy.refetch()}
+      <section className="dashboard-stats" aria-label="Chỉ số bãi đỗ">
+        <StatCard title="Tổng vị trí" value={metrics?.total ?? '—'} loading={loadingOccupancy} />
+        <StatCard
+          title="Còn trống"
+          value={metrics ? snapshot?.freeCount : '—'}
+          tone="success"
+          loading={loadingOccupancy}
         />
-      )}
+        <StatCard
+          title="Đang sử dụng"
+          value={metrics ? snapshot?.occupiedCount : '—'}
+          tone="danger"
+          loading={loadingOccupancy}
+        />
+        <StatCard
+          title="Chưa xác định"
+          value={metrics ? snapshot?.unknownCount : '—'}
+          loading={loadingOccupancy}
+        />
+      </section>
+      <div className="dashboard-primary">
+        {!enabled ? (
+          <Card title="Tình trạng bãi đỗ">
+            <EmptyState
+              title="Chưa cấu hình máy chủ"
+              description="Cấu hình địa chỉ backend trong Cài đặt để xem dữ liệu."
+            />
+          </Card>
+        ) : loadingOccupancy ? (
+          <Card title="Tình trạng bãi đỗ">
+            <LoadingSpinner label="Đang tải tình trạng bãi đỗ" />
+          </Card>
+        ) : (
+          <OccupancySection
+            data={snapshot}
+            updatedAt={occupancy.dataUpdatedAt}
+            retry={() => void occupancy.refetch({ cancelRefetch: false })}
+          />
+        )}
+        <Card
+          title="Giám sát bãi đỗ"
+          header={
+            user && canAccessRoute(routes.parking.path, user.role) ? (
+              <Link to={routes.parking.path}>Xem sơ đồ</Link>
+            ) : undefined
+          }
+        >
+          {metrics && snapshot && snapshot.slots.length > 0 ? (
+            <ul className="dashboard-slot-list" aria-label="Xem nhanh các vị trí đỗ">
+              {snapshot.slots.slice(0, 6).map((slot) => (
+                <li key={slot.slotId}>
+                  <strong>{slot.slotId}</strong>
+                  <SlotStatus state={slot.state} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <EmptyState
+              title={loadingOccupancy ? 'Đang tải vị trí' : 'Chưa có vị trí để hiển thị'}
+            />
+          )}
+          {metrics && snapshot && (
+            <p className="dashboard-session-summary">
+              Phiên đang mở <strong>{snapshot.openSessionCount}</strong>
+            </p>
+          )}
+        </Card>
+      </div>
       <section aria-label="Thẻ RFID">
         <Card
           title="Thẻ RFID"
@@ -240,7 +287,9 @@ export function DashboardPage(): React.JSX.Element {
           ) : cards.isError ? (
             <ErrorState title="Không tải được số thẻ" onRetry={() => void cards.refetch()} />
           ) : (
-            <StatCard title="Thẻ đang hoạt động" value={cards.data ?? '—'} />
+            <p className="dashboard-card-count">
+              <strong>{cards.data ?? '—'}</strong> Thẻ đang hoạt động
+            </p>
           )}
         </Card>
       </section>
@@ -343,12 +392,6 @@ export function DashboardPage(): React.JSX.Element {
           </Card>
         </section>
       </div>
-      <Card title="Xu hướng lượt xe" description="Biểu đồ 7 ngày">
-        <EmptyState
-          title="Chưa có dữ liệu tổng hợp"
-          description="Chưa có số liệu xác nhận lượt xe vào và ra theo ngày."
-        />
-      </Card>
       {user && (
         <section className="shell-shortcuts" aria-label="Thao tác nhanh">
           <h2>Thao tác nhanh</h2>

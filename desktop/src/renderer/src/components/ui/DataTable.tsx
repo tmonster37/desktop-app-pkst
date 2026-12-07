@@ -1,5 +1,5 @@
 import type { Key, ReactNode } from 'react'
-import { LoadingSpinner } from './Controls'
+import { Skeleton } from './Extras'
 import { EmptyState, ErrorState } from './Display'
 
 export type Column<T> = {
@@ -41,15 +41,22 @@ export function DataTable<T>({
           </tr>
         </thead>
         <tbody>
-          {state.kind !== 'ready' || rows.length === 0 ? (
+          {state.kind === 'loading' ? (
+            [0, 1, 2].map((row) => (
+              <tr key={row} aria-hidden="true">
+                {columns.map((column) => (
+                  <td key={column.id}>
+                    <div className="ds-table-skeleton">
+                      <Skeleton />
+                    </div>
+                  </td>
+                ))}
+              </tr>
+            ))
+          ) : state.kind === 'error' || rows.length === 0 ? (
             <tr>
               <td colSpan={columns.length}>
-                {state.kind === 'loading' ? (
-                  <div className="ds-state ds-table-loading">
-                    <LoadingSpinner />
-                    Đang tải dữ liệu…
-                  </div>
-                ) : state.kind === 'error' ? (
+                {state.kind === 'error' ? (
                   <ErrorState
                     title="Không tải được dữ liệu"
                     description={state.message}

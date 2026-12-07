@@ -144,8 +144,8 @@ export function ParkingPage(): React.JSX.Element {
           <section className="parking-stats" aria-label="Thống kê bãi đỗ">
             <StatCard title="Tổng vị trí" value={metrics.total} />
             <StatCard title="Còn trống" value={data.freeCount} tone="success" />
-            <StatCard title="Đang sử dụng" value={data.occupiedCount} tone="info" />
-            <StatCard title="Chưa xác định" value={data.unknownCount} tone="warning" />
+            <StatCard title="Đang sử dụng" value={data.occupiedCount} tone="danger" />
+            <StatCard title="Chưa xác định" value={data.unknownCount} tone="neutral" />
             <StatCard
               title="Tỷ lệ sử dụng"
               value={metrics.rate === null ? '—' : `${percent.format(metrics.rate)}%`}
@@ -159,7 +159,7 @@ export function ParkingPage(): React.JSX.Element {
             <div className="parking-workspace">
               <Card
                 title={view === 'map' ? 'Sơ đồ vị trí' : 'Danh sách vị trí'}
-                description={view === 'map' ? 'Sơ đồ minh họa theo mã vị trí.' : undefined}
+                description={view === 'map' ? 'Sơ đồ logic theo mã vị trí.' : undefined}
                 header={
                   <div className="parking-view" role="group" aria-label="Chế độ xem">
                     <Button

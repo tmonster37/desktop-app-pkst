@@ -176,7 +176,8 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: var(--space-4) var(--space-6);
+  padding: var(--space-3) var(--space-4);
+  flex-wrap: wrap;
 }
 .ds-card-header {
   border-bottom: var(--border-width) solid var(--border);
@@ -195,7 +196,7 @@
   font-size: var(--text-sm);
 }
 .ds-card-body {
-  padding: var(--space-4) var(--space-6);
+  padding: var(--space-4);
 }
 .ds-card-footer {
   border-top: var(--border-width) solid var(--border);
@@ -203,7 +204,7 @@
 .ds-stat {
   display: grid;
   gap: var(--space-1);
-  padding: var(--space-4) var(--space-6);
+  padding: var(--space-3) var(--space-4);
 }
 .ds-stat-head {
   display: flex;
@@ -225,7 +226,7 @@
   color: var(--tone-text);
 }
 .ds-stat-value {
-  font-size: 30px;
+  font-size: var(--text-metric);
   line-height: 1.15;
   font-weight: var(--weight-bold);
   font-variant-numeric: tabular-nums;
@@ -253,6 +254,7 @@
   background: var(--subtle);
   color: var(--muted);
   font-weight: var(--weight-semibold);
+  white-space: nowrap;
 }
 .ds-table tbody tr {
   border-top: var(--border-width) solid var(--border);
@@ -275,9 +277,14 @@
 .ds-error strong {
   color: var(--danger-text);
 }
-.ds-table-loading {
-  flex-direction: row;
-  justify-content: center;
+.ds-table-skeleton {
+  width: min(80%, 18ch);
+  height: 0.85em;
+}
+.ds-table-skeleton .ds-skeleton {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 .ds-loading {
   display: inline-flex;
@@ -308,6 +315,8 @@
 
 .ds-modal {
   width: min(480px, calc(100% - 2rem));
+  max-height: calc(100dvh - var(--space-8));
+  overscroll-behavior: contain;
   padding: 0;
   border: var(--border-width) solid var(--border);
   border-radius: var(--radius-4);
@@ -403,7 +412,7 @@
   gap: var(--space-4);
 }
 .ds-page-header h1 {
-  font-size: var(--text-display);
+  font-size: var(--text-page);
   font-weight: var(--weight-bold);
   line-height: 1.18;
   letter-spacing: -0.04em;

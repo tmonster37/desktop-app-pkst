@@ -107,3 +107,19 @@
 ## Chưa kiểm thử trong phiên tài liệu
 
 Chưa chạy Maven suite, Playwright, installer Windows, payOS live, host C++ hoặc build/upload ESP32. Chưa kiểm tra trực quan đầy đủ Web, xác nhận Wi-Fi mới hoặc nạp OTA mới trên mô hình. Thông tin linh kiện và GPIO lấy từ sketch/README. Không ghi kết quả mô phỏng thành kết quả phần cứng.
+
+## Desktop UI/UX redesign — 08-12-2026
+
+| Kiểm tra | Kết quả |
+| --- | --- |
+| `npm run build`, gồm typecheck node/web và Electron Vite | PASS |
+| `npm run lint -- --quiet` | PASS, không có lỗi lint |
+| `npm run test:api` | PASS, 10/10 |
+| `npm run test:unit` | PASS, 9/9 |
+| `npm run test:e2e:mock` | MOCK PASS, 7/7 trong Electron |
+| `login-smoke.mjs`, `management-smoke.mjs`, `operations-smoke.mjs` | MOCK PASS. Bao phủ đăng nhập, mất và khôi phục kết nối, điều hướng, chọn vị trí bằng bàn phím, CRUD và phân quyền theo fixture. |
+| `smoke.mjs` chạy qua launcher ẩn | FAIL tại kiểm tra `window.isVisible()`. Runner dừng trước các assertion bảo mật phía sau. |
+| `npm run test:e2e:integration` | BLOCKED, bài test bị skip vì chưa có URL và tài khoản test backend cô lập. |
+| Installer Windows và ESP32 thật | NOT TESTED |
+
+Ma trận Playwright kiểm 1920 × 1080, 1600 × 900, 1440 × 900, 1366 × 768, 1280 × 800 và 1024 × 700 với Dashboard/Parking Monitor ở cả hai theme. Các phép kiểm bao gồm tràn ngang của document, header, vùng nội dung, thao tác tab Settings bằng phím và lỗi renderer chưa xử lý. Legacy smoke dùng kích thước cửa sổ Electron 1440 × 900 và 1024 × 700. Ma trận chưa bao phủ mọi trạng thái của mọi màn hình.

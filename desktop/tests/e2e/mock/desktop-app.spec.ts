@@ -1,5 +1,11 @@
 import { join } from 'node:path'
-import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import {
+  _electron as electron,
+  expect,
+  test,
+  type ElectronApplication,
+  type Page
+} from '@playwright/test'
 import { startMockBackend, type MockServerController } from './mockServer'
 
 const DESKTOP_ROOT = join(__dirname, '..', '..', '..')
@@ -133,5 +139,85 @@ test.describe('MAIN Smart Parking Desktop — Mock E2E Suite', () => {
     await expect(page.getByRole('link', { name: 'Người dùng' })).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'Thiết bị IoT' })).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'Nhật ký hệ thống' })).toHaveCount(0)
+  })
+  test('redesign fits the supported viewports in both themes', async () => {
+    const testInfo = test.info()
+    test.setTimeout(120_000)
+    const runtimeErrors: string[] = []
+    const collectError = (error: Error): void => {
+      runtimeErrors.push(error.message)
+    }
+    page.on('pageerror', collectError)
+    const cdp = await page.context().newCDPSession(page)
+    try {
+      const sizes = [
+        [1920, 1080],
+        [1600, 900],
+        [1440, 900],
+        [1366, 768],
+        [1280, 800],
+        [1024, 700]
+      ]
+      for (const theme of ['light', 'dark'] as const) {
+        await page.locator(`label:has(#header-theme-${theme})`).click()
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+        for (const [width, height] of sizes) {
+          await cdp.send('Emulation.setDeviceMetricsOverride', {
+            width,
+            height,
+            deviceScaleFactor: 1,
+            mobile: false
+          })
+          for (const [route, selector] of [
+            ['overview', '.dashboard-primary'],
+            ['parking', '.parking-workspace']
+          ]) {
+            await page
+              .getByRole('link', {
+                name: route === 'overview' ? 'Tổng quan' : 'Bãi đỗ xe',
+                exact: true
+              })
+              .first()
+              .click()
+            await expect(page.locator(selector)).toBeVisible()
+            const geometry = await page.evaluate(() => {
+              const main = document.querySelector('.shell-content')!
+              const header = document.querySelector('.shell-topbar')!
+              return {
+                width: window.innerWidth,
+                height: window.innerHeight,
+                fits:
+                  document.documentElement.scrollWidth <= innerWidth &&
+                  main.scrollWidth <= main.clientWidth + 1 &&
+                  header.scrollWidth <= header.clientWidth + 1
+              }
+            })
+            expect(geometry, `${route} · ${theme} · ${width}×${height}`).toEqual({
+              width,
+              height,
+              fits: true
+            })
+            await page.screenshot({
+              path: testInfo.outputPath(`${route}-${theme}-${width}x${height}.png`),
+              scale: 'css',
+              maskColor: '#64748b',
+              mask: [page.locator('.shell-user-name'), page.locator('.shell-sidebar-profile')]
+            })
+          }
+        }
+      }
+
+      await page.getByRole('link', { name: 'Cài đặt', exact: true }).click()
+      const appearance = page.getByRole('tab', { name: 'Giao diện', exact: true })
+      await appearance.focus()
+      await appearance.press('ArrowRight')
+      await expect(page.getByRole('tab', { name: 'Giám sát trực tiếp', exact: true })).toBeFocused()
+      await expect(page.getByRole('tabpanel')).toBeVisible()
+      expect(runtimeErrors).toEqual([])
+    } finally {
+      page.off('pageerror', collectError)
+      await cdp.send('Emulation.clearDeviceMetricsOverride')
+      await cdp.detach()
+    }
   })
 })

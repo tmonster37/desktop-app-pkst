@@ -111,7 +111,7 @@ describe('Layout, Settings, and OccupancyChart Components', () => {
     )
 
     expect(screen.getByText('33,3%')).toBeInTheDocument()
-    expect(screen.getByText(/Đã đỗ/i)).toBeInTheDocument()
+    expect(screen.getByText(/Đang sử dụng/i)).toBeInTheDocument()
     expect(screen.getByText(/Còn trống/i)).toBeInTheDocument()
   })
 })

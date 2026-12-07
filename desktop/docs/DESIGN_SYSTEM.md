@@ -57,3 +57,11 @@ Component nằm trong `desktop/src/renderer/src/components/ui/`. Giữ CSS bố 
 Từ `desktop`, chạy `npm.cmd run dev` rồi chọn **Phát triển → Bộ giao diện**. Nút Sáng, Tối, Hệ thống ở thanh trên đổi theme. Có thể thử nút, form, hộp thoại và các trạng thái bảng trong cửa sổ. Dữ liệu Showcase là minh họa. Bản build production mở Tổng quan và loại bundle Showcase. Xem [routing](ROUTING.md).
 
 Phông Inter lấy từ máy khi đã cài. Các ký hiệu minh họa dùng CSS/chữ, chưa có bộ icon là dependency. Kiểm tra cùng dữ liệu API, Windows installer và kiểm thử trình đọc màn hình toàn diện thuộc các công việc tiếp theo.
+
+## Bố cục Desktop redesign
+
+- Dùng Segoe UI, 28 px cho tiêu đề trang, 18 px cho tiêu đề panel và 32 px cho số KPI. Nội dung 14 px, nhãn phụ 12–13 px. Các mặt phẳng chính dùng semantic token, sidebar rộng 248 px hoặc 68 px khi thu gọn.
+- Màu vị trí đỗ thống nhất giữa KPI, sơ đồ, badge và biểu đồ. Còn trống dùng success, đang sử dụng dùng danger, chưa xác định dùng neutral. Trạng thái dữ liệu cũ hoặc gián đoạn vẫn có cảnh báo riêng.
+- DataTable giữ bảng native, cột có scope, cuộn ngang trong vùng bảng, skeleton khi tải và trạng thái lỗi có thao tác thử lại. Các modal giới hạn chiều cao theo viewport.
+- Sidebar sắp nhóm theo công việc và lọc mục theo quyền. Thông tin tài khoản dẫn về Cài đặt. Các tab Cài đặt hỗ trợ phím mũi tên trái/phải, Home và End.
+- Hai theme tiếp tục dùng khóa lưu hiện có. Chuyển động 150 ms cho thay đổi giao diện và hỗ trợ reduced motion.
