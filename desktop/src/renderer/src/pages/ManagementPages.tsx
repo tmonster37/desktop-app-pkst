@@ -1,7 +1,9 @@
-﻿import { useState } from 'react'
+import { useState } from 'react'
 import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
+import { Download } from 'lucide-react'
 import { useAuth } from '../auth/authStore'
 import { managementRead, managementWrite } from '../api/services'
+import { exportRowsToCsv } from '../utils/exportCsv'
 import type { ManagementQuery, ManagementResource } from '../../../shared/apiTypes'
 import type { BackendData } from '../../../shared/apiContracts'
 import { Button, Input, Select } from '../components/ui/Controls'
@@ -118,6 +120,25 @@ export function EntryExitPage(): React.JSX.Element {
   )
   const scans = useManagement<Scan>('scans', query, resource === 'scans')
   const active = resource === 'sessions' ? sessions : scans
+  const exportEntryExit = (): void => {
+    if (resource === 'sessions' && sessions.data?.items.length) {
+      exportRowsToCsv(
+        `phien-gui-xe-trang-${page + 1}.csv`,
+        ['ID phiên', 'ID thẻ', 'Trạng thái', 'Vào lúc', 'Ra lúc'],
+        sessions.data.items.map((r) => [r.id, r.cardId, r.status, r.entryAt, r.exitAt])
+      )
+    } else if (resource === 'scans' && scans.data?.items.length) {
+      exportRowsToCsv(
+        `luot-quet-rfid-trang-${page + 1}.csv`,
+        ['ID lượt quét', 'Thẻ RFID', 'Cổng', 'Kết quả', 'Lý do', 'Thời gian'],
+        scans.data.items.map((r) => [r.id, r.cardUid, r.gate, r.decision, r.reason, r.receivedAt])
+      )
+    }
+  }
+  const hasExportRows =
+    resource === 'sessions'
+      ? Boolean(sessions.data?.items.length)
+      : Boolean(scans.data?.items.length)
   const state =
     invalidCardId && resource === 'sessions'
       ? { kind: 'error' as const, message: 'ID thẻ phải là UUID hợp lệ.' }
@@ -132,9 +153,19 @@ export function EntryExitPage(): React.JSX.Element {
         title="Xe vào / ra"
         description="Phiên gửi xe và nhật ký quét là hai nguồn dữ liệu riêng."
         actions={
-          <Button variant="outline" onClick={() => void active.refetch()}>
-            Làm mới
-          </Button>
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <Button
+              variant="outline"
+              icon={<Download size={15} />}
+              disabled={!hasExportRows}
+              onClick={exportEntryExit}
+            >
+              Xuất CSV
+            </Button>
+            <Button variant="outline" onClick={() => void active.refetch()}>
+              Làm mới
+            </Button>
+          </div>
         }
       />
       <Card>

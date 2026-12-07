@@ -38,28 +38,33 @@
   min-width: 0;
 }
 .dashboard-chart {
-  --occupied-color: var(--primary);
-  --free-color: var(--success-text);
-  --unknown-color: var(--warning-text);
+  --occupied-color: var(--brand-danger);
+  --free-color: var(--brand-success);
+  --unknown-color: var(--brand-secondary);
   display: grid;
   justify-items: center;
   gap: var(--space-3);
   margin: 0;
 }
+.dashboard-recharts-wrap {
+  position: relative;
+  width: 144px;
+  height: 144px;
+  display: grid;
+  place-items: center;
+}
+.dashboard-rate-center {
+  position: absolute;
+  inset: 0;
+  align-content: center;
+  gap: 2px;
+  pointer-events: none;
+}
 .dashboard-donut {
   display: grid;
   place-items: center;
-  width: 128px;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: conic-gradient(
-    var(--occupied-color) 0 var(--occupied-end),
-    var(--free-color) var(--occupied-end) var(--free-end),
-    var(--unknown-color) var(--free-end) 100%
-  );
-}
-.dashboard-donut[data-empty='true'] {
-  background: var(--border);
+  width: 144px;
+  height: 144px;
 }
 .dashboard-donut .dashboard-rate {
   width: 100px;

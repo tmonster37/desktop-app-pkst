@@ -1,0 +1,199 @@
+{
+  "info": {
+    "name": "MAIN Smart Parking API",
+    "description": "Collection kiem thu API dung chung cho Web va Desktop App. Dien bien username/password trong Environment truoc khi chay; khong luu mat khau trong file nay.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "username", "value": "" },
+    { "key": "password", "value": "" },
+    { "key": "csrfToken", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Auth",
+      "item": [
+        {
+          "name": "GET CSRF Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "pm.expect(data.headerName).to.eql('X-CSRF-TOKEN');",
+                  "pm.collectionVariables.set('csrfToken', data.token);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/auth/csrf"
+          }
+        },
+        {
+          "name": "POST Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const user = pm.response.json();",
+                  "pm.expect(user).to.have.property('role');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-CSRF-TOKEN", "value": "{{csrfToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/login"
+          }
+        },
+        {
+          "name": "GET Current User (/me)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Status 200', () => pm.response.to.have.status(200));"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/me"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Parking & Devices",
+      "item": [
+        {
+          "name": "GET Parking Occupancy",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.expect(pm.response.json()).to.have.property('slots');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/parking/occupancy"
+          }
+        },
+        {
+          "name": "GET Parking Sessions",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/parking/sessions?page=0&size=20"
+          }
+        },
+        {
+          "name": "GET Device Summary",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/devices/summary"
+          }
+        },
+        {
+          "name": "GET Admin Devices",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/admin/devices"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Management & Logs",
+      "item": [
+        {
+          "name": "GET RFID Cards",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/cards?page=0&size=20"
+          }
+        },
+        {
+          "name": "GET Admin Users",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/admin/users?page=0&size=20"
+          }
+        },
+        {
+          "name": "GET Renewal Orders",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/renewal-orders?page=0&size=20"
+          }
+        },
+        {
+          "name": "GET Admin Payment Receipts",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/admin/payment-receipts?page=0&size=20"
+          }
+        },
+        {
+          "name": "GET Admin Access Events",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/admin/access-events?page=0&size=20"
+          }
+        },
+        {
+          "name": "GET Admin Audit Logs",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/admin/audit-logs?page=0&size=20"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Logout",
+      "item": [
+        {
+          "name": "POST Logout",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Status 204', () => pm.response.to.have.status(204));"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "X-CSRF-TOKEN", "value": "{{csrfToken}}" }],
+            "url": "{{baseUrl}}/api/v1/auth/logout"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,5 +1,14 @@
+import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { RefreshCw } from 'lucide-react'
+import {
+  ArrowLeftRight,
+  BarChart3,
+  CarFront,
+  Cpu,
+  CreditCard,
+  RefreshCw,
+  Settings
+} from 'lucide-react'
 import { Link, useOutletContext } from 'react-router'
 import { parkingService, deviceService, cardService, logService } from '../api/services'
 import { useAuth } from '../auth/authStore'
@@ -10,6 +19,7 @@ import { PageHeader } from '../components/ui/Extras'
 import type { BackendData } from '../../../shared/apiContracts'
 import { occupancyMetrics, occupancySnapshot } from './dashboardMetrics'
 import { useParkingOccupancy } from '../api/useParkingOccupancy'
+import { useMonitoringStore } from '../stores/monitoringStore'
 import type { LayoutContext } from '../layout/layoutPreferences'
 import { canAccessRoute, routes } from '../routes/routeConfig'
 import { OccupancyChart } from './OccupancyChart'
@@ -113,11 +123,17 @@ export function DashboardPage(): React.JSX.Element {
   const scope = backend.config?.baseUrl
   const enabled = Boolean(user && scope)
   const isAdmin = user?.role === 'ADMIN'
+  const autoRefresh = useMonitoringStore((state) => state.autoRefresh)
+  const deviceIntervalMs = useMonitoringStore((state) => state.deviceIntervalMs)
+  const activityIntervalMs = useMonitoringStore((state) => state.activityIntervalMs)
+  const markUpdated = useMonitoringStore((state) => state.markUpdated)
   const occupancy = useParkingOccupancy(scope)
   const device = useQuery({
     queryKey: ['api', scope, 'deviceSummary', user?.id],
     queryFn: ({ signal }) => deviceService.summary(signal),
-    enabled
+    enabled,
+    refetchInterval: enabled && autoRefresh ? deviceIntervalMs : false,
+    refetchIntervalInBackground: false
   })
   const cards = useQuery({
     queryKey: ['api', scope, 'activeCardCount', user?.id],
@@ -127,12 +143,16 @@ export function DashboardPage(): React.JSX.Element {
   const scans = useQuery({
     queryKey: ['api', scope, 'scanLogs', user?.id],
     queryFn: ({ signal }) => logService.scans(signal),
-    enabled: enabled && isAdmin
+    enabled: enabled && isAdmin,
+    refetchInterval: enabled && isAdmin && autoRefresh ? activityIntervalMs : false,
+    refetchIntervalInBackground: false
   })
   const sessions = useQuery({
     queryKey: ['api', scope, 'parkingSessions', user?.id],
     queryFn: ({ signal }) => parkingService.sessions(signal),
-    enabled: enabled && !isAdmin
+    enabled: enabled && !isAdmin,
+    refetchInterval: enabled && !isAdmin && autoRefresh ? activityIntervalMs : false,
+    refetchIntervalInBackground: false
   })
   const activity = isAdmin ? scans : sessions
   const refreshing =
@@ -152,6 +172,9 @@ export function DashboardPage(): React.JSX.Element {
     cards.dataUpdatedAt,
     activity.dataUpdatedAt
   )
+  useEffect(() => {
+    if (latest > 0) markUpdated(latest)
+  }, [latest, markUpdated])
 
   return (
     <div className="shell-page dashboard-page">
@@ -206,7 +229,7 @@ export function DashboardPage(): React.JSX.Element {
           }
           header={
             user && canAccessRoute(routes.cards.path, user.role) ? (
-              <Link to={routes.cards.path}>Trang thẻ · Day 12</Link>
+              <Link to={routes.cards.path}>Quản lý thẻ</Link>
             ) : undefined
           }
         >
@@ -227,7 +250,7 @@ export function DashboardPage(): React.JSX.Element {
             title="Thiết bị IoT"
             header={
               user && canAccessRoute(routes.devices.path, user.role) ? (
-                <Link to={routes.devices.path}>Trang thiết bị · Day 14</Link>
+                <Link to={routes.devices.path}>Chi tiết thiết bị</Link>
               ) : undefined
             }
           >
@@ -267,9 +290,7 @@ export function DashboardPage(): React.JSX.Element {
             title={isAdmin ? 'Lượt quét thẻ gần đây' : 'Phiên gửi xe gần đây'}
             header={
               user && canAccessRoute(routes.sessions.path, user.role) ? (
-                <Link to={routes.sessions.path} title="Danh sách đầy đủ thuộc Day 11">
-                  Xem tất cả · Day 11
-                </Link>
+                <Link to={routes.sessions.path}>Xem tất cả</Link>
               ) : undefined
             }
             description={
@@ -328,6 +349,31 @@ export function DashboardPage(): React.JSX.Element {
           description="Chưa có số liệu xác nhận lượt xe vào và ra theo ngày."
         />
       </Card>
+      {user && (
+        <section className="shell-shortcuts" aria-label="Thao tác nhanh">
+          <h2>Thao tác nhanh</h2>
+          <div className="shell-shortcut-grid">
+            {[
+              { route: routes.parking, icon: CarFront },
+              { route: routes.sessions, icon: ArrowLeftRight },
+              { route: routes.cards, icon: CreditCard },
+              { route: routes.devices, icon: Cpu },
+              { route: routes.reports, icon: BarChart3 },
+              { route: routes.settings, icon: Settings }
+            ]
+              .filter(({ route }) => canAccessRoute(route.path, user.role))
+              .map(({ route, icon: Icon }) => (
+                <Link key={route.path} to={route.path} className="shell-shortcut">
+                  <span className="shell-feature-icon" aria-hidden="true">
+                    <Icon size={20} />
+                  </span>
+                  <strong>{route.title}</strong>
+                  <span>{route.description}</span>
+                </Link>
+              ))}
+          </div>
+        </section>
+      )}
     </div>
   )
 }

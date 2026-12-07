@@ -1,5 +1,18 @@
 # Tiến độ và bàn giao
 
+## Day 13 — Live Monitoring, nâng cấp Layout/Settings, Recharts & CSV Export
+
+Nhánh `feature/desktop-day-13-live-monitoring` tiếp tục từ Day 12 (`24b71c7`). Đã triển khai:
+- **Live Monitoring (Day 13):** thêm `zustand` store ([monitoringStore.ts](../desktop/src/renderer/src/stores/monitoringStore.ts)) lưu tùy chọn `autoRefresh` và chu kỳ polling (`3s` occupancy, `10s` thiết bị và hoạt động gần đây), tích hợp vào `useParkingOccupancy`, `DashboardPage` và `DevicesPage` với `refetchIntervalInBackground: false`, tự dừng khi đăng xuất/hết phiên và hiển thị trạng thái trên `Header` (`Live · 3s` / `Tạm dừng`), `StatusBar` và `ParkingPage`. Xem [LIVE_MONITORING](../desktop/docs/LIVE_MONITORING.md).
+- **Design System, Layout & Business Screens:** nâng cấp `SettingsPage` sang bố cục tab (`Giao diện`, `Giám sát trực tiếp`, `Kết nối backend`, `Tài khoản & Phiên`, `Giới thiệu`); tích hợp `recharts` cho biểu đồ Donut occupancy (`OccupancyChart`) và biểu đồ cột hoạt động theo kỳ (`ReportsPage`); bổ sung **Thao tác nhanh** trên `DashboardPage` và **Xuất CSV** (UTF-8 BOM, chống formula injection) trên `Entry/Exit`, `Reports`, `Transactions` và `System Logs`.
+
+**Bằng chứng kiểm thử (06-12-2026):**
+- `npm run build` (`typecheck:node` + `typecheck:web` + `electron-vite build`): **PASS**.
+- `npm run test:api`: **10/10 PASS**.
+- `npm run lint -- --quiet`: **0 lỗi** (còn 358 cảnh báo CRLF `prettier/prettier` từ cấu hình xuống dòng Windows).
+- Electron Windows Smoke (fixture): `login-smoke.mjs` **PASS**, `management-smoke.mjs` **PASS**, `operations-smoke.mjs` **PASS** (bao gồm `1440×900`, `1024×700`, cache occupancy dùng chung và IPC redaction).
+- Kiểm thử tích hợp với Spring Boot + PostgreSQL thật cho Day 10–13: **NOT TESTED** trong phiên này (chưa có dịch vụ Backend chạy trên cổng 3000/8080).
+
 ## Day 12 — kiểm toán và sửa cache occupancy, chưa nghiệm thu tích hợp thật
 
 Nhánh `feature/desktop-day-12-api-integration` tiếp tục từ Day 11. Đã rà 11 màn hình, controller/DTO/query Backend và Web client; xem [kiểm toán tích hợp](../desktop/docs/INTEGRATION_AUDIT.md). Sửa Reports dùng chung query occupancy với Dashboard/Parking Monitor: smoke Electron tái hiện 2 request trước sửa và 1 request sau sửa khi dữ liệu còn mới. Không có endpoint/DTO mới, không sửa Web/Backend/Firmware.
