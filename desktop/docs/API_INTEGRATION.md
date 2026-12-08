@@ -2,11 +2,11 @@
 
 Renderer dùng TanStack Query và [các service](../src/renderer/src/api/services.ts). Preload chuyển tên thao tác đã định kiểu qua IPC. [Main](../src/main/api/ipc.ts) xác minh frame và tham số, ánh xạ thao tác sang route cố định rồi gửi request qua Chromium `Session.fetch`. Day 10–11 thêm allowlist resource/query cho màn quản lý và mutation cụ thể; Renderer không cung cấp URL tùy ý. Dữ liệu audit JSON trước/sau được xóa theo schema trước IPC. Renderer vẫn tải từ `file:` khi đóng gói. Quyết định và đánh giá phương án Renderer nằm ở [ADR 006](../../docs/DECISIONS.md).
 
-Day 12 đối chiếu 11 màn và Backend source trong [kiểm toán tích hợp](INTEGRATION_AUDIT.md). Reports dùng lại query occupancy của Dashboard/Parking Monitor để không gửi request thứ hai khi dữ liệu còn mới. Chưa nghiệm thu các mutation Day 10 trên Backend thử nghiệm.
+Day 12 đã hoàn tất nghiệm thu tích hợp trên nhánh `feature/desktop-day-12-acceptance` cho cả 11 màn hình, CRUD mutation (`ADMIN` users/cards), RBAC `ADMIN`/`USER`, cache isolation và đối chiếu đồng bộ dữ liệu cùng PostgreSQL với Website qua gateway `http://localhost:3000`. Xem [kiểm toán tích hợp](INTEGRATION_AUDIT.md). Reports dùng lại query occupancy (`useParkingOccupancy`) của Dashboard/Parking Monitor để không gửi request thứ hai khi dữ liệu còn mới.
 
 ## Chạy ứng dụng và kiểm tra kết nối
 
-Từ thư mục gốc, chạy `docker compose up --build -d` với cấu hình riêng theo [README](../../README.md). Gateway Compose trên máy host là `http://127.0.0.1:3000`. Nếu chạy Spring Boot trực tiếp theo hướng dẫn của repository, dùng cổng đang chạy của Spring Boot, mặc định 8080.
+Từ thư mục gốc, chạy `docker compose up --build -d` (hoặc `.\scripts\start-local.ps1` ở môi trường local). Theo [nginx.conf](../../infra/nginx.conf) và [compose.yaml](../../compose.yaml), cổng `8080` của Spring Boot là nội bộ; Nginx Proxy mở cổng `3000` trên máy host cho cả Website (`/`) và API (`/api/`), còn cổng `8088` chỉ dành cho payOS webhook. Vì vậy Desktop kết nối tới `http://localhost:3000` (hoặc `http://127.0.0.1:3000`). Nếu tự chạy Spring Boot độc lập không qua gateway, dùng cổng mà Spring Boot lắng nghe (mặc định `8080`).
 
 ```powershell
 cd desktop

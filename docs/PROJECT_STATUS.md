@@ -1,5 +1,15 @@
 ﻿# Tiến độ và bàn giao
 
+## Day 12 — Hoàn tất nghiệm thu tích hợp Backend & CRUD (08-12-2026)
+
+Nhánh `feature/desktop-day-12-acceptance` (khởi tạo từ `feature/desktop-ui-ux-redesign-v2`, đã bao gồm cả Desktop UI/UX Redesign và Website UI/UX Redesign) đã hoàn thành kiểm thử nghiệm thu Backend thật và kiểm định toàn hệ thống:
+- **Môi trường & Cấu hình Gateway:** Xác minh `compose.yaml` + `infra/nginx.conf` chỉ expose `/api/` và `/` qua cổng `3000` (`http://localhost:3000` / `http://127.0.0.1:3000`); Backend `8080` chỉ chạy nội bộ mạng dịch vụ và `8088` chỉ phục vụ payOS webhook.
+- **Kiểm thử tĩnh, Unit & API:** `npm run typecheck` **PASS**, `npm run lint -- --quiet` **PASS (0 lỗi)** (`npm run lint` còn 49 cảnh báo `prettier/prettier` CRLF), `npm run build` **PASS**, `npm run test:api` **10/10 PASS**, `npm run test:unit` **9/9 PASS (4 file)**.
+- **Electron E2E Mock & UI Regression:** `npm run test:e2e:mock` **7/7 PASS (11.6s)** — bao phủ Auth/RBAC, shared occupancy cache (`≤ 1` GET giữa Dashboard/Parking/Reports), Live Monitoring 3s, mất kết nối & phục hồi snapshot, và responsive 6 kích thước (`1920×1080` → `1024×700`) ở cả Light/Dark theme.
+- **Electron E2E Nghiệm thu Backend thật (`npm run test:e2e:integration`):** **1/1 PASS (6.6s)** trên Spring Boot + PostgreSQL cô lập (`http://localhost:3000`) — xác minh `ADMIN` login, Dashboard, Parking Monitor, Reports, Users CRUD (`d12u_1796742262512` → `Day12 Edited 2512`), RFID CRUD (`D12F2EF0` khóa `BLOCKED` → mở khóa `NOT_ACTIVATED`), Entry/Exit, IoT Devices (Grid/Table), Transactions, System Logs (`CARD_STATUS_CHANGED`), Settings (`Đã kết nối`), đăng xuất → đăng nhập `USER` → kiểm tra RBAC/cache isolation.
+- **Đồng bộ Web–Desktop & Bảo mật:** Xác minh API + Website (`/admin/users`, `/admin/cards`, `HTTP 200`) thấy ngay user/thẻ vừa tạo từ Desktop; truy cập chưa xác thực bị chặn `401`. Electron Main giữ nguyên `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`. `npm audit --omit=dev` báo **0 lỗ hổng runtime** (12 cảnh báo dev dependency thuộc `electron-builder`).
+- **Tài liệu cập nhật:** [INTEGRATION_AUDIT](../desktop/docs/INTEGRATION_AUDIT.md), [API_INTEGRATION](../desktop/docs/API_INTEGRATION.md), [TESTING](TESTING.md).
+
 ## Desktop UI/UX redesign — 08-12-2026
 
 Redesign renderer trên nhánh `feature/desktop-ui-ux-redesign`, dựa trên Day 13 ở máy. Đã cập nhật theme, sidebar, header, Login, Dashboard, Parking Monitor, bảng và toolbar nghiệp vụ, cùng keyboard navigation trong Settings. Desktop tiếp tục dùng contract, auth, bộ nhớ đệm occupancy và polling Day 13.

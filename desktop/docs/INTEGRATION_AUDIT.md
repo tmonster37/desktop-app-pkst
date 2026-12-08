@@ -1,20 +1,20 @@
 # Day 12 — Kiểm toán tích hợp Desktop
 
-Ngày 05-12-2026. Kiểm tra source trên nhánh `feature/desktop-day-12-api-integration`. Các trạng thái dưới đây chỉ phản ánh bằng chứng đã có; **MOCK PASS** là fixture Electron, không phải nghiệm thu với Spring Boot/PostgreSQL thật. Bảng hợp đồng chi tiết nằm ở [Feature Mapping](../../docs/FEATURE_MAPPING.md) và [API Reference](../../docs/API_REFERENCE.md).
+Ngày 08-12-2026 (cập nhật nghiệm thu trên nhánh `feature/desktop-day-12-acceptance`, nền mã nguồn gồm Day 13 và Desktop/Website UI/UX Redesign). Bảng dưới đây phân biệt rạch ròi **PASS (Backend thật)** trên Spring Boot + PostgreSQL cô lập qua gateway `http://localhost:3000` (`npm run test:e2e:integration`), **MOCK PASS** (Playwright Electron E2E fixture `npm run test:e2e:mock`), và **giới hạn thực tế**. Bảng hợp đồng chi tiết nằm ở [Feature Mapping](../../docs/FEATURE_MAPPING.md) và [API Reference](../../docs/API_REFERENCE.md).
 
 | Màn hình | UI/API hiện có | Quyền, trạng thái và tương tác | Kiểm chứng/giới hạn |
 | --- | --- | --- | --- |
-| Login | CSRF → login → `/me`, restore, logout | Session cookie trong Main; form báo lỗi và chặn gửi lặp | Day 06–07 từng kiểm Backend thật; vòng đời đầy đủ trên checkout này NOT VERIFIED |
-| Dashboard | Occupancy, device summary, active cards, phiên hoặc lượt quét | ADMIN/USER thấy hoạt động theo quyền; loading/error từng nguồn | Đã có smoke fixture và lịch sử Backend; biểu đồ lượt xe 7 ngày không có dữ liệu đáng tin |
-| Parking Monitor | Occupancy chung Dashboard | Tìm/lọc, map/list, chi tiết, UNKNOWN/stale | Smoke fixture; lưới là minh họa, không phải mặt bằng thật |
-| Entry/Exit | Sessions và ADMIN access events, lọc/phân trang/chi tiết | USER chỉ thấy phiên sở hữu; quyền cuối cùng ở Backend | MOCK PASS; chưa nối correction phiên dù endpoint có sẵn |
-| RFID | List, create, đổi trạng thái thẻ | ADMIN có form, xác nhận bằng modal, loading và cache invalidation; USER chỉ đọc | MOCK PASS; create/status chưa chạy Backend thật; gia hạn dùng Website |
-| Users | List, create, update USER | ADMIN; form kiểm đầu vào, loading và invalidation | MOCK PASS; Backend không cho tạo/chỉnh role ADMIN qua API này |
-| IoT Devices | ADMIN `/admin/devices` | Tìm/lọc local, chi tiết, loading/empty/error | MOCK PASS; không có API quản trị thiết bị |
-| Transactions | Orders và ADMIN receipts | Lọc ngày/trạng thái, phân trang, chi tiết; PENDING khác PAID | MOCK PASS; không làm thanh toán trong Desktop |
-| Reports | `totalElements` phiên/lượt quét theo kỳ, occupancy hiện tại | ADMIN có chỉ số quét; USER chỉ thấy phiên được phép | MOCK PASS; không có doanh thu, lịch sử occupancy hay exitAt aggregation |
-| System Logs | ADMIN audit và access events | Lọc/phân trang/chi tiết; JSON audit trước/sau bị xóa trước Renderer | MOCK PASS; không đọc file log máy chủ |
-| Settings | Theme/sidebar local, probe Backend | Loading/lỗi kết nối, phiên bản; cấu hình origin chỉ đọc | Fixture đã kiểm; không có API cấu hình hệ thống |
+| Login | CSRF → login → `/me`, restore, logout | Session cookie trong Main; form báo lỗi và chặn gửi lặp | **PASS** — đã nghiệm thu đăng nhập `ADMIN`, chuyển `USER` và đăng xuất trên Backend thật |
+| Dashboard | Occupancy, device summary, active cards, phiên hoặc lượt quét | ADMIN/USER thấy hoạt động theo quyền; loading/error từng nguồn | **PASS** — hiển thị Recharts Donut (`.dashboard-donut`), `ESP32-01` trên Backend thật; biểu đồ 7 ngày không có dữ liệu lịch sử |
+| Parking Monitor | Occupancy chung Dashboard + Live Monitoring | Tìm/lọc, map/list, chi tiết, UNKNOWN/stale, mất kết nối & phục hồi | **PASS** (UI + Backend thật) + **MOCK PASS** (7/7 E2E fixture gồm mất kết nối & phục hồi snapshot cuối); lưới S1–S3 là sơ đồ minh họa |
+| Entry/Exit | Sessions và ADMIN access events, lọc/phân trang/chi tiết | USER chỉ thấy phiên sở hữu; quyền cuối cùng ở Backend | **PASS** — xác minh render & dữ liệu trên Backend thật; chưa nối correction phiên dù endpoint có sẵn |
+| RFID | List, create, đổi trạng thái thẻ (khóa/mở khóa) | ADMIN có form, modal chi tiết (`Khóa thẻ` / `Mở khóa`), loading và cache invalidation; USER chỉ đọc | **PASS** — đã tạo thẻ thật (`D12F2EF0`), khóa `BLOCKED` rồi mở khóa `NOT_ACTIVATED` trên DB thật; gia hạn dùng Website |
+| Users | List, create, update USER | ADMIN; form kiểm đầu vào (`Họ tên`, `Số điện thoại`, `Trạng thái tài khoản`), loading và invalidation | **PASS** — đã tạo (`d12u_1796742262512`) và cập nhật họ tên (`Day12 Edited 2512`) trên DB thật; API không cho tạo/chỉnh role ADMIN |
+| IoT Devices | ADMIN `/admin/devices` | Tìm/lọc local, chuyển Grid/Table, chi tiết, loading/empty/error | **PASS** — xác minh render & chuyển chế độ Grid/Table trên Backend thật; không có API điều khiển thiết bị |
+| Transactions | Orders và ADMIN receipts | Lọc ngày/trạng thái, phân trang, chi tiết; PENDING khác PAID | **PASS** — xác minh route/dữ liệu trên Backend thật; không làm thanh toán trong Desktop |
+| Reports | `totalElements` phiên/lượt quét theo kỳ, occupancy hiện tại | ADMIN có chỉ số quét; USER chỉ thấy phiên được phép | **PASS** (Backend thật) + **MOCK PASS** (đo cache occupancy chung `≤ 1` GET); không có doanh thu, lịch sử occupancy hay `exitAt` aggregation |
+| System Logs | ADMIN audit và access events | Lọc/phân trang/chi tiết; JSON audit trước/sau bị xóa trước Renderer | **PASS** — xác minh audit event thật (`CARD_STATUS_CHANGED` sau mutation RFID) + **MOCK PASS** (redaction) |
+| Settings | Theme Sáng/Tối, Live Monitoring, probe Backend, giới thiệu | Loading/lỗi kết nối, phiên bản; cấu hình origin chỉ đọc | **PASS** — `Kiểm tra kết nối` trả `Đã kết nối` trên `http://localhost:3000`; không có API cấu hình hệ thống |
 
 ## Đối chiếu hợp đồng và bảo mật
 
@@ -24,6 +24,10 @@ Ngày 05-12-2026. Kiểm tra source trên nhánh `feature/desktop-day-12-api-int
 - Không tìm thấy fake authentication hay mock business data trong luồng Renderer production. Fixture nằm trong `desktop/scripts/`; `paymentMode: mock` là trạng thái do Backend trả về, không phải dữ liệu Desktop tự tạo.
 - Day 12 đã loại request occupancy dư khi mở Reports sau Dashboard bằng cách dùng [useParkingOccupancy](../src/renderer/src/api/useParkingOccupancy.ts) chung. Smoke Electron chứng minh 2 request trước sửa và 1 request sau sửa trong cùng phiên dữ liệu còn mới.
 
-## Chưa nghiệm thu và chuẩn bị Day 13
+## Kết quả nghiệm thu Day 12 và đối chiếu Web–Desktop
 
-Máy hiện không có dịch vụ lắng nghe ở 3000/8080, không có Docker CLI hoặc PostgreSQL CLI. Vì vậy các ca CRUD thật, lỗi server theo từng status, đối chiếu Web–Desktop cùng DB/tài khoản, và bản đóng gói mới đều **NOT TESTED/BLOCKED**. Không chạy thao tác ghi trên dữ liệu production. Cần Backend/PostgreSQL thử nghiệm và tài khoản ADMIN/USER dùng riêng cho test, sau đó chạy TC12-01–12 trong [TESTING](../../docs/TESTING.md). Day 13 chỉ nên thêm polling tuần tự sau khi các ca cơ sở này được xác minh.
+- **Môi trường & API Base URL:** Theo `compose.yaml` và `infra/nginx.conf`, cổng `8080` của Spring Boot chỉ nằm nội bộ Docker/local stack; Nginx gateway publish cổng `3000` (`/api/` → `backend:8080`, `/` → `frontend:3000`). Do đó Desktop cấu hình `PARKING_API_BASE_URL=http://localhost:3000` (hoặc `http://127.0.0.1:3000`).
+- **Nghiệm thu Backend thật (`npm run test:e2e:integration`):** **1/1 PASS (6.6s)** trên Spring Boot + PostgreSQL cô lập — xác minh `ADMIN` login, Dashboard, Parking Monitor, Reports, Users CRUD (`d12u_1796742262512` → `Day12 Edited 2512`), RFID CRUD (`D12F2EF0` → `BLOCKED` → `NOT_ACTIVATED`), Entry/Exit, IoT Devices (Grid/Table), Transactions, System Logs (`CARD_STATUS_CHANGED`), Settings probe (`Đã kết nối`), đăng xuất → đăng nhập `USER` → kiểm tra RBAC/cache isolation (ẩn menu Admin, thấy đúng thẻ sở hữu `D12F2EF0`), 0 `pageerror`.
+- **Đối chiếu đồng bộ Web–Desktop (cùng DB):** Kiểm tra trực tiếp cùng lúc qua `/api/v1/admin/users?search=d12u_1796742262512`, `/api/v1/cards?search=D12F2EF0`, `/api/v1/parking/occupancy` và các route Website `/admin/users`, `/admin/cards` (`HTTP 200`): dữ liệu tạo/sửa từ Desktop phản ánh tức thì trên API & Website dùng chung PostgreSQL; yêu cầu chưa đăng nhập tới `/api/v1/admin/users` bị từ chối `HTTP 401`.
+- **Kiểm tra phụ thuộc & bảo mật:** Electron giữ `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, chặn `setWindowOpenHandler`, `will-navigate`, `will-redirect` và kiểm sender frame ở `ipc.ts`. `npm audit --omit=dev` ghi nhận **0 lỗ hổng runtime**; `npm audit` đầy đủ có 12 cảnh báo (11 moderate, 1 high ở `tar`) đều nằm trong nhánh `devDependencies` (`electron-builder`).
+- **Hạng mục chưa tự động hóa trên stack thật:** Thử nghiệm đóng/mở lại container Spring Boot thật giữa phiên Desktop (mô phỏng mất kết nối & phục hồi đã **MOCK PASS** trong `desktop-app.spec.ts`), phần cứng ESP32 vật lý và bộ cài Windows `.exe` đã ký (thuộc phạm vi phát hành).

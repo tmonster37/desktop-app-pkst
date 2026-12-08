@@ -1,5 +1,20 @@
 # Kiểm thử
 
+## Nghiệm thu Day 12 — kết quả 08-12-2026 (nhánh `feature/desktop-day-12-acceptance`)
+
+Chạy đầy đủ trên nền mã nguồn hợp nhất (Day 13 + Desktop UI/UX Redesign + Website UI/UX Redesign) kết nối Spring Boot + PostgreSQL local qua gateway `http://localhost:3000`:
+
+- **Typecheck (`npm run typecheck`):** **PASS** (`tsconfig.node.json` + `tsconfig.web.json`).
+- **Lint (`npm run lint -- --quiet`):** **PASS** (0 lỗi; `npm run lint` còn 49 cảnh báo CRLF `prettier/prettier`).
+- **Build (`npm run build`):** **PASS** (`out/main/index.js` 25.26 kB, `out/preload/index.js` 0.98 kB, `out/renderer/assets/index-DMxIBpV3.js` 2,138.39 kB).
+- **API Tests (`npm run test:api`):** **PASS (10/10)**.
+- **Unit & Component Tests (`npm run test:unit`):** **PASS (4/4 file, 9/9 ca)**.
+- **Playwright Electron E2E Mock (`npm run test:e2e:mock`):** **MOCK PASS (7/7 ca trong 11.6s)** — gồm kiểm tra mất kết nối & phục hồi snapshot, shared occupancy cache (`≤ 1` GET), và responsive 6 kích thước (`1920×1080` → `1024×700`) trên Light/Dark theme.
+- **Playwright Electron E2E Real Backend (`npm run test:e2e:integration`):** **PASS (1/1 ca trong 6.6s)** — đăng nhập `ADMIN` thật, 11 màn hình, tạo/sửa user (`d12u_1796742262512` / `Day12 Edited 2512`), tạo/khóa/mở khóa thẻ RFID (`D12F2EF0`), kiểm tra audit log `CARD_STATUS_CHANGED`, đăng xuất, đăng nhập lại bằng `USER` mới để xác nhận RBAC & cache isolation, `0 pageerror`.
+- **Đối chiếu Web–Desktop (cùng PostgreSQL):** Xác minh `/api/v1/admin/users`, `/api/v1/cards`, `/api/v1/parking/occupancy` và route Website `/admin/users`, `/admin/cards` trả `HTTP 200` với đúng dữ liệu vừa tạo từ Desktop; request không cookie bị chặn `HTTP 401`.
+- **Dependency Security Audit (`npm audit --omit=dev`):** **PASS (0 lỗ hổng runtime)**; `npm audit` đầy đủ có 12 cảnh báo `devDependencies` (11 moderate, 1 high `tar` qua `electron-builder`).
+- **Chưa kiểm tra trực tiếp:** Ngắt/bật lại tiến trình Spring Boot thật giữa phiên Desktop (đã **MOCK PASS** bằng fixture), phần cứng ESP32 vật lý và bộ cài `.exe` đã ký (thuộc phạm vi phát hành).
+
 ## Website UI/UX Redesign — kết quả 08-12-2026 (nhánh `feature/web-ui-ux-redesign`)
 
 - **Typecheck (`npm run typecheck` trong `frontend/`):** **PASS**.
