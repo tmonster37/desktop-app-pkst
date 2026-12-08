@@ -42,19 +42,39 @@ export function computeAdaptiveInterval(params: {
   baseIntervalMs: number
   error: unknown
   failureCount: number
+  backgroundMonitoring?: boolean
+  windowHidden?: boolean
 }): number | false {
-  const { enabled, autoRefresh, baseIntervalMs, error, failureCount } = params
+  const {
+    enabled,
+    autoRefresh,
+    baseIntervalMs,
+    error,
+    failureCount,
+    backgroundMonitoring = false,
+    windowHidden = false
+  } = params
   if (!enabled || !autoRefresh || isAuthOrPermissionError(error)) {
     return false
   }
+  if (windowHidden && !backgroundMonitoring) {
+    return false
+  }
+  const effectiveBase = windowHidden
+    ? Math.min(Math.max(baseIntervalMs * 3, 15_000), 60_000)
+    : baseIntervalMs
+
   if (error instanceof ApiRequestError && typeof error.details.retryAfterMs === 'number') {
-    return Math.min(Math.max(error.details.retryAfterMs, baseIntervalMs), MAX_RETRY_AFTER_MS)
+    return Math.min(Math.max(error.details.retryAfterMs, effectiveBase), MAX_RETRY_AFTER_MS)
   }
   if (error) {
     const step = Math.min(Math.max(failureCount, 1), 4)
-    return Math.min(Math.max(baseIntervalMs * Math.pow(2, step), 6_000), MAX_BACKOFF_MS)
+    return Math.min(
+      Math.max(effectiveBase * Math.pow(2, step), windowHidden ? 20_000 : 6_000),
+      windowHidden ? 60_000 : MAX_BACKOFF_MS
+    )
   }
-  return baseIntervalMs
+  return effectiveBase
 }
 
 export function deriveMonitoringState(params: {

@@ -36,6 +36,7 @@ export function AuthProvider({ children }: { children: ReactNode }): React.JSX.E
         current.status === 'authenticated' ? { status: 'expired' } : current
       )
       useMonitoringStore.getState().resetSessionState()
+      void window.parkingDesktop?.native?.setSessionState({ authenticated: false, role: null })
       void queryClient.cancelQueries({
         predicate: ({ queryKey }) => queryKey[0] === 'api' || queryKey[0] === 'management'
       })
@@ -52,6 +53,7 @@ export function AuthProvider({ children }: { children: ReactNode }): React.JSX.E
   async function logout(): Promise<void> {
     setSession({ status: 'unauthenticated' })
     useMonitoringStore.getState().resetSessionState()
+    void window.parkingDesktop?.native?.setSessionState({ authenticated: false, role: null })
     await queryClient.cancelQueries({
       predicate: ({ queryKey }) => queryKey[0] === 'api' || queryKey[0] === 'management'
     })

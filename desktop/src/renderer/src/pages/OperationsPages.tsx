@@ -15,6 +15,7 @@ import { computeAdaptiveInterval, deriveMonitoringState } from '../api/pollingPo
 import { deviceService, managementRead } from '../api/services'
 import { useParkingOccupancy } from '../api/useParkingOccupancy'
 import { useMonitoringStore } from '../stores/monitoringStore'
+import { useNativeStore } from '../stores/nativeStore'
 import { exportRowsToCsv } from '../utils/exportCsv'
 import { LastUpdatedText, LiveStatusBadge } from '../components/MonitoringStatus'
 import type { BackendData } from '../../../shared/apiContracts'
@@ -23,7 +24,7 @@ import { Button, Input, Select } from '../components/ui/Controls'
 import { Badge, Card, EmptyState, ErrorState, StatCard } from '../components/ui/Display'
 import { DataTable, type TableState } from '../components/ui/DataTable'
 import { Modal } from '../components/ui/Modal'
-import { PageHeader, Pagination } from '../components/ui/Extras'
+import { PageHeader, Pagination, Toast } from '../components/ui/Extras'
 import { useOutletContext } from 'react-router'
 import type { LayoutContext } from '../layout/layoutPreferences'
 import { occupancyMetrics, occupancySnapshot } from './dashboardMetrics'
@@ -150,6 +151,9 @@ export function DevicesPage(): React.JSX.Element {
   const deviceIntervalMs = useMonitoringStore((s) => s.deviceIntervalMs)
   const connectionRestoredAt = useMonitoringStore((s) => s.connectionRestoredAt)
   const markUpdated = useMonitoringStore((s) => s.markUpdated)
+  const backgroundMonitoring = useNativeStore((s) => s.prefs.backgroundMonitoring)
+  const windowHidden = useNativeStore((s) => s.windowHidden)
+  const [toast, setToast] = useState('')
   const [search, setSearch] = useState(''),
     [filter, setFilter] = useState(''),
     [view, setView] = useState<'grid' | 'table'>('table'),
@@ -165,9 +169,11 @@ export function DevicesPage(): React.JSX.Element {
         autoRefresh,
         baseIntervalMs: deviceIntervalMs,
         error: current.state.error,
-        failureCount: current.state.errorUpdateCount
+        failureCount: current.state.errorUpdateCount,
+        backgroundMonitoring,
+        windowHidden
       }),
-    refetchIntervalInBackground: false
+    refetchIntervalInBackground: backgroundMonitoring
   })
   useEffect(() => {
     if (query.isSuccess && query.dataUpdatedAt > 0) markUpdated(query.dataUpdatedAt)
@@ -189,6 +195,23 @@ export function DevicesPage(): React.JSX.Element {
       item.code.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()) &&
       (!filter || item.status === filter)
   )
+  const exportDevices = async (): Promise<void> => {
+    if (!visible.length) return
+    const result = await exportRowsToCsv(
+      'thiet-bi-iot.csv',
+      ['Mã thiết bị', 'Trạng thái', 'Báo cáo cuối', 'Firmware', 'Boot ID', 'Uptime (ms)'],
+      visible.map((d) => [
+        d.code,
+        d.status,
+        d.lastSeenAt,
+        d.firmwareVersion,
+        d.currentBootId,
+        d.uptimeMs
+      ])
+    )
+    if (result.status === 'saved') setToast('Đã xuất danh sách thiết bị IoT.')
+    else if (result.status === 'error') setToast(result.message)
+  }
   return (
     <div className="shell-page">
       <PageHeader
@@ -197,6 +220,15 @@ export function DevicesPage(): React.JSX.Element {
         actions={
           <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
             <LiveStatusBadge state={monitoringState} intervalMs={deviceIntervalMs} />
+            <Button
+              variant="outline"
+              data-export-csv="true"
+              icon={<Download size={15} />}
+              disabled={!visible.length}
+              onClick={() => void exportDevices()}
+            >
+              Xuất CSV
+            </Button>
             <Button
               variant="outline"
               loading={query.isFetching}
@@ -208,6 +240,7 @@ export function DevicesPage(): React.JSX.Element {
           </div>
         }
       />
+      <Toast message={toast} onDismiss={() => setToast('')} />
       <LastUpdatedText fetchedAt={query.dataUpdatedAt} className="operations-note" />
       <div className="operations-stats">
         <StatCard
@@ -458,9 +491,10 @@ export function ReportsPage(): React.JSX.Element {
           <div style={{ display: 'flex', gap: '8px' }}>
             <Button
               variant="outline"
+              data-export-csv="true"
               icon={<Download size={15} />}
               disabled={!canExport}
-              onClick={handleExport}
+              onClick={() => void handleExport()}
             >
               Xuất CSV
             </Button>
@@ -645,9 +679,10 @@ export function TransactionsPage(): React.JSX.Element {
           <div style={{ display: 'flex', gap: '8px' }}>
             <Button
               variant="outline"
+              data-export-csv="true"
               icon={<Download size={15} />}
               disabled={!hasTransactionRows}
-              onClick={exportTransactions}
+              onClick={() => void exportTransactions()}
             >
               Xuất CSV
             </Button>
@@ -890,9 +925,10 @@ export function LogsPage(): React.JSX.Element {
           <div style={{ display: 'flex', gap: '8px' }}>
             <Button
               variant="outline"
+              data-export-csv="true"
               icon={<Download size={15} />}
               disabled={!hasLogRows}
-              onClick={exportLogs}
+              onClick={() => void exportLogs()}
             >
               Xuất CSV
             </Button>

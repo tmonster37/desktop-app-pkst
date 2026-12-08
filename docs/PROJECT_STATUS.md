@@ -1,4 +1,12 @@
-﻿# Tiến độ và bàn giao
+# Tiến độ và bàn giao
+
+## Day 14 — Native Windows Features & Data Export (08-12-2026)
+
+Nhánh `feature/desktop-day-14-native-features` (tạo từ `feature/desktop-day-13-live-monitoring` `54ac3f3`) bổ sung đầy đủ tính năng native Windows mà không thêm runtime dependency và vẫn giữ nguyên cấu hình bảo mật Electron (`contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`):
+- **Main Native Services:** `ApplicationLogger` (xoay vòng `1 MB`, redaction), `NativePreferencesService`, `validateWindowBounds` (đa màn hình + kích thước tối thiểu `1024×700`), `exportCsvWithDialog` (`dialog.showSaveDialog`, UTF-8 BOM, chống formula injection), `NotificationService` (từng nhóm + dedupe/cooldown + click mở route), `TrayService` (icon, double-click, menu theo quyền), `app.requestSingleInstanceLock()`.
+- **Renderer Integration & UI:** Thêm `useNativeStore`, `useNativeFeatures` (phím tắt `Ctrl+1..5/R/F/E/,`, thông báo chuyển trạng thái Backend/ESP32/Capacity/RFID), background monitoring chậm tần suất (`>= 15s`, mặc định tắt), nút `Xuất CSV` qua Save Dialog cho 7 màn hình (`Xe vào/ra`, `Thẻ RFID`, `Người dùng`, `Thiết bị IoT`, `Báo cáo`, `Giao dịch`, `Nhật ký hệ thống`) và mở rộng Settings với tab **Thông báo**, **Desktop** và **Giới thiệu** (thông tin OS/Electron thật).
+- **Excel XLSX:** **NOT STARTED** (tùy chọn bổ sung sau nếu cần; ưu tiên hoàn thành CSV với Save Dialog).
+- **Kiểm chứng:** `typecheck` **PASS**, `lint -- --quiet` **PASS (0 lỗi)**, `test:api` **10/10 PASS**, `test:unit` **19/19 PASS (6 file)**, `build` **PASS**, `test:e2e:mock` **7/7 MOCK PASS (12.3s)**, `test:e2e:integration` **1/1 PASS (6.4s)** và kiểm thử native Windows (`hasSingleInstanceLock`, second-instance exit `0`, `Notification.isSupported`, `logs/app.log`, `native-preferences.json`) **PASS**. Chi tiết xem [NATIVE_FEATURES](../desktop/docs/NATIVE_FEATURES.md) và [TESTING](TESTING.md).
 
 ## Day 13 — Hoàn thiện Live Monitoring, Adaptive Polling & Connection Recovery (08-12-2026)
 

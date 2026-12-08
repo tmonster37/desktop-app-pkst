@@ -4,6 +4,7 @@ import type { BackendData } from '../../../shared/apiContracts'
 import { useAuth } from '../auth/authStore'
 import { occupancyFreshFor } from '../pages/dashboardMetrics'
 import { useMonitoringStore } from '../stores/monitoringStore'
+import { useNativeStore } from '../stores/nativeStore'
 import { computeAdaptiveInterval } from './pollingPolicy'
 import { parkingService } from './services'
 
@@ -14,6 +15,8 @@ export function useParkingOccupancy(
   const account = session.status === 'authenticated' ? session.user.id : undefined
   const autoRefresh = useMonitoringStore((state) => state.autoRefresh)
   const parkingIntervalMs = useMonitoringStore((state) => state.parkingIntervalMs)
+  const backgroundMonitoring = useNativeStore((state) => state.prefs.backgroundMonitoring)
+  const windowHidden = useNativeStore((state) => state.windowHidden)
   const markUpdated = useMonitoringStore((state) => state.markUpdated)
   const markRecovered = useMonitoringStore((state) => state.markRecovered)
   const clearRecovered = useMonitoringStore((state) => state.clearRecovered)
@@ -31,9 +34,11 @@ export function useParkingOccupancy(
         autoRefresh,
         baseIntervalMs: parkingIntervalMs,
         error: current.state.error,
-        failureCount: current.state.errorUpdateCount
+        failureCount: current.state.errorUpdateCount,
+        backgroundMonitoring,
+        windowHidden
       }),
-    refetchIntervalInBackground: false
+    refetchIntervalInBackground: backgroundMonitoring
   })
 
   useEffect(() => {

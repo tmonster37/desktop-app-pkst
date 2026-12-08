@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { Outlet, useLocation } from 'react-router'
 import { useBackendConnection } from '../api/useBackendConnection'
 import type { useTheme } from '../components/ui/useTheme'
+import { useNativeFeatures } from '../hooks/useNativeFeatures'
 import { getRoute } from '../routes/routeConfig'
 import { Header } from './Header'
 import { Sidebar } from './Sidebar'
@@ -14,6 +15,7 @@ export function MainLayout({ theme }: { theme: ReturnType<typeof useTheme> }): R
   const sidebar = useSidebar()
   const backend = useBackendConnection()
   const version = useAppVersion()
+  useNativeFeatures(backend)
   const content = useRef<HTMLElement>(null)
   const { pathname } = useLocation()
   const route = getRoute(pathname)

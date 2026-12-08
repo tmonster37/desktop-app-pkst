@@ -1,17 +1,29 @@
-function escapeCsvCell(value: string | number | boolean | null | undefined): string {
+import type { CsvCell, CsvExportResult } from '../../../shared/nativeTypes'
+
+function escapeCsvCell(value: CsvCell): string {
   if (value === null || value === undefined) return ''
   const str = String(value)
-  const needsQuotes = /[",\r\n]/.test(str)
   const sanitized = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str
+  const needsQuotes = /[",\r\n]/.test(sanitized)
   if (!needsQuotes && sanitized === str) return str
   return `"${sanitized.replaceAll('"', '""')}"`
 }
 
-export function exportRowsToCsv(
+export async function exportRowsToCsv(
   filename: string,
   headers: string[],
-  rows: Array<Array<string | number | boolean | null | undefined>>
-): void {
+  rows: CsvCell[][]
+): Promise<CsvExportResult> {
+  const safeFilename = filename.endsWith('.csv') ? filename : `${filename}.csv`
+  const nativeExport = window.parkingDesktop?.native?.exportCsv
+  if (nativeExport) {
+    return nativeExport({
+      defaultFilename: safeFilename,
+      headers,
+      rows
+    })
+  }
+
   const lines = [
     headers.map(escapeCsvCell).join(','),
     ...rows.map((row) => row.map(escapeCsvCell).join(','))
@@ -21,9 +33,10 @@ export function exportRowsToCsv(
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
   anchor.href = url
-  anchor.download = filename.endsWith('.csv') ? filename : `${filename}.csv`
+  anchor.download = safeFilename
   document.body.appendChild(anchor)
   anchor.click()
   document.body.removeChild(anchor)
   URL.revokeObjectURL(url)
+  return { status: 'saved', filePath: safeFilename }
 }

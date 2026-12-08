@@ -1,5 +1,6 @@
-import { contextBridge, ipcRenderer } from 'electron'
+import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type { BackendBridge } from '../shared/apiTypes'
+import type { NativeBridge } from '../shared/nativeTypes'
 
 const backend: BackendBridge = {
   getConfig: () => ipcRenderer.invoke('backend:get-config'),
@@ -14,8 +15,30 @@ const backend: BackendBridge = {
   cancel: (requestId) => ipcRenderer.send('backend:cancel', requestId)
 }
 
+function subscribe<T>(channel: string, handler: (value: T) => void): () => void {
+  const listener = (_event: IpcRendererEvent, value: T): void => handler(value)
+  ipcRenderer.on(channel, listener)
+  return () => {
+    ipcRenderer.removeListener(channel, listener)
+  }
+}
+
+const native: NativeBridge = {
+  getPreferences: () => ipcRenderer.invoke('native:get-preferences'),
+  setPreferences: (patch) => ipcRenderer.invoke('native:set-preferences', patch),
+  getSystemInfo: () => ipcRenderer.invoke('native:get-system-info'),
+  notify: (request) => ipcRenderer.invoke('native:notify', request),
+  exportCsv: (request) => ipcRenderer.invoke('native:export-csv', request),
+  setSessionState: (state) => ipcRenderer.invoke('native:set-session-state', state),
+  quit: () => ipcRenderer.invoke('native:quit'),
+  onNavigate: (handler) => subscribe<string>('native:navigate', handler),
+  onRefresh: (handler) => subscribe<void>('native:refresh', handler),
+  onWindowVisibility: (handler) => subscribe<boolean>('native:window-visibility', handler)
+}
+
 const parkingDesktop = {
   backend,
+  native,
   getAppVersion: (): Promise<string> => ipcRenderer.invoke('app:get-version')
 }
 

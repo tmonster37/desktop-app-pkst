@@ -1,5 +1,17 @@
 # Kiểm thử
 
+## Day 14 — Native Windows Features & Data Export (08-12-2026, nhánh `feature/desktop-day-14-native-features`)
+
+- **Typecheck (`npm run typecheck`):** **PASS** (`tsconfig.node.json` + `tsconfig.web.json`).
+- **Lint (`npm run lint -- --quiet`):** **PASS** (`0 lỗi`; `npm run lint` còn `49` cảnh báo CRLF `prettier/prettier`).
+- **API Contract Tests (`npm run test:api`):** **PASS (10/10)**.
+- **Unit & Component Tests (`npm run test:unit`):** **PASS (6/6 file, 19/19 ca)** — bổ sung `nativeServices.test.ts` (`5` ca: logger redaction + rotation `1 MB`, `validateWindowBounds` & multi-monitor recovery, `buildCsvContent` / `sanitizeCsvFilename` tiếng Việt + formula injection, background monitoring `>= 15s` / `401` halt, notification deduplication & cooldown).
+- **Build (`npm run build`):** **PASS** (`out/main/index.js` 48.80 kB, `out/preload/index.js` 2.03 kB, `out/renderer/assets/index-DP4ZbMLd.js` 2,175.00 kB).
+- **Playwright Electron E2E Mock (`npm run test:e2e:mock`):** **MOCK PASS (7/7 ca trong 12.3s)** — bao gồm tab `Thông báo` / `Desktop` / `Giới thiệu`, bật/tắt `Giám sát nền khi ẩn cửa sổ`, phím tắt `Ctrl+2` / `Ctrl+,`, nút `Xuất CSV` trên `Thẻ RFID`, `Người dùng`, `Thiết bị IoT` và regression 6 viewport Light/Dark.
+- **Playwright Electron E2E Real Backend (`npm run test:e2e:integration`):** **PASS (1/1 ca trong 6.4s)** trên Spring Boot + PostgreSQL local (`http://localhost:3000`).
+- **Kiểm thử Native Windows trực tiếp (Electron `44.12.1` trên Windows 11):** **PASS** cho `hasSingleInstanceLock: true`, khởi chạy instance thứ 2 thoát với mã `0` và kích hoạt log `Second instance attempted` ở instance chính, `Notification.isSupported(): true`, ghi thật `<userData>/logs/app.log` và `<userData>/native-preferences.json`.
+- **Chưa kiểm thử tự động / Giới hạn:** Tương tác click trực tiếp lên Windows Save Dialog OS (`dialog.showSaveDialog` native modal bị OS quản lý) và hành vi OS Tray click thực địa (**NOT TESTED tự động**, mới kiểm tra unit/IPC và khởi tạo Tray); Excel XLSX (**NOT STARTED**); màn hình phụ vật lý ngắt kết nối kiểm qua unit test `validateWindowBounds` (**MOCK/UNIT PASS**).
+
 ## Day 13 — Live Monitoring, Adaptive Polling & Connection Recovery (08-12-2026, nhánh `feature/desktop-day-13-live-monitoring`)
 
 - **Typecheck (`npm run typecheck`):** **PASS** (`tsconfig.node.json` + `tsconfig.web.json`).

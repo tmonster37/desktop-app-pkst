@@ -17,9 +17,12 @@
 - **Lỗi xác thực / phân quyền:** Gặp `HTTP 401` hoặc `403`, polling dừng ngay (`return false`); `HTTP 401` kích hoạt `parking:session-expired`, `AuthProvider` xóa cache nghiệp vụ và gọi `resetSessionState()`. `HTTP 403` giữ phiên làm việc để báo thiếu quyền. Không tự logout khi mất kết nối tạm thời.
 - **Bảo toàn snapshot cuối:** Khi lỗi mạng/timeout/5xx tạm thời, `DashboardPage` và `ParkingPage` giữ snapshot thành công gần nhất và gắn cờ stale + cảnh báo `StaleDataWarning`, không chuyển thành số `0` hoặc `Available` giả.
 
-## 3. Vòng đời Query & Chính sách ẩn cửa sổ
+## 3. Vòng đời Query & Chính sách ẩn cửa sổ (Day 13 + Day 14 Background Monitoring)
 
-- Toàn bộ query polling đặt `enabled` theo trạng thái xác thực, `origin` hợp lệ và vai trò (`ADMIN`/`USER`), cùng `refetchIntervalInBackground: false` để tạm dừng polling khi cửa sổ ẩn/thu nhỏ (chưa triển khai background monitoring cho System Tray trong Day 13).
+- Toàn bộ query polling đặt `enabled` theo trạng thái xác thực, `origin` hợp lệ và vai trò (`ADMIN`/`USER`).
+- Từ Day 14, chính sách chạy nền kết nối trực tiếp với [nativeStore.ts](../src/renderer/src/stores/nativeStore.ts) (`backgroundMonitoring` mặc định `false`, `windowHidden` đồng bộ từ Electron Main):
+  - Khi cửa sổ ẩn/thu nhỏ và `backgroundMonitoring = false`: toàn bộ polling tạm dừng (`false`).
+  - Khi `backgroundMonitoring = true` và đang đăng nhập: giữ nguyên một polling engine duy nhất trong Renderer, giảm tần suất xuống `Math.max(baseIntervalMs * 3, 15.000) ms` (trần `60.000 ms`), vẫn tuân thủ backoff lỗi và dừng ngay khi `401/403` hoặc đăng xuất/thoát.
 - [DevicesPage](../src/renderer/src/pages/OperationsPages.tsx) dùng key `['api', origin, 'devices', user?.id]` tách biệt cache theo origin và account.
 
 ## 4. Monitoring UI & Cấu hình ([monitoringStore.ts](../src/renderer/src/stores/monitoringStore.ts))

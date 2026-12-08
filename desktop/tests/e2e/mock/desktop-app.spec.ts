@@ -77,21 +77,24 @@ test.describe('MAIN Smart Parking Desktop — Mock E2E Suite', () => {
     await page.getByRole('link', { name: 'Thẻ RFID' }).first().click()
     await expect(page.locator('h1')).toHaveText('Thẻ RFID')
     await expect(page.getByText('E2E-CARD-001')).toBeVisible()
+    await expect(page.getByRole('button', { name: /Xuất CSV/i })).toBeEnabled()
 
     await page.getByRole('link', { name: 'Người dùng' }).first().click()
     await expect(page.locator('h1')).toHaveText('Người dùng')
     await expect(page.getByText('e2e_user')).toBeVisible()
+    await expect(page.getByRole('button', { name: /Xuất CSV/i })).toBeEnabled()
 
     await page.getByRole('link', { name: 'Thiết bị IoT' }).first().click()
     await expect(page.locator('h1')).toHaveText('Thiết bị IoT')
     await expect(page.getByText('ESP32-01')).toBeVisible()
+    await expect(page.getByRole('button', { name: /Xuất CSV/i })).toBeEnabled()
 
     await page.getByRole('link', { name: 'Nhật ký hệ thống' }).first().click()
     await expect(page.locator('h1')).toHaveText('Nhật ký hệ thống')
     await expect(page.getByText('CARD_STATUS_CHANGED')).toBeVisible()
   })
 
-  test('10-11 & 14. Settings Tabs, Live Monitoring toggle, Dark Mode & Responsive 1024x700', async () => {
+  test('10-11 & 14. Settings Tabs, Live Monitoring toggle, Native Tabs, Shortcuts & Responsive 1024x700', async () => {
     await page.getByRole('link', { name: 'Cài đặt' }).first().click()
     await expect(page.locator('h1')).toHaveText('Cài đặt')
 
@@ -110,6 +113,27 @@ test.describe('MAIN Smart Parking Desktop — Mock E2E Suite', () => {
     await expect(page.getByRole('button', { name: /Live · 2s/i })).toBeVisible()
     await page.getByRole('button', { name: 'Khôi phục mặc định' }).click()
     await expect(page.getByRole('button', { name: /Live · 3s/i })).toBeVisible()
+
+    await page.getByRole('tab', { name: 'Thông báo', exact: true }).click()
+    await expect(page.getByLabel('Bật thông báo Desktop')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Gửi thông báo thử' })).toBeEnabled()
+
+    await page.getByRole('tab', { name: 'Desktop', exact: true }).click()
+    const bgToggle = page.getByLabel('Giám sát nền khi ẩn cửa sổ')
+    await expect(bgToggle).not.toBeChecked()
+    await bgToggle.check()
+    await expect(bgToggle).toBeChecked()
+    await bgToggle.uncheck()
+    await expect(bgToggle).not.toBeChecked()
+    await expect(page.getByRole('button', { name: 'Thoát ứng dụng' })).toBeVisible()
+
+    await page.getByRole('tab', { name: 'Giới thiệu', exact: true }).click()
+    await expect(page.getByText('Đã tích hợp (Day 14 Native Features)')).toBeVisible()
+
+    await page.keyboard.press('Control+2')
+    await expect(page.locator('h1')).toHaveText('Bãi đỗ xe')
+    await page.keyboard.press('Control+,')
+    await expect(page.locator('h1')).toHaveText('Cài đặt')
 
     await page.locator('label', { hasText: 'Tối' }).first().click()
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')

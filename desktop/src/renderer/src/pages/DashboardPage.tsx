@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   ArrowLeftRight,
@@ -22,6 +22,7 @@ import type { BackendData } from '../../../shared/apiContracts'
 import { occupancyMetrics, occupancySnapshot } from './dashboardMetrics'
 import { useParkingOccupancy } from '../api/useParkingOccupancy'
 import { useMonitoringStore } from '../stores/monitoringStore'
+import { useNativeStore } from '../stores/nativeStore'
 import type { LayoutContext } from '../layout/layoutPreferences'
 import { canAccessRoute, routes } from '../routes/routeConfig'
 import { OccupancyChart } from './OccupancyChart'
@@ -125,6 +126,8 @@ export function DashboardPage(): React.JSX.Element {
   const activityIntervalMs = useMonitoringStore((state) => state.activityIntervalMs)
   const connectionRestoredAt = useMonitoringStore((state) => state.connectionRestoredAt)
   const markUpdated = useMonitoringStore((state) => state.markUpdated)
+  const backgroundMonitoring = useNativeStore((state) => state.prefs.backgroundMonitoring)
+  const windowHidden = useNativeStore((state) => state.windowHidden)
   const occupancy = useParkingOccupancy(scope)
   const device = useQuery({
     queryKey: ['api', scope, 'deviceSummary', user?.id],
@@ -136,9 +139,11 @@ export function DashboardPage(): React.JSX.Element {
         autoRefresh,
         baseIntervalMs: deviceIntervalMs,
         error: current.state.error,
-        failureCount: current.state.errorUpdateCount
+        failureCount: current.state.errorUpdateCount,
+        backgroundMonitoring,
+        windowHidden
       }),
-    refetchIntervalInBackground: false
+    refetchIntervalInBackground: backgroundMonitoring
   })
   const cards = useQuery({
     queryKey: ['api', scope, 'activeCardCount', user?.id],
@@ -155,9 +160,11 @@ export function DashboardPage(): React.JSX.Element {
         autoRefresh,
         baseIntervalMs: activityIntervalMs,
         error: current.state.error,
-        failureCount: current.state.errorUpdateCount
+        failureCount: current.state.errorUpdateCount,
+        backgroundMonitoring,
+        windowHidden
       }),
-    refetchIntervalInBackground: false
+    refetchIntervalInBackground: backgroundMonitoring
   })
   const sessions = useQuery({
     queryKey: ['api', scope, 'parkingSessions', user?.id],
@@ -169,9 +176,11 @@ export function DashboardPage(): React.JSX.Element {
         autoRefresh,
         baseIntervalMs: activityIntervalMs,
         error: current.state.error,
-        failureCount: current.state.errorUpdateCount
+        failureCount: current.state.errorUpdateCount,
+        backgroundMonitoring,
+        windowHidden
       }),
-    refetchIntervalInBackground: false
+    refetchIntervalInBackground: backgroundMonitoring
   })
   const activity = isAdmin ? scans : sessions
   const refreshing =
@@ -194,6 +203,56 @@ export function DashboardPage(): React.JSX.Element {
   useEffect(() => {
     if (latest > 0) markUpdated(latest)
   }, [latest, markUpdated])
+
+  const sendNotification = useNativeStore((s) => s.sendNotification)
+  const prevDeviceStatus = useRef<string | null>(null)
+  useEffect(() => {
+    if (!user || !device.data) return
+    const status = device.data.status
+    if (prevDeviceStatus.current !== null && prevDeviceStatus.current !== status) {
+      if (status === 'OFFLINE') {
+        void sendNotification({
+          category: 'device',
+          title: `Thiết bị ${device.data.code} ngoại tuyến`,
+          body: 'ESP32 không gửi heartbeat đúng hạn. Kiểm tra nguồn hoặc kết nối mạng.',
+          route: isAdmin ? '/devices' : '/dashboard',
+          dedupeKey: `device:offline:${device.data.code}`,
+          cooldownMs: 60_000
+        })
+      } else if (prevDeviceStatus.current === 'OFFLINE' && status === 'ONLINE') {
+        void sendNotification({
+          category: 'device',
+          title: `Thiết bị ${device.data.code} trực tuyến trở lại`,
+          body: 'Kết nối heartbeat của thiết bị đã được khôi phục.',
+          route: isAdmin ? '/devices' : '/dashboard',
+          dedupeKey: `device:online:${device.data.code}`,
+          cooldownMs: 30_000
+        })
+      }
+    }
+    prevDeviceStatus.current = status
+  }, [user, isAdmin, device.data, sendNotification])
+
+  const prevLatestScanId = useRef<string | null>(null)
+  useEffect(() => {
+    if (!user || !isAdmin || !scans.data?.items.length) return
+    const newest = scans.data.items[0]
+    if (
+      prevLatestScanId.current !== null &&
+      prevLatestScanId.current !== newest.id &&
+      newest.decision === 'DENY'
+    ) {
+      void sendNotification({
+        category: 'rfid',
+        title: `Từ chối thẻ RFID tại cổng ${newest.gate}`,
+        body: `Lý do: ${newest.reason}. Nhấn để kiểm tra nhật ký quét.`,
+        route: '/sessions',
+        dedupeKey: `rfid:deny:${newest.id}`,
+        cooldownMs: 15_000
+      })
+    }
+    prevLatestScanId.current = newest.id
+  }, [user, isAdmin, scans.data, sendNotification])
 
   const canKeepOccupancy = !occupancy.isError || !isAuthOrPermissionError(occupancy.error)
   const snapshot =

@@ -120,18 +120,27 @@ export function EntryExitPage(): React.JSX.Element {
   )
   const scans = useManagement<Scan>('scans', query, resource === 'scans')
   const active = resource === 'sessions' ? sessions : scans
-  const exportEntryExit = (): void => {
+  const feedback = useFeedback()
+  const handleExportResult = (result: Awaited<ReturnType<typeof exportRowsToCsv>>): void => {
+    if (result.status === 'saved') feedback.setMessage('Đã xuất tập tin CSV.')
+    else if (result.status === 'error') feedback.setMessage(result.message)
+  }
+  const exportEntryExit = async (): Promise<void> => {
     if (resource === 'sessions' && sessions.data?.items.length) {
-      exportRowsToCsv(
-        `phien-gui-xe-trang-${page + 1}.csv`,
-        ['ID phiên', 'ID thẻ', 'Trạng thái', 'Vào lúc', 'Ra lúc'],
-        sessions.data.items.map((r) => [r.id, r.cardId, r.status, r.entryAt, r.exitAt])
+      handleExportResult(
+        await exportRowsToCsv(
+          `phien-gui-xe-trang-${page + 1}.csv`,
+          ['ID phiên', 'ID thẻ', 'Trạng thái', 'Vào lúc', 'Ra lúc'],
+          sessions.data.items.map((r) => [r.id, r.cardId, r.status, r.entryAt, r.exitAt])
+        )
       )
     } else if (resource === 'scans' && scans.data?.items.length) {
-      exportRowsToCsv(
-        `luot-quet-rfid-trang-${page + 1}.csv`,
-        ['ID lượt quét', 'Thẻ RFID', 'Cổng', 'Kết quả', 'Lý do', 'Thời gian'],
-        scans.data.items.map((r) => [r.id, r.cardUid, r.gate, r.decision, r.reason, r.receivedAt])
+      handleExportResult(
+        await exportRowsToCsv(
+          `luot-quet-rfid-trang-${page + 1}.csv`,
+          ['ID lượt quét', 'Thẻ RFID', 'Cổng', 'Kết quả', 'Lý do', 'Thời gian'],
+          scans.data.items.map((r) => [r.id, r.cardUid, r.gate, r.decision, r.reason, r.receivedAt])
+        )
       )
     }
   }
@@ -156,9 +165,10 @@ export function EntryExitPage(): React.JSX.Element {
           <div style={{ display: 'flex', gap: '8px' }}>
             <Button
               variant="outline"
+              data-export-csv="true"
               icon={<Download size={15} />}
               disabled={!hasExportRows}
-              onClick={exportEntryExit}
+              onClick={() => void exportEntryExit()}
             >
               Xuất CSV
             </Button>
@@ -168,6 +178,7 @@ export function EntryExitPage(): React.JSX.Element {
           </div>
         }
       />
+      {feedback.toast}
       <Card>
         <div className="management-toolbar">
           <div className="management-tabs" role="group" aria-label="Loại dữ liệu">
@@ -415,18 +426,45 @@ export function RfidPage(): React.JSX.Element {
       setBusy(false)
     }
   }
+  const exportCards = async (): Promise<void> => {
+    if (!cards.data?.items.length) return
+    const result = await exportRowsToCsv(
+      `the-rfid-trang-${page + 1}.csv`,
+      ['ID thẻ', 'UID', 'Chủ thẻ', 'Trạng thái gốc', 'Trạng thái hiệu lực', 'Hạn', 'Tạo lúc'],
+      cards.data.items.map((r) => [
+        r.id,
+        r.uid,
+        r.ownerName,
+        r.status,
+        r.effectiveStatus,
+        r.expiresAt,
+        r.createdAt
+      ])
+    )
+    if (result.status === 'saved') feedback.setMessage('Đã xuất danh sách thẻ RFID.')
+    else if (result.status === 'error') feedback.setMessage(result.message)
+  }
   return (
     <div className="shell-page">
       <PageHeader
         title="Thẻ RFID"
         description="Tra cứu UID, chủ thẻ và trạng thái hiệu lực."
         actions={
-          <>
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <Button
+              variant="outline"
+              data-export-csv="true"
+              icon={<Download size={15} />}
+              disabled={!cards.data?.items.length}
+              onClick={() => void exportCards()}
+            >
+              Xuất CSV
+            </Button>
             <Button variant="outline" onClick={() => void cards.refetch()}>
               Làm mới
             </Button>
             {admin && <Button onClick={() => setCreate(true)}>Thêm thẻ</Button>}
-          </>
+          </div>
         }
       />
       <Card>
@@ -643,13 +681,32 @@ export function UsersPage(): React.JSX.Element {
       setBusy(false)
     }
   }
+  const exportUsers = async (): Promise<void> => {
+    if (!users.data?.items.length) return
+    const result = await exportRowsToCsv(
+      `nguoi-dung-trang-${page + 1}.csv`,
+      ['ID', 'Tài khoản', 'Họ tên', 'Vai trò', 'Trạng thái', 'Tạo lúc'],
+      users.data.items.map((r) => [r.id, r.username, r.fullName, r.role, r.status, r.createdAt])
+    )
+    if (result.status === 'saved') feedback.setMessage('Đã xuất danh sách người dùng.')
+    else if (result.status === 'error') feedback.setMessage(result.message)
+  }
   return (
     <div className="shell-page">
       <PageHeader
         title="Người dùng"
         description="Quản lý tài khoản USER; Backend không cho tạo hoặc đổi vai trò ADMIN tại đây."
         actions={
-          <>
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <Button
+              variant="outline"
+              data-export-csv="true"
+              icon={<Download size={15} />}
+              disabled={!users.data?.items.length}
+              onClick={() => void exportUsers()}
+            >
+              Xuất CSV
+            </Button>
             <Button variant="outline" onClick={() => void users.refetch()}>
               Làm mới
             </Button>
@@ -664,7 +721,7 @@ export function UsersPage(): React.JSX.Element {
             >
               Thêm người dùng
             </Button>
-          </>
+          </div>
         }
       />
       <Card>
