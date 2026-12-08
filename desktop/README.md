@@ -4,7 +4,7 @@
 
 ## Trạng thái
 
-Ngày 1: đã khảo sát mã nguồn và tạo bộ khung Electron. Màn hình hiện tại vẫn là mẫu electron-vite; chưa có chức năng bãi xe. Xem [kế hoạch](docs/development-plan.md) và [danh mục API](docs/api-inventory.md).
+Day 02 đã nghiệm thu cửa sổ Electron và bridge tối thiểu trên Windows. Màn hình khởi tạo hiển thị tên ứng dụng và phiên bản. Xem [tiến độ](../docs/PROJECT_STATUS.md) và [danh mục API](../docs/API_REFERENCE.md).
 
 ## Cấu trúc
 
@@ -22,6 +22,10 @@ npm.cmd run dev
 ```
 
 `npm.cmd run build` kiểm tra TypeScript và tạo bundle. Đây chưa phải bộ cài Windows.
+
+Sau khi build, chạy `npm.cmd exec -- electron scripts/smoke.mjs` để kiểm tra cửa sổ, sandbox, IPC và chính sách điều hướng trên Windows. Dùng terminal Windows thông thường khi chạy kiểm tra này.
+
+Ở chế độ phát triển, `npm.cmd run dev` mở Component Showcase. Xem [Design System](docs/DESIGN_SYSTEM.md) để biết các component, theme và cách kiểm thử với bản build thử.
 
 ## Hệ thống Web hiện tại
 

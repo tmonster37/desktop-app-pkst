@@ -8,7 +8,7 @@ Communicate with the user in Vietnamese. Use English code identifiers and Englis
 - `backend/`: Spring Boot/Java 21 owns authentication, authorization, parking admission, session state and payments. PostgreSQL is accessed through the backend and migrated with Flyway.
 - `firmware/`: ESP32 handles RFID, sensors and gate actuation over the existing REST/JSON protocol. `infra/`, Compose and `scripts/` run the system. `docs/` holds the knowledge base.
 - Treat unknown/stale occupancy as unknown. A scan decision is not proof of physical gate motion. A pending order is not payment. Preserve ownership checks and contract compatibility across clients.
-- Desktop and Web use the shared API. Desktop has no direct database or ESP32 access.
+- Web uses the shared API. Desktop will use the same API when its client is implemented. Desktop has no direct database or ESP32 access. See the [verified architecture](docs/ARCHITECTURE.md).
 
 ## Session workflow
 
