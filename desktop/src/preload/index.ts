@@ -1,22 +1,24 @@
-import { contextBridge } from 'electron'
-import { electronAPI } from '@electron-toolkit/preload'
+import { contextBridge, ipcRenderer } from 'electron'
+import type { BackendBridge } from '../shared/apiTypes'
 
-// Custom APIs for renderer
-const api = {}
-
-// Use `contextBridge` APIs to expose Electron APIs to
-// renderer only if context isolation is enabled, otherwise
-// just add to the DOM global.
-if (process.contextIsolated) {
-  try {
-    contextBridge.exposeInMainWorld('electron', electronAPI)
-    contextBridge.exposeInMainWorld('api', api)
-  } catch (error) {
-    console.error(error)
-  }
-} else {
-  // @ts-ignore (define in dts)
-  window.electron = electronAPI
-  // @ts-ignore (define in dts)
-  window.api = api
+const backend: BackendBridge = {
+  getConfig: () => ipcRenderer.invoke('backend:get-config'),
+  restore: (requestId) => ipcRenderer.invoke('backend:restore', requestId),
+  logout: () => ipcRenderer.invoke('backend:logout'),
+  read: (operation, requestId) => ipcRenderer.invoke('backend:read', operation, requestId),
+  managementRead: (resource, query, requestId) =>
+    ipcRenderer.invoke('backend:management-read', resource, query, requestId),
+  managementWrite: (action, payload, requestId) =>
+    ipcRenderer.invoke('backend:management-write', action, payload, requestId),
+  login: (credentials, requestId) => ipcRenderer.invoke('backend:login', credentials, requestId),
+  cancel: (requestId) => ipcRenderer.send('backend:cancel', requestId)
 }
+
+const parkingDesktop = {
+  backend,
+  getAppVersion: (): Promise<string> => ipcRenderer.invoke('app:get-version')
+}
+
+export type ParkingDesktop = typeof parkingDesktop
+
+contextBridge.exposeInMainWorld('parkingDesktop', parkingDesktop)

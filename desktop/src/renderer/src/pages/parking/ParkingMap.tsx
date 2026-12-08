@@ -1,0 +1,82 @@
+import { CarFront } from 'lucide-react'
+import type { BackendData } from '../../../../shared/apiContracts'
+import { Badge, type Tone } from '../../components/ui/Display'
+
+export type Slot = BackendData['occupancy']['slots'][number]
+const states = {
+  FREE: { label: 'Còn trống', tone: 'success' },
+  OCCUPIED: { label: 'Đang sử dụng', tone: 'danger' },
+  UNKNOWN: { label: 'Chưa xác định', tone: 'neutral' }
+} satisfies Record<Slot['state'], { label: string; tone: Tone }>
+
+export function SlotStatus({ state }: { state: Slot['state'] }): React.JSX.Element {
+  const { tone, label } = states[state]
+  return <Badge tone={tone}>{label}</Badge>
+}
+
+function ParkingSlot({
+  slot,
+  selected,
+  onSelect
+}: {
+  slot: Slot
+  selected: boolean
+  onSelect: (id: string) => void
+}): React.JSX.Element {
+  return (
+    <button
+      type="button"
+      className="parking-slot"
+      data-state={slot.state}
+      aria-pressed={selected}
+      onClick={() => onSelect(slot.slotId)}
+    >
+      <strong>{slot.slotId}</strong>
+      <span className="parking-slot-mark" aria-hidden="true">
+        {slot.state === 'OCCUPIED' ? <CarFront size={28} /> : slot.state === 'UNKNOWN' ? '?' : 'P'}
+      </span>
+      <SlotStatus state={slot.state} />
+    </button>
+  )
+}
+
+export function ParkingMap({
+  slots,
+  visibleIds,
+  selectedId,
+  onSelect
+}: {
+  slots: Slot[]
+  visibleIds: Set<string>
+  selectedId: string | null
+  onSelect: (id: string) => void
+}): React.JSX.Element {
+  return (
+    <>
+      <ul className="parking-map" aria-label="Sơ đồ vị trí đỗ">
+        {slots.map((slot) => (
+          <li key={slot.slotId}>
+            {visibleIds.has(slot.slotId) ? (
+              <ParkingSlot slot={slot} selected={selectedId === slot.slotId} onSelect={onSelect} />
+            ) : (
+              <div className="parking-slot parking-slot-filtered" aria-hidden="true">
+                {slot.slotId}
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+      <ul className="parking-legend" aria-label="Chú thích trạng thái vị trí đỗ">
+        <li>
+          <SlotStatus state="FREE" />
+        </li>
+        <li>
+          <SlotStatus state="OCCUPIED" />
+        </li>
+        <li>
+          <SlotStatus state="UNKNOWN" />
+        </li>
+      </ul>
+    </>
+  )
+}

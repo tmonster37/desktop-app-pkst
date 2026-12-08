@@ -1,74 +1,84 @@
-import { app, shell, BrowserWindow, ipcMain } from 'electron'
-import { join } from 'path'
+import { app, BrowserWindow, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
+import { attachBackendIpc } from './api/ipc'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 
 function createWindow(): void {
-  // Create the browser window.
+  const rendererPath = join(__dirname, '../renderer/index.html')
+  const devUrl = is.dev ? process.env.ELECTRON_RENDERER_URL : undefined
+  const rendererUrl = devUrl ? new URL(devUrl).href : pathToFileURL(rendererPath).href
+  if (devUrl) {
+    const { protocol, hostname } = new URL(rendererUrl)
+    if (
+      !['http:', 'https:'].includes(protocol) ||
+      !['localhost', '127.0.0.1', '[::1]'].includes(hostname)
+    ) {
+      throw new Error('The development renderer must use a loopback URL')
+    }
+  }
   const mainWindow = new BrowserWindow({
-    width: 900,
-    height: 670,
+    title: 'MAIN Smart Parking',
+    width: 1440,
+    height: 900,
+    minWidth: 1024,
+    minHeight: 700,
     show: false,
     autoHideMenuBar: true,
     ...(process.platform === 'linux' ? { icon } : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
-      sandbox: false
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true
     }
   })
 
-  mainWindow.on('ready-to-show', () => {
-    mainWindow.show()
-  })
+  const contents = mainWindow.webContents
+  contents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  contents.on('will-navigate', (event) => event.preventDefault())
+  contents.on('will-redirect', (event) => event.preventDefault())
 
-  mainWindow.webContents.setWindowOpenHandler((details) => {
-    shell.openExternal(details.url)
-    return { action: 'deny' }
-  })
-
-  // HMR for renderer base on electron-vite cli.
-  // Load the remote URL for development or the local html file for production.
-  if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
-    mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL'])
-  } else {
-    mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
+  const assertTrustedSender = (event: IpcMainEvent | IpcMainInvokeEvent): void => {
+    const frame = event.senderFrame
+    if (!frame || frame !== contents.mainFrame || frame.url.split('#')[0] !== rendererUrl) {
+      throw new Error('Untrusted sender')
+    }
   }
+  contents.ipc.handle('app:get-version', (event, ...args: unknown[]) => {
+    assertTrustedSender(event)
+    if (args.length !== 0) throw new Error('Unexpected arguments')
+    return app.getVersion()
+  })
+  attachBackendIpc(contents, assertTrustedSender)
+
+  mainWindow.once('ready-to-show', () => mainWindow.show())
+
+  const load = devUrl ? mainWindow.loadURL(rendererUrl) : mainWindow.loadFile(rendererPath)
+  void load.catch((error: unknown) => {
+    console.error('Could not load the desktop renderer', error)
+    if (!mainWindow.isDestroyed()) mainWindow.destroy()
+  })
 }
 
-// This method will be called when Electron has finished
-// initialization and is ready to create browser windows.
-// Some APIs can only be used after this event occurs.
-app.whenReady().then(() => {
-  // Set app user model id for windows
-  electronApp.setAppUserModelId('com.electron')
+void app
+  .whenReady()
+  .then(() => {
+    app.setName('MAIN Smart Parking')
+    electronApp.setAppUserModelId('vn.parking.desktop')
+    app.on('browser-window-created', (_, window) => optimizer.watchWindowShortcuts(window))
 
-  // Default open or close DevTools by F12 in development
-  // and ignore CommandOrControl + R in production.
-  // see https://github.com/alex8088/electron-toolkit/tree/master/packages/utils
-  app.on('browser-window-created', (_, window) => {
-    optimizer.watchWindowShortcuts(window)
+    createWindow()
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) createWindow()
+    })
+  })
+  .catch((error: unknown) => {
+    console.error('Could not start MAIN Smart Parking', error)
+    app.exit(1)
   })
 
-  // IPC test
-  ipcMain.on('ping', () => console.log('pong'))
-
-  createWindow()
-
-  app.on('activate', function () {
-    // On macOS it's common to re-create a window in the app when the
-    // dock icon is clicked and there are no other windows open.
-    if (BrowserWindow.getAllWindows().length === 0) createWindow()
-  })
-})
-
-// Quit when all windows are closed, except on macOS. There, it's common
-// for applications and their menu bar to stay active until the user quits
-// explicitly with Cmd + Q.
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') {
-    app.quit()
-  }
+  if (process.platform !== 'darwin') app.quit()
 })
-
-// In this file you can include the rest of your app's specific main process
-// code. You can also put them in separate files and require them here.

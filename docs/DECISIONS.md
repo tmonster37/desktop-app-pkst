@@ -1,0 +1,24 @@
+# Quyết định kỹ thuật
+
+## ADR 009 — Multiple Clients, Shared Backend (05-12-2026)
+
+**Đã chốt chiến lược phát triển Desktop:** Web hiện tại, Spring Boot, PostgreSQL và ESP32 giữ nguyên vai trò. Electron có UI React riêng và dùng API Spring Boot qua Main/preload với allowlist IPC; backend tiếp tục sở hữu authentication, authorization và business rules. Không có backend thứ hai, truy cập DB/ESP32 trực tiếp hoặc sao chép Server Components/Actions của Next. Tái sử dụng hợp đồng API, cách định dạng, nhãn trạng thái và thành phần Desktop đã có; xem [feature mapping](FEATURE_MAPPING.md). Roadmap UI first Day 09–17 là kế hoạch công việc, không phải bằng chứng tính năng đã hoàn tất. API còn thiếu cần đề xuất chủ dự án duyệt trước khi sửa.
+
+## ADR 010 — Day 10 management bridge (05-12-2026)
+
+**Đang kiểm chứng:** Main nhận resource/action theo allowlist, query theo khóa được phép, kiểm DTO phản hồi bằng schema hiện có và lấy CSRF trước mutation. Renderer không nhận URL tùy ý, cookie hoặc token. TanStack Query giữ dữ liệu từng màn và xóa cache quản lý khi phiên hết hạn/đăng xuất. Fixture Windows đã qua; cần kiểm Spring Boot thử nghiệm trước khi coi tích hợp hoàn tất.
+
+## ADR 011 — Day 11 reports và cấu hình (05-12-2026)
+
+**Đang kiểm chứng:** Báo cáo kỳ dùng `totalElements` của query có lọc tại Backend; không suy từ một trang dữ liệu. Occupancy chỉ là snapshot hiện tại, biểu đồ ba trạng thái dùng CSS và nhãn trợ năng nên không thêm dependency. URL Backend vẫn đọc từ môi trường lúc mở app; Settings không đổi origin runtime vì chưa có quy trình cách ly cookie và xác minh lại phiên khi chuyển server. Schema audit xóa JSON trước/sau trước khi chuyển sang Renderer. Fixture Windows đã qua, Backend thật chưa được kiểm trong phiên này.
+
+| ADR | Trạng thái | Bối cảnh và quyết định | Phương án đã cân nhắc | Lý do và hệ quả |
+| --- | --- | --- | --- | --- |
+| 001 | Đã thống nhất, có bộ khung | Electron + React + TypeScript dùng Electron Vite cho Desktop Windows. Electron Builder đã có cấu hình mẫu. | Web-only, bọc website, viết UI native mới. | Dùng kỹ năng React và có khả năng tích hợp Windows. Phải bảo mật các process, IPC và thử bản đóng gói. |
+| 002 | Đã thống nhất, có client đọc | Web và Desktop dùng chung Spring Boot/PostgreSQL qua REST. Backend sở hữu xác thực và state. | Desktop có backend/database riêng hoặc truy cập PostgreSQL trực tiếp. | Dùng chung dữ liệu và quy tắc. Desktop cần chọn giải pháp session/CSRF phù hợp renderer đóng gói và xác minh mọi vai trò. |
+| 003 | Định hướng | React Router, Axios, TanStack Query, Zustand, Lucide React và Recharts chỉ thêm khi công việc tương ứng cần chúng. | Dùng khả năng sẵn có cho từng bước hoặc thay thư viện khi có lý do. | Hạn chế dependency và tách server state khỏi client state. Các thư viện này chưa có trong manifest Desktop tại lần khảo sát. |
+| 004 | Đã áp dụng | Design System dùng CSS variables, React và phần tử native. Theme lưu một tùy chọn trong renderer. | Thêm framework styling hoặc store cho riêng theme. | Dùng stack hiện có, giữ keyboard semantics và hỗ trợ Sáng/Tối/Hệ thống. Mã Showcase chỉ được tải trong dev hoặc build thử có bật cờ. |
+| 005 | Đã áp dụng | Renderer dùng React Router `HashRouter` với MainLayout và AuthLayout. Showcase chỉ được tải trong dev. | BrowserRouter hoặc thêm IPC để điều hướng. | Hash giữ URL local khi reload và theo dõi lịch sử chuẩn. Có thể tách giao diện auth và module mà không đổi Main/Preload. |
+| 006 | Đã áp dụng | Day 05 dùng `Session.fetch` trong Main với partition trong bộ nhớ, danh sách thao tác GET và xác minh sender. Probe qua `GET /api/v1/auth/csrf`. | Fetch/Axios trong Renderer cần xử lý origin file, CSP, CORS và cookie. Actuator chỉ ở loopback quản trị. | Tái sử dụng Chromium cookie jar và giữ nguyên cấu hình bảo mật Renderer/Spring. IPC nhận tên thao tác, không nhận URL. Chuẩn bị CSRF cho request ghi của Day 06. |
+| 007 | Đã áp dụng | Day 06 thực hiện CSRF → login → `/me` trong Main, tách partition probe khỏi cookie xác thực. AuthProvider giữ thông tin đã xác minh trong lần chạy document. | Gọi login trực tiếp từ Renderer hoặc chỉ dựa vào HTTP 200. | Khẳng định cookie hoạt động trước khi mở workspace, giữ CSRF/HttpOnly trong Main và bảo toàn CSP. Khôi phục phiên và role guard thuộc Day 07. |
+| 008 | Đang kiểm chứng | Day 07 giữ cookie trong partition bộ nhớ, xác minh `/me` sau reload, dùng logout server với CSRF và lọc route/menu bằng `ADMIN`/`USER`. | Persist cookie hoặc tạo refresh token không được backend hỗ trợ. | Không lưu bí mật trong Renderer; mở app mới yêu cầu đăng nhập. Cần kiểm tra Spring Boot thật và bản đóng gói trước khi xác nhận hoàn tất. |

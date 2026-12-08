@@ -1,0 +1,112 @@
+﻿# Tiến độ và bàn giao
+
+## Desktop UI/UX redesign — 08-12-2026
+
+Redesign renderer trên nhánh `feature/desktop-ui-ux-redesign`, dựa trên Day 13 ở máy. Đã cập nhật theme, sidebar, header, Login, Dashboard, Parking Monitor, bảng và toolbar nghiệp vụ, cùng keyboard navigation trong Settings. Desktop tiếp tục dùng contract, auth, bộ nhớ đệm occupancy và polling Day 13.
+
+Bản build, lint, unit/API và Playwright fixture đã chạy. [Kiểm toán](../desktop/docs/UI_UX_AUDIT.md) · [Thiết kế](../desktop/docs/UI_REDESIGN.md) · [Kết quả kiểm thử](TESTING.md).
+
+## Website UI/UX Redesign (08-12-2026)
+
+Nhánh `feature/web-ui-ux-redesign` nâng cấp toàn diện giao diện Website trong `frontend/` mà không thay đổi API, DTO, bảo mật Backend hoặc Firmware:
+- **Design System & Theme:** chuẩn hóa token Light/Dark/System trong [globals.css](../frontend/src/app/globals.css), chống FOUC trong [layout.tsx](../frontend/src/app/layout.tsx) và [theme.ts](../frontend/src/lib/theme.ts).
+- **Shared UI & Visualization:** tạo [Primitives.tsx](../frontend/src/components/ui/Primitives.tsx) với `lucide-react`, biểu đồ `recharts` (`OccupancyDonut`, `ActivityBarChart`), `SkeletonRows`, `Field` có ẩn/hiện mật khẩu, `DataTable` có xuất CSV ([exportCsv.ts](../frontend/src/lib/exportCsv.ts)).
+- **Layout & Screens:** tái thiết kế [ParkingApp.tsx](../frontend/src/components/ParkingApp.tsx), [OperationsScreens.tsx](../frontend/src/components/screens/OperationsScreens.tsx) và [ManagementScreens.tsx](../frontend/src/components/screens/ManagementScreens.tsx) — bổ sung Mobile Drawer, Desktop Sidebar collapse, `/parking` Parking Monitor, `/reports` Reports & Analytics, sửa lỗi crash `JSON.parse(null)` trên Audit log và sửa hardcode `/ 3` trên Dashboard.
+- **Kiểm chứng:** `typecheck` **PASS**, `next build` **PASS**, bộ Playwright E2E chính thức `frontend/tests/parking.spec.ts` **4/4 PASS** trên Spring Boot + PostgreSQL thật, kiểm tra Responsive 7 viewport (`1920×1080` → `320×568`) + Dark Mode + Drawer + Accessibility **PASS**. Xem [UI_UX_AUDIT](../frontend/docs/UI_UX_AUDIT.md), [DESIGN_SYSTEM](../frontend/docs/DESIGN_SYSTEM.md) và [UI_REDESIGN](../frontend/docs/UI_REDESIGN.md).
+
+## Day 13 — Live Monitoring, nâng cấp Layout/Settings, Recharts & CSV Export
+
+Nhánh `feature/desktop-day-13-live-monitoring` tiếp tục từ Day 12 (`24b71c7`). Đã triển khai:
+- **Live Monitoring (Day 13):** thêm `zustand` store ([monitoringStore.ts](../desktop/src/renderer/src/stores/monitoringStore.ts)) lưu tùy chọn `autoRefresh` và chu kỳ polling (`3s` occupancy, `10s` thiết bị và hoạt động gần đây), tích hợp vào `useParkingOccupancy`, `DashboardPage` và `DevicesPage` với `refetchIntervalInBackground: false`, tự dừng khi đăng xuất/hết phiên và hiển thị trạng thái trên `Header` (`Live · 3s` / `Tạm dừng`), `StatusBar` và `ParkingPage`. Xem [LIVE_MONITORING](../desktop/docs/LIVE_MONITORING.md).
+- **Design System, Layout & Business Screens:** nâng cấp `SettingsPage` sang bố cục tab (`Giao diện`, `Giám sát trực tiếp`, `Kết nối backend`, `Tài khoản & Phiên`, `Giới thiệu`); tích hợp `recharts` cho biểu đồ Donut occupancy (`OccupancyChart`) và biểu đồ cột hoạt động theo kỳ (`ReportsPage`); bổ sung **Thao tác nhanh** trên `DashboardPage` và **Xuất CSV** (UTF-8 BOM, chống formula injection) trên `Entry/Exit`, `Reports`, `Transactions` và `System Logs`.
+
+**Bằng chứng kiểm thử (06-12-2026):**
+- `npm run build` (`typecheck:node` + `typecheck:web` + `electron-vite build`): **PASS**.
+- `npm run test:api`: **10/10 PASS**.
+- `npm run lint -- --quiet`: **0 lỗi** (còn 358 cảnh báo CRLF `prettier/prettier` từ cấu hình xuống dòng Windows).
+- Electron Windows Smoke (fixture): `login-smoke.mjs` **PASS**, `management-smoke.mjs` **PASS**, `operations-smoke.mjs` **PASS** (bao gồm `1440×900`, `1024×700`, cache occupancy dùng chung và IPC redaction).
+- Kiểm thử tích hợp với Spring Boot + PostgreSQL thật cho Day 10–13: **NOT TESTED** trong phiên này (chưa có dịch vụ Backend chạy trên cổng 3000/8080).
+
+## Day 12 — kiểm toán và sửa cache occupancy, chưa nghiệm thu tích hợp thật
+
+Nhánh `feature/desktop-day-12-api-integration` tiếp tục từ Day 11. Đã rà 11 màn hình, controller/DTO/query Backend và Web client; xem [kiểm toán tích hợp](../desktop/docs/INTEGRATION_AUDIT.md). Sửa Reports dùng chung query occupancy với Dashboard/Parking Monitor: smoke Electron tái hiện 2 request trước sửa và 1 request sau sửa khi dữ liệu còn mới. Không có endpoint/DTO mới, không sửa Web/Backend/Firmware.
+
+Trạng thái **Partially Completed**. Tại phiên này không có Backend chạy ở 3000/8080, Docker CLI hoặc PostgreSQL CLI; mutation Day 10, tài khoản USER/ADMIN, đối chiếu cùng DB giữa Web–Desktop và bản đóng gói mới chưa được nghiệm thu. Không tính smoke fixture là kiểm thử Backend thật. Bằng chứng lệnh mới xem [TESTING](TESTING.md). Bước tiếp: chạy môi trường thử nghiệm và TC12-01–12, sửa sai khác thực tế trước Day 13.
+
+## Day 11 — triển khai giao diện, chưa nghiệm thu Backend thật
+
+Nhánh `feature/desktop-day-11-management-modules` tiếp tục từ worktree Day 10 chưa commit, không ghi đè các thay đổi đó. Đã thay placeholder của IoT Devices, Reports, Transactions và System Logs bằng màn React riêng; Settings bổ sung trạng thái tính năng chưa bật và thông tin app. Bridge đọc thêm orders, receipts, audit với allowlist filter/paging; audit JSON trước/sau được xóa ở schema trước khi đến Renderer. Reports dùng `totalElements` theo kỳ và snapshot occupancy hiện tại, không bịa doanh thu hoặc xe ra vật lý. Không thêm dependency, không sửa Web/Backend/Firmware.
+
+**Bằng chứng:** build/typecheck qua, API test 10/10, lint 0 lỗi (358 cảnh báo định dạng), smoke Electron Windows với fixture qua cho route Day 11, hai kích thước cửa sổ, nguồn báo cáo, giao dịch, logs và redaction. Day 10 chỉ có fixture, mutation Backend thật vẫn chưa kiểm. Day 11 cũng chưa chạy Spring Boot/PostgreSQL thử nghiệm, nên trạng thái **Partially Completed**. Commit `08eb1c0` gom mã và tài liệu Day 10–11 chưa nghiệm thu; PR chưa tạo. Bước Day 12: kiểm tất cả nút/API trên Backend thử nghiệm, đặc biệt mutation Day 10, owner/ADMIN, trạng thái đơn/biên nhận và báo cáo theo kỳ; sửa lỗi tìm được trước khi chốt.
+
+## Cập nhật chiến lược 05-12-2026
+
+## Day 10 — đang triển khai
+
+Nhánh `feature/desktop-day-10-management-ui` kế thừa Day 09 và giữ các thay đổi tài liệu chưa commit của phiên chiến lược. Đã tạo ba màn Xe vào/ra, RFID, Người dùng, nối query động qua Main IPC allowlist và nối create/status card, create/update USER bằng session/CSRF. Có form, bảng, lọc, phân trang, modal, lỗi và làm mới. Đã sửa xóa cache quản lý khi hết phiên/đăng xuất. Tại mốc Day 10, build/typecheck, lint và 9/9 test API đã qua; smoke Windows ba màn với fixture đã qua, gồm IPC ghi và CSRF (xem TESTING). Chưa kiểm mutation với Backend thử nghiệm, nên **Day 10 chưa nghiệm thu**. Card renewal, correction phiên và role management không thuộc phần đã nối; xem tài liệu ba màn. Mã Day 10 được đưa vào commit chung Day 10–11 ở đầu trang.
+
+Checkout `8f1e4fb`, nhánh `feature/desktop-day-09-parking-visualization`, worktree sạch trước phiên tài liệu. Đã rà AGENTS, kiến trúc, status, roadmap, Web components/API/query, Desktop routes/bridge và Backend controllers. Không sửa Web, backend, firmware hoặc mã Desktop trong phiên này. [Roadmap UI first](DEVELOPMENT_PLAN.md), [feature mapping](FEATURE_MAPPING.md), API reference, kiến trúc, ADR và testing đã được cập nhật.
+
+**Thực tế tại cuối Day 09:** Parking Monitor đã có sơ đồ/danh sách, tìm/lọc, chọn slot và chi tiết, dùng occupancy API chung với Dashboard. Khi đó Entry/Exit, RFID, Users, IoT, Transactions, Reports và Logs vẫn là placeholder; Day 10 đã thay ba màn đầu như mục trên. Settings chỉ có theme/sidebar, thông tin phiên bản và kiểm tra kết nối. Báo cáo tổng hợp toàn dữ liệu cần API mới hoặc giới hạn phạm vi rõ; chưa có đề xuất backend nào được thực hiện.
+
+**Bước kế tiếp:** Kiểm các mutation Day 10 trên Spring Boot/PostgreSQL cô lập và sửa lỗi tìm được; sau nghiệm thu mới chuyển Day 11. Không dùng dữ liệu giả trong bản production.
+
+## Current Phase / Current Task
+
+**Day 11 — Management Modules.** Day 09 đã có Parking Monitor; Day 10 và Day 11 có UI và smoke fixture nhưng còn cần nghiệm thu trên Backend thử nghiệm như ghi ở đầu trang.
+
+## Completed Tasks / Verified Results
+
+- Day 01: repo cá nhân có main/develop/feature/desktop, origin/upstream đã được thiết lập, tài liệu khảo sát và API smoke trước đó đã có. Compose chạy Web/DB/backend/proxy và 9/9 nhóm API admin smoke trả 200 trong phiên ngày 03-12-2026.
+- Day 01 còn mở: đã xóa nhánh cũ khỏi repo cá nhân, đổi device key backend và mật khẩu OTA trong cấu hình local. Chưa có bằng chứng đổi Wi-Fi router, nạp lại ESP32 hoặc kiểm tra mọi màn hình Web. Chưa xác nhận quyền phân phối upstream.
+- **Day 02.1 — AI Agent Context and Architecture Verification.** Đã đối chiếu sáu AGENTS và Project Knowledge Base với Web, Backend, PostgreSQL, Firmware và Desktop. Kiểm tra liên kết nguồn, 32 thao tác controller và 13 bảng migration.
+- **Day 02.2 — Electron Application Initialization.** TypeScript và build main/preload/renderer thành công. Electron Windows với bundle local xác minh cửa sổ, kích thước tối thiểu 1024 × 700, sandbox, bridge phiên bản và chặn điều hướng/popup ngoài.
+- **Day 02.3 — Testing and GitHub Integration.** Ngày 04-12-2026 chạy lại build và smoke Windows thành công. Lint thoát 0, vẫn có 60 cảnh báo CRLF. Tự review diff và ranh giới BrowserWindow/preload. Roadmap đã kiểm đủ 21 ngày, 23 phần và bảy trường mỗi phần. Đã đẩy commit triển khai `85bcd5e` và mở [PR #2](https://github.com/tmonster37/desktop-app-pkst/pull/2).
+- **Day 03.** Đã xác minh lại smoke Day 02 trước khi làm. Hoàn thành semantic tokens, theme Sáng/Tối/Hệ thống với lưu cục bộ, 12 component P0, 8 component P1 và Showcase dev tách khỏi bản mặc định. Build, lint và smoke Windows có bằng chứng trong [TESTING](TESTING.md). Review độc lập xác nhận ranh giới Electron và nêu hai điểm đã sửa ở theme root và màu hover Danger.
+- **Day 04.** HashRouter, MainLayout, AuthLayout, menu theo nhóm, các placeholder, Settings và trạng thái kết nối đã qua smoke test Windows. Review độc lập phát hiện và đã sửa đồng bộ active menu/breadcrumb với URL mã hóa. Đã xác minh lại smoke bảo mật Day 02, Showcase Day 03 và routing cơ bản từ bản Windows unpacked. Xem [TESTING](TESTING.md).
+
+- **Day 05.** Đã đối chiếu route và DTO với Spring Boot, tích hợp host cấu hình trong Main, bridge đọc có giới hạn, TanStack Query, probe CSRF và nút kiểm tra trong Settings. Smoke Windows với fixture qua các trạng thái lỗi và phục hồi. Smoke thật và bản Windows unpacked xác minh probe 200 và `/me` trả 401 khi chưa đăng nhập. Xem [TESTING](TESTING.md).
+
+- **Day 06.** Login qua session cookie và CSRF đã qua các ca fixture trên Windows và Spring Boot thật trong bản local và unpacked. App xác minh `/me` rồi mới mở Dashboard. Reload document quay về Login, thao tác đọc nghiệp vụ yêu cầu phiên xác minh. Review độc lập đã giúp sửa race khi đổi hash và reset chế độ hiện mật khẩu. Kiểm thử Spring DEBUG xác nhận DTO đăng nhập và CSRF đã che dữ liệu. Xem [TESTING](TESTING.md).
+
+- **Day 07.** Đã kiểm tra khôi phục phiên qua `/me`, đăng xuất, quản lý cache và phân quyền theo `ADMIN`/`USER`. Fixture Windows bao phủ 401, 403, hết phiên và đăng xuất khi mất mạng. Smoke trên Spring Boot và kiểm tra bản Windows unpacked đã qua. Xem [AUTHENTICATION](../desktop/docs/AUTHENTICATION.md), [PERMISSIONS](PERMISSIONS.md) và [TESTING](TESTING.md).
+
+- **Day 08.** Dashboard hiển thị chỗ đỗ, phiên đang mở, thẻ ACTIVE, trạng thái thiết bị và hoạt động gần đây theo vai trò. Nút làm mới gọi các query riêng để lỗi một nguồn không làm mất dữ liệu nguồn khác. Build, typecheck, lint và smoke Electron Windows với fixture USER và Spring Boot ADMIN đã chạy. Xem [TESTING](TESTING.md).
+- Bổ sung donut với chú giải ba trạng thái và liên kết **Xem tất cả** tới Xe vào/ra trong [PR #9](https://github.com/tmonster37/desktop-app-pkst/pull/9). Fixture kiểm tra làm mới liên tiếp, lỗi kết nối và phục hồi dữ liệu.
+
+## Modified Files
+
+Cập nhật main, preload, renderer, metadata ứng dụng, cấu hình Electron Builder và smoke test trong `desktop/`. Cập nhật hướng dẫn chạy, kiến trúc và bằng chứng kiểm thử. Nhánh `feature/desktop-day-02` bắt đầu từ commit tài liệu `19047c5`.
+
+Đợt rà soát kiến trúc cập nhật [ARCHITECTURE](ARCHITECTURE.md), chỉ dẫn AGENTS ở root và năm module, cùng trang tiến độ này. Git diff của phần mã đã có từ Day 02 khớp trước và sau khi rà soát. Roadmap v2 cập nhật [DEVELOPMENT_PLAN](DEVELOPMENT_PLAN.md) và bảng bàn giao này.
+
+Day 03 thay đổi renderer Desktop và thêm smoke script riêng. Cập nhật [Design System](../desktop/docs/DESIGN_SYSTEM.md), Desktop README/AGENTS, ADR và hướng dẫn kiểm thử. Commit triển khai `f8efef9` đã được đưa lên nhánh `feature/desktop-day-03-design-system` và mở [PR #3](https://github.com/tmonster37/desktop-app-pkst/pull/3) vào nhánh Day 02.
+
+Day 04 dùng nhánh `feature/desktop-day-04-layout-routing` từ commit merge Day 03 `3950593`. Thay đổi tập trung vào `desktop/src/renderer`, manifest/lockfile Desktop, smoke scripts và tài liệu [layout](../desktop/docs/APP_LAYOUT.md), [routing](../desktop/docs/ROUTING.md).
+
+Day 05 thêm `desktop/src/main/api`, `src/shared`, preload bridge, `src/renderer/src/api`, thẻ kết nối và smoke scripts. Đã cập nhật [hướng dẫn tích hợp](../desktop/docs/API_INTEGRATION.md), [API Reference](API_REFERENCE.md), kiến trúc và ADR 006.
+
+Day 06 thêm LoginPage, LoginForm, PasswordInput và AuthProvider/Store. Cập nhật IPC/HTTP, guard điều hướng, API smoke, [hướng dẫn xác thực](../desktop/docs/AUTHENTICATION.md) và ADR 007. Backend chỉ chỉnh biểu diễn log của Login/CsrfView và thêm hồi quy hợp đồng JSON.
+
+## Pending Tasks / Known Issues / Blockers
+
+- Day 08 chưa có nguồn xác nhận lượt xe vật lý theo ngày. Biểu đồ 7 ngày hiển thị trạng thái chưa có dữ liệu. Xem [Dashboard](../desktop/docs/DASHBOARD.md).
+- Các màn nghiệp vụ riêng vẫn theo roadmap. Kiểm tra ký mã, cài và gỡ bộ cài Windows thuộc Day 20.
+- Contract check đang đỏ vì OpenAPI thiếu route mock chủ đơn. Đối chiếu [API_REFERENCE](API_REFERENCE.md) trước khi dùng generator cho Desktop.
+- Thiếu bằng chứng Wi-Fi/flash phần cứng. Không dùng thông tin đã lộ; không đọc hoặc commit cấu hình riêng tư.
+- Chưa kiểm thử trình đọc màn hình toàn diện. Showcase dùng dữ liệu minh họa và ký hiệu UI cục bộ, theo [Design System](../desktop/docs/DESIGN_SYSTEM.md).
+- npm audit báo 7 mục trong cây dependency đóng gói Electron Builder hiện có. Cần rà soát riêng trước khi phát hành bộ cài.
+
+## Next Task / Handoff Notes
+
+PR #2 lấy `docs/agent-context` làm đích để review phần tăng thêm của Day 02 trong khi [PR #1](https://github.com/tmonster37/desktop-app-pkst/pull/1) còn mở. Sau khi PR #1 vào `feature/desktop`, kiểm tra hoặc chuyển đích PR #2 về `feature/desktop` trước khi tích hợp. Khi nhận phản hồi PR, xử lý trong phạm vi Day 02.
+
+[PR #3](https://github.com/tmonster37/desktop-app-pkst/pull/3) đã merge vào `feature/desktop-day-02`. Nhánh này là nền Day 04.
+
+[PR #4](https://github.com/tmonster37/desktop-app-pkst/pull/4) chứa commit triển khai Day 04 1bd2ee7 và đang mở để review vào feature/desktop-day-02.
+
+Day 05 phát triển từ commit Day 04 `2d1c365`. Commit triển khai `95df3ff` có trong [PR #5](https://github.com/tmonster37/desktop-app-pkst/pull/5), đang mở vào `feature/desktop-day-04-layout-routing`.
+
+Day 06 bắt đầu từ commit Day 05 `f36cd9f`. Commit triển khai `35c3cba` có trong [PR #6](https://github.com/tmonster37/desktop-app-pkst/pull/6), đang mở vào `feature/desktop-day-05-api-integration`.
+
+Day 09 đã có màn Bãi đỗ xe với làm mới thủ công, chọn vị trí và chi tiết cảm biến. Sơ đồ dùng bố trí lưới minh họa theo mã vị trí vì backend chưa cung cấp mặt bằng. Day 10 có thể mở rộng query dùng chung để cập nhật định kỳ. Xem [Parking Monitor](../desktop/docs/PARKING_MONITOR.md).

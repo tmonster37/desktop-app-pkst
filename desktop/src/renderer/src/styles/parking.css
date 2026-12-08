@@ -1,0 +1,147 @@
+.parking-page {
+  gap: var(--space-4);
+}
+.parking-meta,
+.parking-detail dt {
+  color: var(--muted);
+}
+.parking-meta {
+  font-size: var(--text-sm);
+}
+.parking-notice {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-2);
+  color: var(--warning-text);
+  background: var(--warning-bg);
+}
+.parking-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  gap: var(--space-3);
+}
+.parking-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 2.4fr) minmax(190px, 1fr);
+  align-items: start;
+  gap: var(--space-4);
+}
+.parking-workspace .ds-card-body {
+  min-width: 0;
+}
+.parking-view,
+.parking-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.parking-view [aria-pressed='true'] {
+  box-shadow: inset 0 -2px var(--primary);
+}
+.parking-filters {
+  align-items: end;
+  margin-bottom: var(--space-3);
+}
+.parking-filters label {
+  display: grid;
+  flex: 1 1 125px;
+  gap: var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.parking-filters :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-2);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+.parking-map {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 124px), 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-4);
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-3);
+  background: var(--subtle);
+}
+.parking-slot {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 110px;
+  min-width: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-2);
+  background: var(--surface);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+button.parking-slot {
+  cursor: pointer;
+  transition:
+    background var(--transition),
+    border-color var(--transition);
+}
+button.parking-slot:hover {
+  background: var(--surface-hover);
+}
+.parking-slot[aria-pressed='true'] {
+  border-color: var(--focus);
+  box-shadow: inset 0 0 0 1px var(--focus);
+}
+.parking-slot-mark {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-2);
+  background: var(--danger-bg);
+  color: var(--danger-text);
+  font-size: var(--text-heading);
+  font-weight: var(--weight-bold);
+}
+[data-state='FREE'] .parking-slot-mark {
+  background: var(--success-bg);
+  color: var(--success-text);
+}
+[data-state='UNKNOWN'] .parking-slot-mark {
+  background: var(--neutral-bg);
+  color: var(--neutral-text);
+}
+.parking-slot-filtered {
+  color: var(--muted);
+  background: transparent;
+  border-style: dashed;
+  border-color: var(--border);
+}
+.parking-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.parking-detail {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+}
+.parking-detail dd {
+  margin: 0 0 var(--space-3);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 900px) {
+  .parking-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
