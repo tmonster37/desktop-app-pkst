@@ -18,6 +18,7 @@ h2,
 h3,
 p {
   margin: 0;
+  text-wrap: pretty;
 }
 button,
 input,

@@ -1,6 +1,6 @@
 .shell-auth {
   display: grid;
-  grid-template-columns: minmax(0, 42fr) minmax(0, 58fr);
+  grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
   min-height: 100dvh;
 }
 
@@ -38,7 +38,9 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-2);
-  width: min(100%, 288px);
+  width: min(100%, 320px);
+  border-block: 1px solid var(--sidebar-line);
+  padding-block: var(--space-4);
   margin-bottom: var(--space-8);
 }
 
@@ -78,7 +80,7 @@
 }
 
 .auth-login h1 {
-  font-size: clamp(30px, 3.2vw, 48px);
+  font-size: clamp(30px, 3.2vw, 42px);
   line-height: 1.1;
   letter-spacing: -0.04em;
 }

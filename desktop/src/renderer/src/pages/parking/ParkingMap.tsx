@@ -5,8 +5,8 @@ import { Badge, type Tone } from '../../components/ui/Display'
 export type Slot = BackendData['occupancy']['slots'][number]
 const states = {
   FREE: { label: 'Còn trống', tone: 'success' },
-  OCCUPIED: { label: 'Đang sử dụng', tone: 'info' },
-  UNKNOWN: { label: 'Chưa xác định', tone: 'warning' }
+  OCCUPIED: { label: 'Đang sử dụng', tone: 'danger' },
+  UNKNOWN: { label: 'Chưa xác định', tone: 'neutral' }
 } satisfies Record<Slot['state'], { label: string; tone: Tone }>
 
 export function SlotStatus({ state }: { state: Slot['state'] }): React.JSX.Element {

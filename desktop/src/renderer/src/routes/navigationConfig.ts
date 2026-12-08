@@ -32,7 +32,12 @@ export const navigationGroups: NavigationGroup[] = [
     items: [
       { route: routes.cards, icon: CreditCard },
       { route: routes.users, icon: Users },
-      { route: routes.devices, icon: Radio },
+      { route: routes.devices, icon: Radio }
+    ]
+  },
+  {
+    title: 'Phân tích',
+    items: [
       { route: routes.transactions, icon: Activity },
       { route: routes.reports, icon: ChartNoAxesColumn },
       { route: routes.logs, icon: List }

@@ -1,4 +1,10 @@
-# Tiến độ và bàn giao
+﻿# Tiến độ và bàn giao
+
+## Desktop UI/UX redesign — 08-12-2026
+
+Redesign renderer trên nhánh `feature/desktop-ui-ux-redesign`, dựa trên Day 13 ở máy. Đã cập nhật theme, sidebar, header, Login, Dashboard, Parking Monitor, bảng và toolbar nghiệp vụ, cùng keyboard navigation trong Settings. Desktop tiếp tục dùng contract, auth, bộ nhớ đệm occupancy và polling Day 13.
+
+Bản build, lint, unit/API và Playwright fixture đã chạy. [Kiểm toán](../desktop/docs/UI_UX_AUDIT.md) · [Thiết kế](../desktop/docs/UI_REDESIGN.md) · [Kết quả kiểm thử](TESTING.md).
 
 ## Website UI/UX Redesign (08-12-2026)
 

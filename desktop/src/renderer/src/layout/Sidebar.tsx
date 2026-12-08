@@ -14,6 +14,7 @@ export function Sidebar({
   activePath: string
 }): React.JSX.Element {
   const { session } = useAuth()
+  const profile = session.status === 'authenticated' ? session.user : null
   const role = session.status === 'authenticated' ? session.user.role : null
   return (
     <aside className="shell-sidebar" id="app-sidebar">
@@ -62,18 +63,36 @@ export function Sidebar({
             </section>
           ))}
       </nav>
-      <div
-        className="shell-sidebar-footer"
-        data-app-version
-        title={version ? `Phiên bản ${version}` : undefined}
-      >
-        {collapsed
-          ? version
-            ? `v${version}`
-            : '—'
-          : version
-            ? `Desktop · v${version}`
-            : 'MAIN Desktop'}
+      <div className="shell-sidebar-bottom">
+        {profile && (
+          <Link
+            to={routes.settings.path}
+            className="shell-sidebar-profile"
+            aria-label={'Cài đặt tài khoản · ' + profile.fullName}
+            title={profile.fullName + ' · ' + profile.role}
+          >
+            <span aria-hidden="true">{profile.fullName.trim().slice(0, 1).toUpperCase()}</span>
+            {!collapsed && (
+              <span>
+                <strong>{profile.fullName}</strong>
+                <small>{profile.role}</small>
+              </span>
+            )}
+          </Link>
+        )}
+        <div
+          className="shell-sidebar-footer"
+          data-app-version
+          title={version ? `Phiên bản ${version}` : undefined}
+        >
+          {collapsed
+            ? version
+              ? `v${version}`
+              : '—'
+            : version
+              ? `Desktop · v${version}`
+              : 'MAIN Desktop'}
+        </div>
       </div>
     </aside>
   )
