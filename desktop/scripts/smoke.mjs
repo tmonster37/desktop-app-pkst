@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
 import { app, BrowserWindow } from 'electron'
 
 app.setPath('userData', mkdtempSync(join(tmpdir(), 'main-parking-smoke-')))
@@ -24,11 +25,16 @@ app.once('browser-window-created', (_, window) => {
       assert.deepEqual(window.getMinimumSize(), [1024, 700])
       assert.equal(window.isVisible(), true)
       assert.equal(window.getTitle(), 'MAIN Smart Parking')
+      for (let attempt = 0; attempt < 40 && !contents.getURL().endsWith('#/dashboard'); attempt++) {
+        await delay(50)
+      }
       const originalUrl = contents.getURL()
+      assert.equal(new URL(originalUrl).hash, '#/dashboard')
+      const entryUrl = originalUrl.split('#')[0]
       if (process.env.ELECTRON_RENDERER_URL) {
-        assert.equal(originalUrl, new URL(process.env.ELECTRON_RENDERER_URL).href)
+        assert.equal(entryUrl, new URL(process.env.ELECTRON_RENDERER_URL).href)
       } else {
-        assert.match(originalUrl, /^file:.*\/out\/renderer\/index\.html$/)
+        assert.match(entryUrl, /^file:.*\/out\/renderer\/index\.html$/)
       }
 
       const state = await contents.executeJavaScript(`
@@ -41,7 +47,7 @@ app.once('browser-window-created', (_, window) => {
           popupDenied: window.open('about:blank') === null
         }))()
       `)
-      assert.equal(state.heading, 'MAIN Smart Parking')
+      assert.equal(state.heading, 'Tổng quan')
       assert.deepEqual(state.bridge, ['getAppVersion'])
       assert.equal(state.rawElectron, 'undefined')
       assert.equal(state.nodeRequire, 'undefined')

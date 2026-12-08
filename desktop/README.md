@@ -4,7 +4,7 @@
 
 ## Trạng thái
 
-Day 02 đã nghiệm thu cửa sổ Electron và bridge tối thiểu trên Windows. Màn hình khởi tạo hiển thị tên ứng dụng và phiên bản. Xem [tiến độ](../docs/PROJECT_STATUS.md) và [danh mục API](../docs/API_REFERENCE.md).
+Desktop mở trang Tổng quan với thanh bên, theme và các màn hình nền tảng. Xem [layout](docs/APP_LAYOUT.md), [routing](docs/ROUTING.md) và [tiến độ](../docs/PROJECT_STATUS.md).
 
 ## Cấu trúc
 
@@ -25,7 +25,7 @@ npm.cmd run dev
 
 Sau khi build, chạy `npm.cmd exec -- electron scripts/smoke.mjs` để kiểm tra cửa sổ, sandbox, IPC và chính sách điều hướng trên Windows. Dùng terminal Windows thông thường khi chạy kiểm tra này.
 
-Ở chế độ phát triển, `npm.cmd run dev` mở Component Showcase. Xem [Design System](docs/DESIGN_SYSTEM.md) để biết các component, theme và cách kiểm thử với bản build thử.
+Ở chế độ phát triển, chọn **Phát triển → Bộ giao diện** trong thanh bên để mở Component Showcase. Xem [Design System](docs/DESIGN_SYSTEM.md) và [kiểm thử](../docs/TESTING.md).
 
 ## Hệ thống Web hiện tại
 
