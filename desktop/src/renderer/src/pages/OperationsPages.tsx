@@ -415,7 +415,8 @@ export function DevicesPage(): React.JSX.Element {
 export function ReportsPage(): React.JSX.Element {
   const layout = useOutletContext<LayoutContext>()
   const [from, setFrom] = useState(''),
-    [to, setTo] = useState('')
+    [to, setTo] = useState(''),
+    [toast, setToast] = useState('')
   const { session } = useAuth()
   const admin = session.status === 'authenticated' && session.user.role === 'ADMIN'
   const filters = range(from, to)
@@ -459,7 +460,7 @@ export function ReportsPage(): React.JSX.Element {
       : [])
   ]
   const canExport = sessions.isSuccess || (snapshot !== undefined && metrics !== undefined)
-  const handleExport = (): void => {
+  const handleExport = async (): Promise<void> => {
     const rows: Array<Array<string | number>> = [
       ['Từ ngày', from || 'Không giới hạn'],
       ['Đến ngày', to || 'Không giới hạn'],
@@ -480,7 +481,13 @@ export function ReportsPage(): React.JSX.Element {
           ]
         : [])
     ]
-    exportRowsToCsv(`bao-cao-bai-do-${from || 'all'}-${to || 'now'}.csv`, ['Chỉ số', 'Giá trị'], rows)
+    const result = await exportRowsToCsv(
+      `bao-cao-bai-do-${from || 'all'}-${to || 'now'}.csv`,
+      ['Chỉ số', 'Giá trị'],
+      rows
+    )
+    if (result.status === 'saved') setToast('Đã xuất báo cáo CSV.')
+    else if (result.status === 'error') setToast(result.message)
   }
   return (
     <div className="shell-page">
@@ -504,6 +511,7 @@ export function ReportsPage(): React.JSX.Element {
           </div>
         }
       />
+      <Toast message={toast} onDismiss={() => setToast('')} />
       <Card
         title="Khoảng thời gian"
         description="Theo ngày Việt Nam. Số phiên được nhóm theo thời điểm vào, lượt quét theo thời điểm nhận."
@@ -639,9 +647,11 @@ export function TransactionsPage(): React.JSX.Element {
   const orders = usePage<Order>('orders', filters, resource === 'orders')
   const receipts = usePage<Receipt>('receipts', filters, resource === 'receipts')
   const active = resource === 'orders' ? orders : receipts
-  const exportTransactions = (): void => {
+  const [toast, setToast] = useState('')
+  const exportTransactions = async (): Promise<void> => {
+    let result: Awaited<ReturnType<typeof exportRowsToCsv>> | null = null
     if (resource === 'orders' && orders.data?.items.length) {
-      exportRowsToCsv(
+      result = await exportRowsToCsv(
         `don-gia-han-trang-${page + 1}.csv`,
         ['Mã đơn', 'Mã thẻ', 'Số tiền', 'Tiền tệ', 'Trạng thái', 'Tạo lúc', 'Thanh toán lúc'],
         orders.data.items.map((r) => [
@@ -655,7 +665,7 @@ export function TransactionsPage(): React.JSX.Element {
         ])
       )
     } else if (resource === 'receipts' && receipts.data?.items.length) {
-      exportRowsToCsv(
+      result = await exportRowsToCsv(
         `bien-nhan-trang-${page + 1}.csv`,
         ['Mã biên nhận', 'Mã đơn', 'Nhà cung cấp', 'Trạng thái xử lý', 'Nhận lúc'],
         receipts.data.items.map((r) => [
@@ -667,6 +677,8 @@ export function TransactionsPage(): React.JSX.Element {
         ])
       )
     }
+    if (result?.status === 'saved') setToast('Đã xuất dữ liệu giao dịch CSV.')
+    else if (result?.status === 'error') setToast(result.message)
   }
   const hasTransactionRows =
     resource === 'orders' ? Boolean(orders.data?.items.length) : Boolean(receipts.data?.items.length)
@@ -692,6 +704,7 @@ export function TransactionsPage(): React.JSX.Element {
           </div>
         }
       />
+      <Toast message={toast} onDismiss={() => setToast('')} />
       <Card>
         <div className="operations-toolbar">
           <div className="operations-tabs">
@@ -891,9 +904,11 @@ export function LogsPage(): React.JSX.Element {
   const audit = usePage<Audit>('audit', filters, tab === 'audit')
   const scans = usePage<Scan>('scans', filters, tab === 'scans')
   const active = tab === 'audit' ? audit : scans
-  const exportLogs = (): void => {
+  const [toast, setToast] = useState('')
+  const exportLogs = async (): Promise<void> => {
+    let result: Awaited<ReturnType<typeof exportRowsToCsv>> | null = null
     if (tab === 'audit' && audit.data?.items.length) {
-      exportRowsToCsv(
+      result = await exportRowsToCsv(
         `audit-logs-trang-${page + 1}.csv`,
         ['ID', 'Thời gian', 'Đối tượng', 'Mã đối tượng', 'Hành động', 'Loại tác nhân', 'Mã tác nhân'],
         audit.data.items.map((r) => [
@@ -907,12 +922,14 @@ export function LogsPage(): React.JSX.Element {
         ])
       )
     } else if (tab === 'scans' && scans.data?.items.length) {
-      exportRowsToCsv(
+      result = await exportRowsToCsv(
         `scan-logs-trang-${page + 1}.csv`,
         ['ID', 'Thời gian', 'Thẻ RFID', 'Cổng', 'Kết quả', 'Lý do'],
         scans.data.items.map((r) => [r.id, r.receivedAt, r.cardUid, r.gate, r.decision, r.reason])
       )
     }
+    if (result?.status === 'saved') setToast('Đã xuất nhật ký CSV.')
+    else if (result?.status === 'error') setToast(result.message)
   }
   const hasLogRows =
     tab === 'audit' ? Boolean(audit.data?.items.length) : Boolean(scans.data?.items.length)
@@ -938,6 +955,7 @@ export function LogsPage(): React.JSX.Element {
           </div>
         }
       />
+      <Toast message={toast} onDismiss={() => setToast('')} />
       <Card>
         <div className="operations-toolbar">
           <div className="operations-tabs">

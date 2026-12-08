@@ -1,5 +1,15 @@
 # Kiểm thử
 
+## Day 15 — Kiểm thử toàn diện, Security Audit & Bug Fixes (08-12-2026, nhánh `feature/day-15-testing-and-bug-fixes`)
+
+Tổng hợp đầy đủ ở [TEST_REPORT](TEST_REPORT.md), [BUG_REPORT](BUG_REPORT.md), [SECURITY_AUDIT](SECURITY_AUDIT.md) và [PERFORMANCE_REPORT](PERFORMANCE_REPORT.md):
+
+- **Backend Maven (`.\mvnw.cmd test` trong `backend/`, ngoài Sandbox do EmbeddedPostgres):** **PASS (31/31 ca trong 43.582s)** — `AuthLoggingTest` (2), `IntegrationTest` (27), `PaymentModeTest` (1), `PayosSignatureTest` (1).
+- **Website (`frontend/` sau nâng cấp `next@16.5.1` sửa `BUG-15-01`):** `npm audit` **0 vulnerabilities**; `npm run typecheck` **PASS**; `npm run build` **PASS**; Playwright E2E `npm run test:e2e` **4/4 PASS (1.1m)** trên Chrome + stack local.
+- **Desktop (`desktop/`):** `typecheck` **PASS**; `lint -- --quiet` **PASS (0 lỗi, 49 cảnh báo CRLF)**; `test:api` **MOCK PASS (10/10)**; `test:unit` **PASS (8/8 file, 28/28 ca — bổ sung `dashboardMetrics.test.ts` 4 ca & `uiComponents.test.tsx` 5 ca)**; `build` **PASS**; `test:e2e:mock` **MOCK PASS (7/7 trong 12.9s)**; `test:e2e:integration` **PASS (1/1 trong 6.3s)** trên Spring Boot + PostgreSQL local; `npm audit --omit=dev` **0 vulnerabilities** (`12` devDependencies ở `electron-builder`).
+- **Hiệu năng & API Live:** 10x API p50 từ `6.22–11.61 ms` (max `13.67 ms`); Electron cold start `1,581 ms`, 14 lần chuyển màn hình giữ nguyên `usedJSHeapSize = 11.35 MB`; HTTP status thực tế `401`/`403`/`400`/`404` chuẩn xác.
+- **Hardware ESP32/Wokwi & OS native UI click trực tiếp:** **NOT TESTED** trong phiên này.
+
 ## Day 14 — Native Windows Features & Data Export (08-12-2026, nhánh `feature/desktop-day-14-native-features`)
 
 - **Typecheck (`npm run typecheck`):** **PASS** (`tsconfig.node.json` + `tsconfig.web.json`).

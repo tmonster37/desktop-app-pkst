@@ -1,5 +1,15 @@
 # Tiến độ và bàn giao
 
+## Day 15 — Kiểm thử toàn diện, Security Audit & Bug Fixes (08-12-2026)
+
+Nhánh `feature/day-15-testing-and-bug-fixes` (tạo từ `feature/desktop-day-14-native-features` `6754bb2`) hoàn tất kiểm thử liên tầng, rà soát bảo mật/hiệu năng và sửa lỗi trước khi bước sang Day 16 System Integration:
+- **Sửa lỗi đã xác minh (`BUG_REPORT`):**
+  - `BUG-15-01` (**P0 Security**): Nâng cấp `frontend` từ `next@16.3.8` → `next@16.5.1` (`npm audit` giảm về **0 vulnerabilities** cả prod và dev), `typecheck`, `next build` và Web E2E **4/4 PASS**.
+  - `BUG-15-02` (**P2 UX/Export**): Đồng bộ `<Toast>` phản hồi kết quả `exportRowsToCsv` cho `ReportsPage`, `TransactionsPage`, `LogsPage`.
+  - `BUG-15-03` (**P2 Test Hygiene**): Chuẩn hóa chữ ký mock `AuthStore`/`LayoutContext` trong `componentsAndPages.test.tsx`.
+- **Mở rộng Test & CI:** Bổ sung `dashboardMetrics.test.ts` (`4` ca) và `uiComponents.test.tsx` (`5` ca), đưa Vitest lên **28/28 PASS (8 file)**; làm cứng [desktop-ci.yml](../.github/workflows/desktop-ci.yml) để xóa `ELECTRON_RUN_AS_NODE` trên Windows runner.
+- **Tổng kết kiểm thử:** Backend Maven **31/31 PASS**; Frontend Web E2E **4/4 PASS**; Desktop `test:unit` **28/28 PASS**, `test:api` **10/10 MOCK PASS**, `test:e2e:mock` **7/7 MOCK PASS**, `test:e2e:integration` **1/1 PASS**; **0 lỗi P0/P1** còn tồn tại. Hardware ESP32 vật lý: **NOT TESTED** (chuyển tiếp sang Day 16). Xem [TEST_REPORT](TEST_REPORT.md), [SECURITY_AUDIT](SECURITY_AUDIT.md), [PERFORMANCE_REPORT](PERFORMANCE_REPORT.md).
+
 ## Day 14 — Native Windows Features & Data Export (08-12-2026)
 
 Nhánh `feature/desktop-day-14-native-features` (tạo từ `feature/desktop-day-13-live-monitoring` `54ac3f3`) bổ sung đầy đủ tính năng native Windows mà không thêm runtime dependency và vẫn giữ nguyên cấu hình bảo mật Electron (`contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`):
