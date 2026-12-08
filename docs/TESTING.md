@@ -1,5 +1,39 @@
 # Kiểm thử
 
+## Website UI/UX Redesign — kết quả 08-12-2026 (nhánh `feature/web-ui-ux-redesign`)
+
+- **Typecheck (`npm run typecheck` trong `frontend/`):** **PASS**.
+- **Production Build (`npm run build` trong `frontend/`):** **PASS**.
+- **Playwright E2E Regression (`npx playwright test` trên `frontend/tests/parking.spec.ts` với Chrome channel, chạy cùng Spring Boot + PostgreSQL thật):** **4/4 PASS (59.3s)** — bao phủ đăng ký, USER empty state, ADMIN guard, cấp thẻ RFID, tạo đơn gia hạn & thanh toán mock (`Callback lặp`), ESP32 heartbeat + access events IN/OUT, lịch sử gửi xe, nhật ký quét, audit log (`CARD_RENEWED`), từ chối thiếu CSRF (403), từ chối device API thiếu key (401), khóa form trước JS hydration, và 10 lần cập nhật cảm biến 3 giây + stale UNKNOWN.
+- **Responsive, Dark Mode, Mobile Drawer & Accessibility Check (Chrome trên stack thật):** **PASS** — 0 lỗi tràn ngang ở cả 7 viewport (`1920×1080`, `1440×900`, `1366×768`, `1024×768`, `768×1024`, `390×844`, `320×568`), `data-theme="dark"` hoạt động, Mobile Drawer mở/đóng chuẩn, `0` nút/link rỗng accessible name, `0` console/page errors sau đăng nhập.
+- **Ảnh chụp Before / After:** lưu tại `frontend/docs/screenshots/`.
+- **Chưa kiểm tra:** Lighthouse/Core Web Vitals và trình đọc màn hình NVDA/VoiceOver chuyên sâu (**NOT TESTED**).
+
+## Hệ thống kiểm thử tự động Desktop (07-12-2026)
+
+### 1. Hướng dẫn chạy từng loại kiểm thử (trong `desktop/`)
+
+| Loại kiểm thử | Công cụ | Lệnh chạy | Yêu cầu môi trường |
+| --- | --- | --- | --- |
+| Typecheck | TypeScript | `npm run typecheck` | Node.js 24 |
+| Lint | ESLint + Prettier | `npm run lint -- --quiet` | Node.js 24 |
+| API Contract & HTTP Fixture | Node Test Runner | `npm run test:api` | Không cần Backend thật |
+| Unit & Component Tests | Vitest + React Testing Library + jsdom | `npm run test:unit` | Không cần Backend thật |
+| Electron E2E (Mock) | Playwright (`_electron`) | `npm run build && npm run test:e2e:mock` | Windows Desktop (gỡ `ELECTRON_RUN_AS_NODE`), sinh HTML report tại `desktop/playwright-report/` |
+| Electron E2E (Real Backend) | Playwright (`_electron`) | `npm run test:e2e:integration` | Cần `PARKING_TEST_BACKEND_URL`, `PARKING_TEST_ADMIN_USER`, `PARKING_TEST_ADMIN_PASS` trỏ tới Backend thử nghiệm cô lập |
+| Backend API Collection | Postman | Import `desktop/tests/postman/MAIN-Smart-Parking-API.postman_collection.json` | Điền `baseUrl`, `username`, `password` trong Postman Environment |
+| CI tự động | GitHub Actions | Tự động chạy khi push / PR (`.github/workflows/desktop-ci.yml`) | Ubuntu (`checks`) + Windows (`electron-e2e-windows`) |
+
+### 2. Kết quả chạy kiểm thử thực tế (07-12-2026)
+
+- **Typecheck (`npm run typecheck`):** **PASS** (Node + Web).
+- **Lint (`npm run lint -- --quiet`):** **PASS** (0 lỗi; còn các cảnh báo CRLF Prettier có sẵn trên checkout Windows).
+- **API Tests (`npm run test:api`):** **PASS** (10/10 ca).
+- **Unit & Component Tests (`npm run test:unit`):** **PASS** (4/4 file, 9/9 ca: `monitoringStore`, `exportCsv`, `authAndPermissions`, `componentsAndPages`).
+- **Build (`npm run build`):** **PASS** (`main`, `preload`, `renderer`).
+- **Playwright Electron E2E Mock (`npm run test:e2e:mock`):** **MOCK PASS** (6/6 ca trong 5.3s, bao phủ 14 nhóm kịch bản: Auth/RBAC, Dashboard, Parking Monitor, Entry/Exit, RFID, Users, IoT Devices, Reports + shared occupancy cache, System Logs, Settings Tabs, Live Monitoring, Backend disconnection & recovery, Cache isolation, Dark Mode & Responsive 1024×700; xuất HTML report tại `desktop/playwright-report/index.html`).
+- **Playwright Electron E2E Real Backend (`npm run test:e2e:integration`):** **NOT TESTED** (1 skipped — chưa bật biến môi trường trỏ tới Backend/PostgreSQL thử nghiệm cô lập).
+
 ## Day 12 — kết quả 05-12-2026
 
 - `npm.cmd run test:api`: 10/10 PASS. `npm.cmd run build`: TypeScript Node/Renderer và Vite build PASS. `npm.cmd run lint`: exit 0, 0 lỗi, 358 cảnh báo Prettier/CRLF hiện có.
