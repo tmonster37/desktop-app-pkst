@@ -25,7 +25,8 @@ const { createBackend } = await import('../src/main/api/backend.ts')
 const { createLogin } = await import('../src/main/api/login.ts')
 const { canSendLogin } = await import('../src/shared/authContract.ts')
 const { canAccessRoute } = await import('../src/shared/routePermissions.ts')
-const { occupancyMetrics } = await import('../src/renderer/src/pages/dashboardMetrics.ts')
+const { occupancyMetrics, occupancyFreshFor, occupancySnapshot } =
+  await import('../src/renderer/src/pages/dashboardMetrics.ts')
 
 test('admin routes are hidden from USER and available to ADMIN', () => {
   for (const path of ['/users', '/devices', '/logs']) {
@@ -298,6 +299,31 @@ test('dashboard occupancy excludes unknown and inconsistent readings', () => {
     null
   )
   assert.equal(occupancyMetrics({ ...base, freeCount: 2 }), null)
+  assert.equal(occupancyMetrics({ ...base, slots: [occupied, { ...free, slotId: 'S1' }] }), null)
+  assert.equal(occupancyFreshFor(base), 0)
+  const reportedAt = '2026-12-03T23:59:50Z'
+  const recent = {
+    ...base,
+    updatedAt: reportedAt,
+    slots: base.slots.map((slot) => ({ ...slot, reportedAt }))
+  }
+  assert.equal(occupancyFreshFor(recent), 5_000)
+  const stale = occupancySnapshot(recent, true)
+  assert.deepEqual(
+    stale.slots.map((slot) => slot.state),
+    ['UNKNOWN', 'UNKNOWN']
+  )
+  assert.deepEqual(
+    stale.slots.map((slot) => slot.reportedState),
+    ['OCCUPIED', 'FREE']
+  )
+  assert.equal(stale.freeCount, 0)
+  assert.equal(occupancyMetrics(stale).rate, null)
+  assert.equal(
+    backendSchemas.occupancy.safeParse({ ...base, slots: [{ ...occupied, state: 'OTHER' }] })
+      .success,
+    false
+  )
   assert.deepEqual(
     occupancyMetrics({ ...base, capacity: 0, freeCount: 0, occupiedCount: 0, slots: [] }),
     { total: 0, rate: null }

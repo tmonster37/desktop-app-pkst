@@ -6,6 +6,8 @@ Base path /api/v1. Session dùng cookie JSESSIONID cho USER và ADMIN. Owner yê
 
 Dashboard Day 08 đọc occupancy, tóm tắt thiết bị, thẻ ACTIVE và hoạt động gần đây. `GET /cards?effectiveStatus=ACTIVE&size=1` trả `totalElements` đã lọc theo quyền sở hữu. Dashboard dùng `GET /parking/sessions` cho USER và `GET /admin/access-events` cho ADMIN. Xem [quy tắc tính KPI](../desktop/docs/DASHBOARD.md).
 
+Parking Monitor Day 09 dùng cùng `GET /parking/occupancy` với Dashboard. `slotId` định danh vị trí, `state` là trạng thái hiệu lực, `reportedState` và `reportedAt` mô tả lần cảm biến báo cuối. Xem [Parking Monitor](../desktop/docs/PARKING_MONITOR.md).
+
 | Method và endpoint | Mục đích | Xác thực / vai trò | Tham số | JSON request | Thành công / JSON response | Lỗi HTTP | Nguồn | Client |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `GET /auth/csrf` | Lấy CSRF | Công khai | — | — | 200 CsrfView | 400, 401, 403, 404, 409, 413, 429, 503 | [AuthController](../backend/src/main/java/vn/parking/auth/AuthController.java) | Web, Desktop Day 05 |

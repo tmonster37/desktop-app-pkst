@@ -4,6 +4,8 @@ Dashboard dùng `DashboardPage` → các TanStack Query độc lập → service
 
 ## Nguồn dữ liệu và KPI
 
+Dashboard chia sẻ query occupancy và quy tắc dữ liệu quá hạn với [Parking Monitor](PARKING_MONITOR.md).
+
 | Hiển thị | Nguồn đã xác minh | Quy tắc và quyền |
 | --- | --- | --- |
 | Tổng, trống, đã đỗ, chưa xác định | `GET /api/v1/parking/occupancy` | Session USER/ADMIN. Tổng bằng `slots.length`, kiểm tra khớp `capacity` và các số đếm. Backend chuyển toàn bộ slot sang `UNKNOWN` khi cảm biến quá 15 giây. |

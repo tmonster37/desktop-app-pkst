@@ -10,6 +10,10 @@
 
 ## Bằng chứng
 
+- **Day 09 (04-12-2026).** `npm.cmd run build` qua typecheck và bundle, `npm.cmd run test:api` đạt 9/9. Các ca dùng chung kiểm tra mã trùng, số đếm mâu thuẫn, enum ngoài hợp đồng, dữ liệu cảm biến thiếu và chuyển snapshot quá hạn sang UNKNOWN.
+- Smoke Electron Windows với fixture kiểm tra chặn route trước khi đăng nhập, cache chung với Dashboard, chọn bằng bàn phím, chuyển sơ đồ/danh sách, lọc và tìm mã, số vị trí thay đổi, bãi rỗng, 403, payload lỗi, timeout và giữ báo cáo cuối khi mất kết nối. Kiểm tra giao diện ở 1440 × 900 và 1024 × 700. Lint có 0 lỗi và 688 cảnh báo định dạng CRLF có sẵn trên checkout Windows.
+- Smoke Electron Windows với Spring Boot và PostgreSQL cô lập trả 200 cho occupancy và hiển thị vị trí trên sơ đồ trong phiên ADMIN. Chưa kiểm tra cảm biến ESP32 trên mô hình vật lý hoặc chạy luồng đăng nhập trên exe đóng gói Day 09.
+
 - **Day 08 (04-12-2026).** `npm.cmd run build` qua typecheck và bundle. `npm.cmd run lint` có 0 lỗi và 49 cảnh báo CRLF có sẵn. `npm.cmd run test:api` đạt 9/9, gồm UNKNOWN, stale, tổng 0 và số đếm sai. Smoke Electron Windows với fixture USER kiểm tra thẻ ACTIVE bằng 0, trạng thái phiên trống, làm mới, lỗi thiết bị riêng, logout và bố cục sáng/tối ở 1440 × 900 và 1024 × 700.
 - Smoke Windows với Spring Boot và PostgreSQL thử nghiệm cô lập đã qua với ADMIN. Backend trả 200 cho occupancy, thẻ ACTIVE, trạng thái thiết bị và nhật ký quét, rồi trả 204 khi logout. Chưa xác minh heartbeat từ ESP32 vật lý.
 - Electron Builder tạo `desktop/dist/day08-verified/win-unpacked/MainSmartParking.exe` với `app.asar` khoảng 44 MB sau khi loại `dist/` khỏi gói. Mở exe với `ELECTRON_RUN_AS_NODE` đã bỏ trong phiên terminal. Windows xác nhận cửa sổ `MAIN Smart Parking` thuộc đúng tiến trình từ thư mục đóng gói. Smoke Dashboard ở trên chạy từ bundle nguồn, chưa chạy luồng đăng nhập trên exe đóng gói.

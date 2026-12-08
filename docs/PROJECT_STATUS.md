@@ -2,7 +2,7 @@
 
 ## Current Phase / Current Task
 
-**Day 08 — Dashboard & System Overview** đã triển khai trên nhánh `feature/desktop-day-08-dashboard`, dựa trên Day 07 đã merge vào `main`. Xem [PR #7](https://github.com/tmonster37/desktop-app-pkst/pull/7) và [Dashboard](../desktop/docs/DASHBOARD.md).
+**Day 09 — Parking Visualization.** Nhánh Day 09 kế thừa [Dashboard Day 08](https://github.com/tmonster37/desktop-app-pkst/pull/9). Sơ đồ, danh sách và Dashboard dùng chung snapshot occupancy từ Spring Boot.
 
 ## Completed Tasks / Verified Results
 
@@ -58,4 +58,4 @@ Day 05 phát triển từ commit Day 04 `2d1c365`. Commit triển khai `95df3ff`
 
 Day 06 bắt đầu từ commit Day 05 `f36cd9f`. Commit triển khai `35c3cba` có trong [PR #6](https://github.com/tmonster37/desktop-app-pkst/pull/6), đang mở vào `feature/desktop-day-05-api-integration`.
 
-Day 09 có thể tái sử dụng query occupancy và dữ liệu từng vị trí đã xác minh ở Day 08. Đồ họa sơ đồ bãi và cập nhật trực tiếp lần lượt thuộc Day 09 và Day 10.
+Day 09 đã có màn Bãi đỗ xe với làm mới thủ công, chọn vị trí và chi tiết cảm biến. Sơ đồ dùng bố trí lưới minh họa theo mã vị trí vì backend chưa cung cấp mặt bằng. Day 10 có thể mở rộng query dùng chung để cập nhật định kỳ. Xem [Parking Monitor](../desktop/docs/PARKING_MONITOR.md).
