@@ -62,12 +62,18 @@ const statuses = {
 
 export type DisplayStatus = keyof typeof statuses
 
-export function StatusIndicator({ status }: { status: DisplayStatus }): React.JSX.Element {
-  const [label, tone] = statuses[status]
+export function StatusIndicator({
+  status,
+  label
+}: {
+  status: DisplayStatus
+  label?: string
+}): React.JSX.Element {
+  const [defaultLabel, tone] = statuses[status]
   return (
     <Badge tone={tone}>
       <span className="ds-dot" aria-hidden="true" />
-      {label}
+      {label ?? defaultLabel}
     </Badge>
   )
 }
