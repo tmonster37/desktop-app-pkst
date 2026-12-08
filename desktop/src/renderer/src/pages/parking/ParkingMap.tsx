@@ -53,6 +53,11 @@ export function ParkingMap({
 }): React.JSX.Element {
   return (
     <>
+      <div className="parking-lane" aria-hidden="true">
+        <span>↑ Cổng vào</span>
+        <span>Làn xe chính · Sơ đồ logic</span>
+        <span>Cổng ra ↑</span>
+      </div>
       <ul className="parking-map" aria-label="Sơ đồ vị trí đỗ">
         {slots.map((slot) => (
           <li key={slot.slotId}>

@@ -9,7 +9,7 @@ import {
   XAxis,
   YAxis
 } from 'recharts'
-import { Download } from 'lucide-react'
+import { Cpu, Download, LayoutGrid, List } from 'lucide-react'
 import { useAuth } from '../auth/authStore'
 import { deviceService, managementRead } from '../api/services'
 import { useParkingOccupancy } from '../api/useParkingOccupancy'
@@ -145,6 +145,7 @@ export function DevicesPage(): React.JSX.Element {
   const markUpdated = useMonitoringStore((s) => s.markUpdated)
   const [search, setSearch] = useState(''),
     [filter, setFilter] = useState(''),
+    [view, setView] = useState<'grid' | 'table'>('table'),
     [selected, setSelected] = useState<Device | null>(null)
   const query = useQuery({
     queryKey: ['api', layout.backend.config?.baseUrl, 'devices'],
@@ -199,7 +200,7 @@ export function DevicesPage(): React.JSX.Element {
       </div>
       <Card
         title="Danh sách thiết bị"
-        description={`Backend: ${layout.backend.status.label}. Trạng thái thiết bị là nguồn dữ liệu riêng.`}
+        description={`Backend: ${layout.backend.status.label} · ${autoRefresh ? `Tự làm mới mỗi ${deviceIntervalMs / 1000}s` : 'Tự làm mới đang tạm dừng'}. Trạng thái thiết bị là nguồn dữ liệu riêng.`}
       >
         <div className="operations-toolbar">
           <Input
@@ -218,44 +219,107 @@ export function DevicesPage(): React.JSX.Element {
               { value: 'NEVER_SEEN', label: 'Chưa ghi nhận' }
             ]}
           />
+          <div className="operations-view" role="group" aria-label="Chế độ hiển thị thiết bị">
+            <Button
+              variant="outline"
+              size="sm"
+              icon={<LayoutGrid size={15} />}
+              aria-pressed={view === 'grid'}
+              onClick={() => setView('grid')}
+            >
+              Lưới
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              icon={<List size={15} />}
+              aria-pressed={view === 'table'}
+              onClick={() => setView('table')}
+            >
+              Bảng
+            </Button>
+          </div>
         </div>
-        <DataTable
-          caption="Thiết bị IoT"
-          state={state(query)}
-          rows={visible}
-          rowKey={(r) => r.code}
-          columns={[
-            { id: 'code', header: 'Mã thiết bị', cell: (r) => r.code },
-            {
-              id: 'status',
-              header: 'Kết nối',
-              cell: (r) => (
-                <Badge
-                  tone={
-                    r.status === 'ONLINE'
-                      ? 'success'
-                      : r.status === 'OFFLINE'
-                        ? 'danger'
-                        : 'neutral'
-                  }
-                >
-                  {r.status}
-                </Badge>
-              )
-            },
-            { id: 'seen', header: 'Báo cáo cuối', cell: (r) => time(r.lastSeenAt) },
-            {
-              id: 'details',
-              header: '',
-              cell: (r) => (
-                <Button variant="ghost" size="sm" onClick={() => setSelected(r)}>
-                  Chi tiết
-                </Button>
-              )
-            }
-          ]}
-          empty={<EmptyState title="Không có thiết bị phù hợp" />}
-        />
+        {view === 'grid' ? (
+          query.isPending ? (
+            <p className="operations-note">Đang tải danh sách thiết bị…</p>
+          ) : query.isError ? (
+            <ErrorState title="Không tải được thiết bị" description={failed} onRetry={() => void query.refetch()} />
+          ) : visible.length === 0 ? (
+            <EmptyState title="Không có thiết bị phù hợp" />
+          ) : (
+            <div className="operations-device-grid">
+              {visible.map((r) => (
+                <article key={r.code} className="operations-device-card">
+                  <div className="operations-device-head">
+                    <span className="operations-device-title">
+                      <Cpu size={16} aria-hidden="true" />
+                      <strong>{r.code}</strong>
+                    </span>
+                    <Badge
+                      tone={
+                        r.status === 'ONLINE'
+                          ? 'success'
+                          : r.status === 'OFFLINE'
+                            ? 'danger'
+                            : 'neutral'
+                      }
+                    >
+                      {r.status}
+                    </Badge>
+                  </div>
+                  <dl className="operations-device-meta">
+                    <dt>Báo cáo cuối</dt>
+                    <dd>{time(r.lastSeenAt)}</dd>
+                    <dt>Firmware</dt>
+                    <dd>{r.firmwareVersion ?? 'Chưa ghi nhận'}</dd>
+                  </dl>
+                  <Button variant="outline" size="sm" onClick={() => setSelected(r)}>
+                    Chi tiết
+                  </Button>
+                </article>
+              ))}
+            </div>
+          )
+        ) : (
+          <DataTable
+            caption="Thiết bị IoT"
+            state={state(query)}
+            rows={visible}
+            rowKey={(r) => r.code}
+            columns={[
+              { id: 'code', header: 'Mã thiết bị', cell: (r) => r.code },
+              {
+                id: 'status',
+                header: 'Kết nối',
+                cell: (r) => (
+                  <Badge
+                    tone={
+                      r.status === 'ONLINE'
+                        ? 'success'
+                        : r.status === 'OFFLINE'
+                          ? 'danger'
+                          : 'neutral'
+                    }
+                  >
+                    {r.status}
+                  </Badge>
+                )
+              },
+              { id: 'seen', header: 'Báo cáo cuối', cell: (r) => time(r.lastSeenAt) },
+              {
+                id: 'details',
+                header: '',
+                cell: (r) => (
+                  <Button variant="ghost" size="sm" onClick={() => setSelected(r)}>
+                    Chi tiết
+                  </Button>
+                )
+              }
+            ]}
+            empty={<EmptyState title="Không có thiết bị phù hợp" />}
+          />
+        )}
       </Card>
       <Details title="Chi tiết thiết bị" open={!!selected} onClose={() => setSelected(null)}>
         {selected && (

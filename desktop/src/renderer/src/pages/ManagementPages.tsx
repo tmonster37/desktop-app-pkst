@@ -705,7 +705,18 @@ export function UsersPage(): React.JSX.Element {
           rowKey={(r) => r.id}
           columns={[
             { id: 'username', header: 'Tài khoản', cell: (r) => r.username },
-            { id: 'name', header: 'Họ tên', cell: (r) => r.fullName },
+            {
+              id: 'name',
+              header: 'Họ tên',
+              cell: (r) => (
+                <span className="management-user">
+                  <span className="management-avatar" aria-hidden="true">
+                    {r.fullName.trim().charAt(0).toUpperCase() || 'U'}
+                  </span>
+                  <span>{r.fullName}</span>
+                </span>
+              )
+            },
             { id: 'role', header: 'Vai trò', cell: (r) => r.role },
             {
               id: 'status',

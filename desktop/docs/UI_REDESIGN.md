@@ -18,8 +18,8 @@
 - Sidebar có nhóm Phân tích và khu vực tài khoản. Header thu gọn breadcrumb và tên người dùng trên cửa sổ hẹp để giữ các điều khiển. Vùng nội dung có một thanh cuộn dọc cấp màn hình.
 - Login giữ bố cục hai vùng và biểu mẫu xác thực thật, điều chỉnh tỷ lệ vùng thương hiệu và sơ đồ minh họa.
 - Dashboard đưa KPI ra khỏi panel, đặt donut cạnh danh sách xem nhanh vị trí và đưa số phiên đang mở vào phần giám sát. Bỏ panel xu hướng 7 ngày chưa có số liệu. Sơ đồ xem nhanh đọc cùng snapshot, nên không phát sinh request.
-- Parking Monitor dùng chung nhãn trạng thái với Dashboard, giữ bộ lọc và chuyển Sơ đồ/Danh sách. Chi tiết nằm cạnh sơ đồ ở viewport đủ rộng.
-- Xe vào/ra, RFID, Người dùng, Giao dịch, Nhật ký, Thiết bị, Báo cáo dùng theme và bảng chung. Lớp trình bày toolbar được đồng bộ. Các luồng, bộ lọc và mutation hiện có tiếp tục do từng trang sở hữu.
+- Parking Monitor dùng chung nhãn trạng thái với Dashboard, giữ bộ lọc và chuyển Sơ đồ/Danh sách, bổ sung thanh làn xe/cổng (`↑ Cổng vào`, `Làn xe chính · Sơ đồ logic`, `Cổng ra ↑`). Chi tiết nằm cạnh sơ đồ ở viewport đủ rộng.
+- Xe vào/ra, RFID, Người dùng, Giao dịch, Nhật ký, Thiết bị, Báo cáo dùng theme và bảng chung. Bảng Người dùng hiển thị avatar chữ cái đầu; Thiết bị IoT hỗ trợ chuyển chế độ Lưới/Bảng kèm chu kỳ tự làm mới; các luồng, bộ lọc và mutation hiện có tiếp tục do từng trang sở hữu.
 - Cài đặt cải thiện thao tác tab bằng bàn phím và tiếp tục dùng tùy chọn đã lưu của Day 13.
 
 ## Bằng chứng và giới hạn
