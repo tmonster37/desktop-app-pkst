@@ -142,10 +142,12 @@ export function SettingsPage(): React.JSX.Element {
                   setParkingIntervalMs(Number(event.currentTarget.value) as ParkingIntervalMs)
                 }
                 options={[
+                  { value: '2000', label: '2 giây' },
                   { value: '3000', label: '3 giây (Mặc định)' },
                   { value: '5000', label: '5 giây' },
                   { value: '10000', label: '10 giây' },
-                  { value: '15000', label: '15 giây' }
+                  { value: '30000', label: '30 giây' },
+                  { value: '60000', label: '60 giây' }
                 ]}
               />
             </div>
@@ -164,7 +166,8 @@ export function SettingsPage(): React.JSX.Element {
                 options={[
                   { value: '10000', label: '10 giây (Mặc định)' },
                   { value: '15000', label: '15 giây' },
-                  { value: '30000', label: '30 giây' }
+                  { value: '30000', label: '30 giây' },
+                  { value: '60000', label: '60 giây' }
                 ]}
               />
             </div>
@@ -183,7 +186,8 @@ export function SettingsPage(): React.JSX.Element {
                 options={[
                   { value: '10000', label: '10 giây (Mặc định)' },
                   { value: '15000', label: '15 giây' },
-                  { value: '30000', label: '30 giây' }
+                  { value: '30000', label: '30 giây' },
+                  { value: '60000', label: '60 giây' }
                 ]}
               />
             </div>

@@ -10,6 +10,25 @@ const statusKinds: Partial<Record<number, ApiErrorKind>> = {
   503: 'unavailable'
 }
 
+const MIN_RETRY_AFTER_MS = 1_000
+const MAX_RETRY_AFTER_MS = 120_000
+
+function parseRetryAfterMs(header: string | null): number | undefined {
+  if (!header) return undefined
+  const trimmed = header.trim()
+  if (!trimmed) return undefined
+  if (/^\d+$/.test(trimmed)) {
+    const seconds = Number(trimmed)
+    if (!Number.isFinite(seconds) || seconds <= 0) return undefined
+    return Math.min(Math.max(seconds * 1_000, MIN_RETRY_AFTER_MS), MAX_RETRY_AFTER_MS)
+  }
+  const targetMs = Date.parse(trimmed)
+  if (!Number.isFinite(targetMs)) return undefined
+  const delta = targetMs - Date.now()
+  if (delta <= 0) return undefined
+  return Math.min(Math.max(delta, MIN_RETRY_AFTER_MS), MAX_RETRY_AFTER_MS)
+}
+
 function errorCode(body: unknown): string | undefined {
   if (!body || typeof body !== 'object' || !('code' in body)) return undefined
   return typeof body.code === 'string' && /^[A-Z][A-Z_0-9]{0,63}$/.test(body.code)
@@ -65,7 +84,16 @@ async function readResponse(response: Response): Promise<ApiResult<unknown>> {
         : httpStatus >= 400 && httpStatus < 500
           ? 'invalid-request'
           : 'unknown')
-    return { ok: false, error: { kind, httpStatus, ...(code ? { code } : {}) } }
+    const retryAfterMs = parseRetryAfterMs(response.headers.get('Retry-After'))
+    return {
+      ok: false,
+      error: {
+        kind,
+        httpStatus,
+        ...(code ? { code } : {}),
+        ...(retryAfterMs !== undefined ? { retryAfterMs } : {})
+      }
+    }
   }
   if (!isJson) return { ok: false, error: { kind: 'invalid-response', httpStatus } }
   try {

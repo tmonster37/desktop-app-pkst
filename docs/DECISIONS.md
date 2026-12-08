@@ -1,5 +1,9 @@
 # Quyết định kỹ thuật
 
+## ADR 013 — Day 13 Live Monitoring, Adaptive Polling & Connection Recovery (08-12-2026)
+
+**Đã áp dụng:** Desktop sử dụng HTTP Polling tuần tự qua TanStack Query (`refetchIntervalInBackground: false`) thay vì mở thêm MQTT Broker hoặc WebSocket server nhằm giữ nguyên kiến trúc Backend/Firmware. Dựa trên chu kỳ heartbeat thực tế của ESP32 (`5.000 ms` định kỳ, tối đa `1.000 ms` khi đổi slot, timeout Backend `15.000 ms`), chu kỳ mặc định đặt ở `3.000 ms` cho occupancy (dùng chung cache giữa Dashboard, Parking Monitor và Reports) và `10.000 ms` cho thiết bị/hoạt động gần đây; các tùy chọn Settings hỗ trợ `2s/3s/5s/10s/30s/60s` (occupancy) và `10s/15s/30s/60s` (thiết bị/hoạt động) có kiểm tra hợp lệ từ `localStorage`. [HTTP client](../desktop/src/main/api/client.ts) parse `Retry-After` (`1.000–120.000 ms`), [pollingPolicy.ts](../desktop/src/renderer/src/api/pollingPolicy.ts) áp dụng backoff có trần (`30.000 ms`) cho lỗi tạm thời, dừng ngay khi `401/403` hoặc hết phiên/đăng xuất, giữ snapshot cuối đánh dấu stale và tự phục hồi chu kỳ bình thường kèm thông báo `restored` khi API hoạt động trở lại.
+
 ## ADR 009 — Multiple Clients, Shared Backend (05-12-2026)
 
 **Đã chốt chiến lược phát triển Desktop:** Web hiện tại, Spring Boot, PostgreSQL và ESP32 giữ nguyên vai trò. Electron có UI React riêng và dùng API Spring Boot qua Main/preload với allowlist IPC; backend tiếp tục sở hữu authentication, authorization và business rules. Không có backend thứ hai, truy cập DB/ESP32 trực tiếp hoặc sao chép Server Components/Actions của Next. Tái sử dụng hợp đồng API, cách định dạng, nhãn trạng thái và thành phần Desktop đã có; xem [feature mapping](FEATURE_MAPPING.md). Roadmap UI first Day 09–17 là kế hoạch công việc, không phải bằng chứng tính năng đã hoàn tất. API còn thiếu cần đề xuất chủ dự án duyệt trước khi sửa.

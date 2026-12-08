@@ -1,5 +1,13 @@
 ﻿# Tiến độ và bàn giao
 
+## Day 13 — Hoàn thiện Live Monitoring, Adaptive Polling & Connection Recovery (08-12-2026)
+
+Nhánh `feature/desktop-day-13-live-monitoring` kế thừa đầy đủ nền mã nguồn đã nghiệm thu Day 12 (`f3006d8`, bao gồm UI/UX Redesign Web & Desktop):
+- **Adaptive Polling & `Retry-After`:** Main HTTP client parse header `Retry-After` (`1.000–120.000 ms`); tầng Renderer bổ sung [pollingPolicy.ts](../desktop/src/renderer/src/api/pollingPolicy.ts) áp dụng backoff lũy thừa có trần (`30.000 ms`), dừng ngay trên `401/403`/đăng xuất/ẩn cửa sổ (`refetchIntervalInBackground: false`) và tự khôi phục chu kỳ khi Backend online trở lại.
+- **Query Lifecycle & Shared Cache:** Bảo toàn shared occupancy cache (`['api', origin, 'occupancy', account]`) trên Dashboard/Parking Monitor/Reports; cô lập key thiết bị theo `user?.id` (`['api', origin, 'devices', user?.id]`); `DashboardPage` và `ParkingPage` giữ snapshot cuối đánh dấu stale khi lỗi tạm thời; `AuthProvider` gọi `resetSessionState()` khi đăng xuất/hết phiên.
+- **Monitoring UI & Settings:** Thêm [MonitoringStatus.tsx](../desktop/src/renderer/src/components/MonitoringStatus.tsx) với 8 trạng thái (`live`, `refreshing`, `waiting`, `paused`, `stale`, `failed`, `denied`, `restored`) và phân biệt thời điểm lấy API Desktop với `updatedAt` cảm biến; mở rộng Settings (`2s/3s/5s/10s/30s/60s` cho bãi đỗ, `10s/15s/30s/60s` cho thiết bị/hoạt động) cùng `parseMonitoringPreferences` validate dữ liệu lưu.
+- **Kiểm chứng:** `typecheck` **PASS**, `lint -- --quiet` **PASS (0 lỗi)**, `test:api` **10/10 PASS**, `test:unit` **14/14 PASS (5 file)**, `build` **PASS**, `test:e2e:mock` **7/7 PASS (11.6s)**, `test:e2e:integration` (Spring Boot + PostgreSQL thật `http://localhost:3000`) **1/1 PASS (7.2s)**, đối chiếu Web–Desktop cùng DB **PASS**. Hardware ESP32 vật lý: **NOT TESTED**. Chi tiết xem [LIVE_MONITORING](../desktop/docs/LIVE_MONITORING.md) và [TESTING](TESTING.md).
+
 ## Day 12 — Hoàn tất nghiệm thu tích hợp Backend & CRUD (08-12-2026)
 
 Nhánh `feature/desktop-day-12-acceptance` (khởi tạo từ `feature/desktop-ui-ux-redesign-v2`, đã bao gồm cả Desktop UI/UX Redesign và Website UI/UX Redesign) đã hoàn thành kiểm thử nghiệm thu Backend thật và kiểm định toàn hệ thống:

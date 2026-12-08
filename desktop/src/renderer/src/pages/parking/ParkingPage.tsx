@@ -2,12 +2,14 @@ import { useState } from 'react'
 import { Grid2X2, List, RefreshCw } from 'lucide-react'
 import { useOutletContext } from 'react-router'
 import { ApiRequestError } from '../../api/services'
+import { deriveMonitoringState } from '../../api/pollingPolicy'
 import { useParkingOccupancy } from '../../api/useParkingOccupancy'
 import { useMonitoringStore } from '../../stores/monitoringStore'
 import { Button, LoadingSpinner } from '../../components/ui/Controls'
 import { Card, EmptyState, ErrorState, StatCard } from '../../components/ui/Display'
 import { DataTable } from '../../components/ui/DataTable'
 import { PageHeader } from '../../components/ui/Extras'
+import { LiveStatusBadge, StaleDataWarning } from '../../components/MonitoringStatus'
 import type { LayoutContext } from '../../layout/layoutPreferences'
 import { occupancyMetrics, occupancySnapshot } from '../dashboardMetrics'
 import { ParkingMap, SlotStatus, type Slot } from './ParkingMap'
@@ -52,6 +54,7 @@ export function ParkingPage(): React.JSX.Element {
   const query = useParkingOccupancy(origin)
   const autoRefresh = useMonitoringStore((s) => s.autoRefresh)
   const parkingIntervalMs = useMonitoringStore((s) => s.parkingIntervalMs)
+  const connectionRestoredAt = useMonitoringStore((s) => s.connectionRestoredAt)
   const [view, setView] = useState<'map' | 'list'>('map')
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('')
@@ -80,6 +83,17 @@ export function ParkingPage(): React.JSX.Element {
   )
   const select = (id: string): void => setSelection(id)
   if (selection && metrics && !selected) setSelection(null)
+  const monitoringState = deriveMonitoringState({
+    enabled: Boolean(origin),
+    autoRefresh,
+    isPending: query.isPending,
+    isFetching: query.isFetching,
+    hasData: Boolean(data),
+    isError: query.isError,
+    error: query.error,
+    isStaleData: Boolean(data?.stale),
+    recentlyRestored: connectionRestoredAt !== null
+  })
 
   return (
     <div className="shell-page parking-page">
@@ -87,15 +101,18 @@ export function ParkingPage(): React.JSX.Element {
         title="Bãi đỗ xe"
         description="Xem trạng thái từng vị trí và lần cảm biến báo gần nhất."
         actions={
-          <Button
-            variant="outline"
-            icon={<RefreshCw size={16} />}
-            onClick={retry}
-            loading={query.isFetching}
-            disabled={!origin}
-          >
-            Làm mới
-          </Button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
+            <LiveStatusBadge state={monitoringState} intervalMs={parkingIntervalMs} />
+            <Button
+              variant="outline"
+              icon={<RefreshCw size={16} />}
+              onClick={retry}
+              loading={query.isFetching}
+              disabled={!origin}
+            >
+              Làm mới
+            </Button>
+          </div>
         }
       />
       {query.dataUpdatedAt > 0 && (
@@ -135,12 +152,12 @@ export function ParkingPage(): React.JSX.Element {
         </Card>
       ) : (
         <>
-          {query.isError || data.stale ? (
-            <p className="parking-notice" role="status">
-              {query.isError ? 'Không thể cập nhật. ' : ''}
-              Trạng thái hiện tại chưa được xác minh. Chi tiết vẫn giữ lần cảm biến báo gần nhất.
-            </p>
-          ) : null}
+          <StaleDataWarning
+            isError={query.isError}
+            isStale={Boolean(data.stale)}
+            recentlyRestored={connectionRestoredAt !== null}
+            hasSnapshot={Boolean(data)}
+          />
           <section className="parking-stats" aria-label="Thống kê bãi đỗ">
             <StatCard title="Tổng vị trí" value={metrics.total} />
             <StatCard title="Còn trống" value={data.freeCount} tone="success" />

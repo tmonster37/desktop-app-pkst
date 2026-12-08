@@ -104,6 +104,13 @@ test.describe('MAIN Smart Parking Desktop — Mock E2E Suite', () => {
     await page.getByRole('button', { name: /Tạm dừng/i }).click()
     await expect(page.getByRole('button', { name: /Live · 3s/i })).toBeVisible()
 
+    await page.getByLabel('Chu kỳ bãi đỗ').selectOption('60000')
+    await expect(page.getByRole('button', { name: /Live · 60s/i })).toBeVisible()
+    await page.getByLabel('Chu kỳ bãi đỗ').selectOption('2000')
+    await expect(page.getByRole('button', { name: /Live · 2s/i })).toBeVisible()
+    await page.getByRole('button', { name: 'Khôi phục mặc định' }).click()
+    await expect(page.getByRole('button', { name: /Live · 3s/i })).toBeVisible()
+
     await page.locator('label', { hasText: 'Tối' }).first().click()
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
 
@@ -129,6 +136,7 @@ test.describe('MAIN Smart Parking Desktop — Mock E2E Suite', () => {
     mockServer.setDisconnected(false)
     await page.getByRole('button', { name: 'Làm mới' }).click()
     await expect(page.getByText(/Không thể cập nhật/i)).toBeHidden()
+    await expect(page.getByText(/Đã khôi phục kết nối/i).first()).toBeVisible()
   })
 
   test('13. Cache isolation & RBAC when switching from ADMIN to USER', async () => {

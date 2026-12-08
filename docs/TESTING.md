@@ -1,5 +1,17 @@
 # Kiểm thử
 
+## Day 13 — Live Monitoring, Adaptive Polling & Connection Recovery (08-12-2026, nhánh `feature/desktop-day-13-live-monitoring`)
+
+- **Typecheck (`npm run typecheck`):** **PASS** (`tsconfig.node.json` + `tsconfig.web.json`).
+- **Lint (`npm run lint -- --quiet`):** **PASS** (`0 lỗi`; `npm run lint` còn 49 cảnh báo CRLF `prettier/prettier`).
+- **API Contract Tests (`npm run test:api`):** **PASS (10/10)** — bao gồm kiểm thử header `Retry-After: 7` cho HTTP `429` (`retryAfterMs: 7000`) và bỏ qua header không hợp lệ.
+- **Unit & Component Tests (`npm run test:unit`):** **PASS (5/5 file, 14/14 ca)** — bổ sung `pollingPolicy.test.ts` (4 ca: dừng trên 401/403/paused, adaptive backoff trần `30.000 ms`, `Retry-After` trần `120.000 ms`, 8 trạng thái UI) và mở rộng `monitoringStore.test.ts` (3 ca: chu kỳ `2s–60s`, monotonic `lastUpdatedAt` + `resetSessionState`, validate `parseMonitoringPreferences`).
+- **Build (`npm run build`):** **PASS** (`out/main/index.js` 26.05 kB, `out/preload/index.js` 0.98 kB, `out/renderer/assets/index-D3BGous-.js` 2,150.13 kB).
+- **Playwright Electron E2E Mock (`npm run test:e2e:mock`):** **MOCK PASS (7/7 ca trong 11.6s)** — bao phủ `Live · 60s` / `Live · 2s` / `Khôi phục mặc định`, bật/tắt `AutoRefresh`, giữ snapshot cuối khi mất kết nối → hiện `Đã khôi phục kết nối` khi server online lại, shared occupancy cache (`≤ 1` GET), và 6 viewport Light/Dark theme.
+- **Playwright Electron E2E Real Backend (`npm run test:e2e:integration`):** **PASS (1/1 ca trong 7.2s)** — chạy trên Spring Boot + PostgreSQL local (`http://localhost:3000`).
+- **Đối chiếu đồng bộ Website–Desktop (cùng DB):** `GET /api/v1/parking/occupancy`, `/api/v1/admin/devices`, `/api/v1/parking/sessions`, `/api/v1/admin/access-events` và route Website `/parking`, `/admin/devices` (`HTTP 200`) xác nhận dữ liệu nhất quán (`ESP32-01 OFFLINE`, `stale: true`, `capacity: 3`).
+- **Hardware ESP32 / Wokwi:** **NOT TESTED** trực tiếp trong phiên này.
+
 ## Nghiệm thu Day 12 — kết quả 08-12-2026 (nhánh `feature/desktop-day-12-acceptance`)
 
 Chạy đầy đủ trên nền mã nguồn hợp nhất (Day 13 + Desktop UI/UX Redesign + Website UI/UX Redesign) kết nối Spring Boot + PostgreSQL local qua gateway `http://localhost:3000`:

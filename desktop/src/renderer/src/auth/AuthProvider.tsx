@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ApiRequestError, authService } from '../api/services'
+import { useMonitoringStore } from '../stores/monitoringStore'
 import { AuthContext, type SessionState } from './authStore'
 import { useLogin } from './useLogin'
 
@@ -34,6 +35,7 @@ export function AuthProvider({ children }: { children: ReactNode }): React.JSX.E
       setSession((current) =>
         current.status === 'authenticated' ? { status: 'expired' } : current
       )
+      useMonitoringStore.getState().resetSessionState()
       void queryClient.cancelQueries({
         predicate: ({ queryKey }) => queryKey[0] === 'api' || queryKey[0] === 'management'
       })
@@ -49,6 +51,7 @@ export function AuthProvider({ children }: { children: ReactNode }): React.JSX.E
 
   async function logout(): Promise<void> {
     setSession({ status: 'unauthenticated' })
+    useMonitoringStore.getState().resetSessionState()
     await queryClient.cancelQueries({
       predicate: ({ queryKey }) => queryKey[0] === 'api' || queryKey[0] === 'management'
     })

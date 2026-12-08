@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import type { ApiConfig, ApiErrorInfo, BackendCheck } from '../../../shared/apiTypes'
 import type { Tone } from '../components/ui/Display'
+import { HEALTH_DEGRADED_MS, HEALTH_HEALTHY_MS } from './pollingPolicy'
 import { checkConnection } from './services'
 
 const feedback = {
@@ -72,7 +73,13 @@ export function useBackendConnection(monitor = true): BackendConnection {
     networkMode: 'always',
     retry: false,
     refetchOnReconnect: 'always',
-    refetchInterval: monitor ? 60_000 : false
+    refetchInterval: (current) => {
+      if (!monitor) return false
+      const latest = current.state.data
+      if (latest && !latest.ok) return HEALTH_DEGRADED_MS
+      return HEALTH_HEALTHY_MS
+    },
+    refetchIntervalInBackground: false
   })
   const checking = configQuery.isFetching || probe.isFetching
   const result = probe.data

@@ -1,4 +1,4 @@
-﻿import assert from 'node:assert/strict'
+import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
 import { registerHooks } from 'node:module'
@@ -40,6 +40,7 @@ const { ApiRequestError, authService } = await import('../src/renderer/src/api/s
 const { queryDefaults } = await import('../src/renderer/src/api/queryDefaults.ts')
 
 let mode = 'success'
+let retryAfterHeader = null
 let hits = 0
 let origin
 const server = createServer((req, res) => {
@@ -49,6 +50,7 @@ const server = createServer((req, res) => {
   if (mode === 'redirect') return res.writeHead(302, { Location: '/never-follow' }).end()
   if (mode === 'empty') return res.writeHead(204).end()
   res.setHeader('Content-Type', 'application/json')
+  if (retryAfterHeader !== null) res.setHeader('Retry-After', retryAfterHeader)
   if (typeof mode === 'number') {
     return res
       .writeHead(mode)
@@ -146,6 +148,21 @@ test('HTTP fixture validates probe, status codes, 204, recovery and redirect blo
     const result = await backend('probe')
     assert.deepEqual(result.error, { kind, httpStatus: status, code: 'TEST_ERROR' })
   }
+  mode = 429
+  retryAfterHeader = '7'
+  assert.deepEqual((await backend('probe')).error, {
+    kind: 'rate-limited',
+    httpStatus: 429,
+    code: 'TEST_ERROR',
+    retryAfterMs: 7000
+  })
+  retryAfterHeader = 'invalid-header'
+  assert.deepEqual((await backend('probe')).error, {
+    kind: 'rate-limited',
+    httpStatus: 429,
+    code: 'TEST_ERROR'
+  })
+  retryAfterHeader = null
   mode = 'invalid'
   assert.equal((await backend('probe')).error.kind, 'invalid-response')
   mode = 'redirect'

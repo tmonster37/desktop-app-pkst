@@ -19,6 +19,7 @@ export function StatusBar({
   const autoRefresh = useMonitoringStore((state) => state.autoRefresh)
   const parkingIntervalMs = useMonitoringStore((state) => state.parkingIntervalMs)
   const lastUpdatedAt = useMonitoringStore((state) => state.lastUpdatedAt)
+  const connectionRestoredAt = useMonitoringStore((state) => state.connectionRestoredAt)
 
   return (
     <footer className="shell-status" data-status-bar>
@@ -30,6 +31,7 @@ export function StatusBar({
       <span>
         <Activity size={14} aria-hidden="true" />
         {autoRefresh ? `Tự làm mới: ${parkingIntervalMs / 1000}s` : 'Tự làm mới: Tạm dừng'}
+        {connectionRestoredAt !== null ? ' · Đã khôi phục' : ''}
       </span>
       {lastUpdatedAt !== null && (
         <span>

@@ -1,22 +1,34 @@
-# Day 13 — Live Monitoring (HTTP Polling)
+# Day 13 — Live Monitoring, Adaptive Polling & Connection Recovery (HTTP Polling)
 
-## Kiến trúc và phạm vi
+## 1. Kiến trúc Polling & Đồng bộ hóa
 
-- **Client state (`zustand`):** [monitoringStore.ts](../src/renderer/src/stores/monitoringStore.ts) lưu tùy chọn cục bộ tại `localStorage` (`main-parking-monitoring`):
-  - `autoRefresh`: bật/tắt tự làm mới (mặc định `true`).
-  - `parkingIntervalMs`: `3000 | 5000 | 10000 | 15000` ms (mặc định `3000` ms).
-  - `deviceIntervalMs`: `10000 | 15000 | 30000` ms (mặc định `10000` ms).
-  - `activityIntervalMs`: `10000 | 15000 | 30000` ms (mặc định `10000` ms).
-  - `lastUpdatedAt`: mốc đồng bộ dữ liệu thành công gần nhất (chỉ lưu trong bộ nhớ phiên).
-- **Server state (`@tanstack/react-query`):**
-  - `useParkingOccupancy` dùng chung cache giữa Dashboard, Parking Monitor và Reports, tự polling theo `parkingIntervalMs` khi `autoRefresh` bật và người dùng đã xác thực (`enabled: Boolean(origin && account)`).
-  - Dashboard polling `deviceSummary` (`deviceIntervalMs`) và `scanLogs` / `parkingSessions` (`activityIntervalMs`) theo vai trò.
-  - Màn `IoT Devices` polling `/admin/devices` theo `deviceIntervalMs` (chỉ ADMIN).
-  - Tất cả query polling đặt `refetchIntervalInBackground: false` để tạm dừng khi cửa sổ ẩn và tránh request chồng chéo.
-  - Khi đăng xuất hoặc hết phiên 401, `AuthProvider` xóa cache nghiệp vụ và `enabled` trở về `false`, dừng toàn bộ polling.
+- **Khảo sát chu kỳ Firmware ESP32 ([SPS_24_Doi_Cong.ino](../../firmware/SPS_24_Doi_Cong/SPS_24_Doi_Cong.ino)):** ESP32 gửi `POST /api/v1/device/heartbeats` định kỳ mỗi **5.000 ms** (hoặc nhanh tối đa mỗi **1.000 ms** sau debounce **300 ms** khi slot thay đổi trạng thái) và đánh dấu lỗi backend sau **15.000 ms** không có heartbeat.
+- **Chính sách Polling tập trung ([pollingPolicy.ts](../src/renderer/src/api/pollingPolicy.ts)):**
+  - `computeAdaptiveInterval(...)` điều phối chu kỳ tự làm mới cho `useParkingOccupancy`, `DashboardPage` (`deviceSummary`, `scanLogs`, `parkingSessions`) và `DevicesPage` (`/admin/devices`).
+  - **Không** polling lịch sử dài hạn, Reports hay Settings liên tục; không tạo timer riêng cho từng `ParkingSlot`.
+  - **Hợp lệ mặc định:** Occupancy **3.000 ms** (`2s | 3s | 5s | 10s | 30s | 60s`), IoT Devices **10.000 ms**, Hoạt động gần đây **10.000 ms** (`10s | 15s | 30s | 60s`).
+  - **Health probe ([useBackendConnection.ts](../src/renderer/src/api/useBackendConnection.ts)):** **60.000 ms** khi bình thường (`HEALTH_HEALTHY_MS`), tự chuyển **15.000 ms** (`HEALTH_DEGRADED_MS`) khi lỗi và tự khôi phục.
+- **Shared Query Cache:** `useParkingOccupancy` dùng chung key `['api', origin, 'occupancy', account]` giữa Dashboard, Parking Monitor và Reports với `staleTime = min(occupancyFreshFor, parkingIntervalMs)` để tránh gọi trùng khi chuyển màn hình.
 
-## Điều khiển trên UI
+## 2. Xử lý lỗi & Connection Recovery
 
-- **Header:** nút pill `Live · 3s` / `Tạm dừng` cho phép bật/tắt nhanh chế độ tự làm mới.
-- **StatusBar:** hiển thị trạng thái kết nối Backend, chu kỳ tự làm mới hiện tại và thời điểm cập nhật thành công gần nhất.
-- **Settings → Giám sát trực tiếp:** chỉnh từng chu kỳ polling hoặc khôi phục mặc định.
+- **`Retry-After` ([client.ts](../src/main/api/client.ts)):** Main Process parse header `Retry-After` (giây nguyên hoặc HTTP-date) cho các phản hồi lỗi (kể cả HTTP `429`/`503`), giới hạn an toàn `[1.000, 120.000] ms`, truyền về `ApiErrorInfo.retryAfterMs`.
+- **Adaptive Backoff & Recovery:** Khi gặp lỗi tạm thời (`network`, `timeout`, `unavailable`, `server`, `rate-limited`), `computeAdaptiveInterval` dùng backoff lũy thừa có trần (`MAX_BACKOFF_MS = 30.000 ms`, `MAX_RETRY_AFTER_MS = 120.000 ms`) hoặc tôn trọng `Retry-After`; tự động quay về chu kỳ bình thường ngay khi API thành công và kích hoạt trạng thái `restored` (`connectionRestoredAt`, tự xóa sau 8 giây).
+- **Lỗi xác thực / phân quyền:** Gặp `HTTP 401` hoặc `403`, polling dừng ngay (`return false`); `HTTP 401` kích hoạt `parking:session-expired`, `AuthProvider` xóa cache nghiệp vụ và gọi `resetSessionState()`. `HTTP 403` giữ phiên làm việc để báo thiếu quyền. Không tự logout khi mất kết nối tạm thời.
+- **Bảo toàn snapshot cuối:** Khi lỗi mạng/timeout/5xx tạm thời, `DashboardPage` và `ParkingPage` giữ snapshot thành công gần nhất và gắn cờ stale + cảnh báo `StaleDataWarning`, không chuyển thành số `0` hoặc `Available` giả.
+
+## 3. Vòng đời Query & Chính sách ẩn cửa sổ
+
+- Toàn bộ query polling đặt `enabled` theo trạng thái xác thực, `origin` hợp lệ và vai trò (`ADMIN`/`USER`), cùng `refetchIntervalInBackground: false` để tạm dừng polling khi cửa sổ ẩn/thu nhỏ (chưa triển khai background monitoring cho System Tray trong Day 13).
+- [DevicesPage](../src/renderer/src/pages/OperationsPages.tsx) dùng key `['api', origin, 'devices', user?.id]` tách biệt cache theo origin và account.
+
+## 4. Monitoring UI & Cấu hình ([monitoringStore.ts](../src/renderer/src/stores/monitoringStore.ts))
+
+- **[MonitoringStatus.tsx](../src/renderer/src/components/MonitoringStatus.tsx):** `LiveStatusBadge` (`live`, `refreshing`, `waiting`, `paused`, `stale`, `failed`, `denied`, `restored`), `LastUpdatedText` (tách biệt mốc Desktop nhận API với `updatedAt` của cảm biến) và `StaleDataWarning`.
+- **Header & StatusBar:** Nút `Live · <n>s` / `Tạm dừng`, hiển thị chu kỳ hiện tại, mốc cập nhật và trạng thái `Đã khôi phục`.
+- **Settings → Giám sát trực tiếp:** Chọn chu kỳ bãi đỗ (`2s/3s/5s/10s/30s/60s`), thiết bị/hoạt động (`10s/15s/30s/60s`), bật/tắt `autoRefresh`, **Khôi phục mặc định** (`DEFAULT_MONITORING`). Toàn bộ tùy chọn đọc từ `localStorage` qua `parseMonitoringPreferences` có validate đầu vào; không lưu credential hay server state.
+
+## 5. Giới hạn & Độ trễ quan sát
+
+- HTTP Polling không phải real-time tức thời: độ trễ end-to-end từ cảm biến → Desktop phụ thuộc chu kỳ heartbeat ESP32 (tối đa 5 giây định kỳ hoặc 1 giây khi đổi trạng thái) + chu kỳ polling Desktop (mặc định 3 giây) + RTT mạng local/LAN.
+- Các nguồn dữ liệu lịch sử 7 ngày, doanh thu hoặc điều khiển thiết bị trực tiếp vẫn giữ nguyên giới hạn Backend đã ghi nhận ở Day 12.

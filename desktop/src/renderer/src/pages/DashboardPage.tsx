@@ -11,11 +11,13 @@ import {
 } from 'lucide-react'
 import { Link, useOutletContext } from 'react-router'
 import { parkingService, deviceService, cardService, logService } from '../api/services'
+import { computeAdaptiveInterval, deriveMonitoringState, isAuthOrPermissionError } from '../api/pollingPolicy'
 import { useAuth } from '../auth/authStore'
 import { Button, LoadingSpinner } from '../components/ui/Controls'
 import { Badge, Card, EmptyState, ErrorState, StatCard } from '../components/ui/Display'
 import { DataTable } from '../components/ui/DataTable'
 import { PageHeader } from '../components/ui/Extras'
+import { LiveStatusBadge, StaleDataWarning } from '../components/MonitoringStatus'
 import type { BackendData } from '../../../shared/apiContracts'
 import { occupancyMetrics, occupancySnapshot } from './dashboardMetrics'
 import { useParkingOccupancy } from '../api/useParkingOccupancy'
@@ -118,15 +120,24 @@ export function DashboardPage(): React.JSX.Element {
   const enabled = Boolean(user && scope)
   const isAdmin = user?.role === 'ADMIN'
   const autoRefresh = useMonitoringStore((state) => state.autoRefresh)
+  const parkingIntervalMs = useMonitoringStore((state) => state.parkingIntervalMs)
   const deviceIntervalMs = useMonitoringStore((state) => state.deviceIntervalMs)
   const activityIntervalMs = useMonitoringStore((state) => state.activityIntervalMs)
+  const connectionRestoredAt = useMonitoringStore((state) => state.connectionRestoredAt)
   const markUpdated = useMonitoringStore((state) => state.markUpdated)
   const occupancy = useParkingOccupancy(scope)
   const device = useQuery({
     queryKey: ['api', scope, 'deviceSummary', user?.id],
     queryFn: ({ signal }) => deviceService.summary(signal),
     enabled,
-    refetchInterval: enabled && autoRefresh ? deviceIntervalMs : false,
+    refetchInterval: (current) =>
+      computeAdaptiveInterval({
+        enabled,
+        autoRefresh,
+        baseIntervalMs: deviceIntervalMs,
+        error: current.state.error,
+        failureCount: current.state.errorUpdateCount
+      }),
     refetchIntervalInBackground: false
   })
   const cards = useQuery({
@@ -138,14 +149,28 @@ export function DashboardPage(): React.JSX.Element {
     queryKey: ['api', scope, 'scanLogs', user?.id],
     queryFn: ({ signal }) => logService.scans(signal),
     enabled: enabled && isAdmin,
-    refetchInterval: enabled && isAdmin && autoRefresh ? activityIntervalMs : false,
+    refetchInterval: (current) =>
+      computeAdaptiveInterval({
+        enabled: enabled && isAdmin,
+        autoRefresh,
+        baseIntervalMs: activityIntervalMs,
+        error: current.state.error,
+        failureCount: current.state.errorUpdateCount
+      }),
     refetchIntervalInBackground: false
   })
   const sessions = useQuery({
     queryKey: ['api', scope, 'parkingSessions', user?.id],
     queryFn: ({ signal }) => parkingService.sessions(signal),
     enabled: enabled && !isAdmin,
-    refetchInterval: enabled && !isAdmin && autoRefresh ? activityIntervalMs : false,
+    refetchInterval: (current) =>
+      computeAdaptiveInterval({
+        enabled: enabled && !isAdmin,
+        autoRefresh,
+        baseIntervalMs: activityIntervalMs,
+        error: current.state.error,
+        failureCount: current.state.errorUpdateCount
+      }),
     refetchIntervalInBackground: false
   })
   const activity = isAdmin ? scans : sessions
@@ -170,12 +195,24 @@ export function DashboardPage(): React.JSX.Element {
     if (latest > 0) markUpdated(latest)
   }, [latest, markUpdated])
 
+  const canKeepOccupancy = !occupancy.isError || !isAuthOrPermissionError(occupancy.error)
   const snapshot =
-    occupancy.isError || !occupancy.data
+    !occupancy.data || !canKeepOccupancy
       ? undefined
-      : occupancySnapshot(occupancy.data, occupancy.isStale)
+      : occupancySnapshot(occupancy.data, occupancy.isError || occupancy.isStale)
   const metrics = snapshot && occupancyMetrics(snapshot)
   const loadingOccupancy = enabled && occupancy.isPending
+  const occupancyState = deriveMonitoringState({
+    enabled,
+    autoRefresh,
+    isPending: occupancy.isPending,
+    isFetching: refreshing,
+    hasData: Boolean(snapshot),
+    isError: occupancy.isError,
+    error: occupancy.error,
+    isStaleData: Boolean(snapshot?.stale),
+    recentlyRestored: connectionRestoredAt !== null
+  })
 
   return (
     <div className="shell-page dashboard-page">
@@ -183,15 +220,18 @@ export function DashboardPage(): React.JSX.Element {
         title="Tổng quan"
         description="Tình trạng bãi xe và thiết bị từ máy chủ."
         actions={
-          <Button
-            variant="outline"
-            icon={<RefreshCw size={16} />}
-            loading={refreshing}
-            disabled={!enabled}
-            onClick={refresh}
-          >
-            Làm mới
-          </Button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
+            <LiveStatusBadge state={occupancyState} intervalMs={parkingIntervalMs} />
+            <Button
+              variant="outline"
+              icon={<RefreshCw size={16} />}
+              loading={refreshing}
+              disabled={!enabled}
+              onClick={refresh}
+            >
+              Làm mới
+            </Button>
+          </div>
         }
       />
       <p className="dashboard-updated" role="status">
@@ -200,6 +240,12 @@ export function DashboardPage(): React.JSX.Element {
           : 'Chưa có dữ liệu cập nhật'}
         {refreshing && latest ? ' · Đang cập nhật…' : ''}
       </p>
+      <StaleDataWarning
+        isError={occupancy.isError}
+        isStale={Boolean(snapshot?.stale)}
+        recentlyRestored={connectionRestoredAt !== null}
+        hasSnapshot={Boolean(snapshot)}
+      />
       <section className="dashboard-stats" aria-label="Chỉ số bãi đỗ">
         <StatCard title="Tổng vị trí" value={metrics?.total ?? '—'} loading={loadingOccupancy} />
         <StatCard

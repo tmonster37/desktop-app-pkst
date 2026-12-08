@@ -25,7 +25,7 @@ Chỉ chạy `npm.cmd ci` khi cần cài dependency và đã dừng phiên dev �
 
 Probe gọi `GET /api/v1/auth/csrf` qua cổng API, kiểm tra response theo schema rồi bỏ token trước khi trả kết quả sang Renderer. Endpoint Actuator được cấu hình ở cổng quản trị riêng, bind loopback và không qua gateway Compose. **Đã kết nối** chỉ xác nhận API thực sự phản hồi đúng hợp đồng CSRF. Tình trạng PostgreSQL, thiết bị và quyền người dùng cần các phép kiểm riêng.
 
-Header, Status Bar, Tổng quan và Settings dùng cùng kết quả. Màn hình đang mở kiểm ngay khi có URL hợp lệ, kiểm lại mỗi 60 giây ở foreground và hỗ trợ kiểm thủ công. 401 và 403 hiển thị trạng thái riêng, 5xx báo lỗi máy chủ, mạng và timeout báo mất kết nối. 404, HTML và redirect không được coi là kết nối thành công.
+Header, Status Bar, Tổng quan và Settings dùng cùng kết quả. Màn hình đang mở kiểm ngay khi có URL hợp lệ, kiểm lại định kỳ mỗi 60 giây khi bình thường và tăng tần suất kiểm lên 15 giây khi mất kết nối (`refetchIntervalInBackground: false`), đồng thời hỗ trợ kiểm thủ công. 401 và 403 hiển thị trạng thái riêng, 5xx báo lỗi máy chủ, mạng và timeout báo mất kết nối. 404, HTML và redirect không được coi là kết nối thành công. Từ Day 13, [HTTP client](../src/main/api/client.ts) parse thêm header `Retry-After` (giới hạn `[1.000, 120.000] ms`) để tầng Renderer ([pollingPolicy.ts](../src/renderer/src/api/pollingPolicy.ts)) giãn chu kỳ polling khi gặp HTTP 429 hoặc lỗi tạm thời. Xem [LIVE_MONITORING](LIVE_MONITORING.md).
 
 ## Session và hợp đồng dữ liệu
 
