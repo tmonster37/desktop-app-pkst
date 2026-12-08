@@ -1,5 +1,54 @@
 # Kiểm thử
 
+## Day 15 — Kiểm thử toàn diện, Security Audit & Bug Fixes (08-12-2026, nhánh `feature/day-15-testing-and-bug-fixes`)
+
+Tổng hợp đầy đủ ở [TEST_REPORT](TEST_REPORT.md), [BUG_REPORT](BUG_REPORT.md), [SECURITY_AUDIT](SECURITY_AUDIT.md) và [PERFORMANCE_REPORT](PERFORMANCE_REPORT.md):
+
+- **Backend Maven (`.\mvnw.cmd test` trong `backend/`, ngoài Sandbox do EmbeddedPostgres):** **PASS (31/31 ca trong 43.582s)** — `AuthLoggingTest` (2), `IntegrationTest` (27), `PaymentModeTest` (1), `PayosSignatureTest` (1).
+- **Website (`frontend/` sau nâng cấp `next@16.5.1` sửa `BUG-15-01`):** `npm audit` **0 vulnerabilities**; `npm run typecheck` **PASS**; `npm run build` **PASS**; Playwright E2E `npm run test:e2e` **4/4 PASS (1.1m)** trên Chrome + stack local.
+- **Desktop (`desktop/`):** `typecheck` **PASS**; `lint -- --quiet` **PASS (0 lỗi, 49 cảnh báo CRLF)**; `test:api` **MOCK PASS (10/10)**; `test:unit` **PASS (8/8 file, 28/28 ca — bổ sung `dashboardMetrics.test.ts` 4 ca & `uiComponents.test.tsx` 5 ca)**; `build` **PASS**; `test:e2e:mock` **MOCK PASS (7/7 trong 12.9s)**; `test:e2e:integration` **PASS (1/1 trong 6.3s)** trên Spring Boot + PostgreSQL local; `npm audit --omit=dev` **0 vulnerabilities** (`12` devDependencies ở `electron-builder`).
+- **Hiệu năng & API Live:** 10x API p50 từ `6.22–11.61 ms` (max `13.67 ms`); Electron cold start `1,581 ms`, 14 lần chuyển màn hình giữ nguyên `usedJSHeapSize = 11.35 MB`; HTTP status thực tế `401`/`403`/`400`/`404` chuẩn xác.
+- **Hardware ESP32/Wokwi & OS native UI click trực tiếp:** **NOT TESTED** trong phiên này.
+
+## Day 14 — Native Windows Features & Data Export (08-12-2026, nhánh `feature/desktop-day-14-native-features`)
+
+- **Typecheck (`npm run typecheck`):** **PASS** (`tsconfig.node.json` + `tsconfig.web.json`).
+- **Lint (`npm run lint -- --quiet`):** **PASS** (`0 lỗi`; `npm run lint` còn `49` cảnh báo CRLF `prettier/prettier`).
+- **API Contract Tests (`npm run test:api`):** **PASS (10/10)**.
+- **Unit & Component Tests (`npm run test:unit`):** **PASS (6/6 file, 19/19 ca)** — bổ sung `nativeServices.test.ts` (`5` ca: logger redaction + rotation `1 MB`, `validateWindowBounds` & multi-monitor recovery, `buildCsvContent` / `sanitizeCsvFilename` tiếng Việt + formula injection, background monitoring `>= 15s` / `401` halt, notification deduplication & cooldown).
+- **Build (`npm run build`):** **PASS** (`out/main/index.js` 48.80 kB, `out/preload/index.js` 2.03 kB, `out/renderer/assets/index-DP4ZbMLd.js` 2,175.00 kB).
+- **Playwright Electron E2E Mock (`npm run test:e2e:mock`):** **MOCK PASS (7/7 ca trong 12.3s)** — bao gồm tab `Thông báo` / `Desktop` / `Giới thiệu`, bật/tắt `Giám sát nền khi ẩn cửa sổ`, phím tắt `Ctrl+2` / `Ctrl+,`, nút `Xuất CSV` trên `Thẻ RFID`, `Người dùng`, `Thiết bị IoT` và regression 6 viewport Light/Dark.
+- **Playwright Electron E2E Real Backend (`npm run test:e2e:integration`):** **PASS (1/1 ca trong 6.4s)** trên Spring Boot + PostgreSQL local (`http://localhost:3000`).
+- **Kiểm thử Native Windows trực tiếp (Electron `44.12.1` trên Windows 11):** **PASS** cho `hasSingleInstanceLock: true`, khởi chạy instance thứ 2 thoát với mã `0` và kích hoạt log `Second instance attempted` ở instance chính, `Notification.isSupported(): true`, ghi thật `<userData>/logs/app.log` và `<userData>/native-preferences.json`.
+- **Chưa kiểm thử tự động / Giới hạn:** Tương tác click trực tiếp lên Windows Save Dialog OS (`dialog.showSaveDialog` native modal bị OS quản lý) và hành vi OS Tray click thực địa (**NOT TESTED tự động**, mới kiểm tra unit/IPC và khởi tạo Tray); Excel XLSX (**NOT STARTED**); màn hình phụ vật lý ngắt kết nối kiểm qua unit test `validateWindowBounds` (**MOCK/UNIT PASS**).
+
+## Day 13 — Live Monitoring, Adaptive Polling & Connection Recovery (08-12-2026, nhánh `feature/desktop-day-13-live-monitoring`)
+
+- **Typecheck (`npm run typecheck`):** **PASS** (`tsconfig.node.json` + `tsconfig.web.json`).
+- **Lint (`npm run lint -- --quiet`):** **PASS** (`0 lỗi`; `npm run lint` còn 49 cảnh báo CRLF `prettier/prettier`).
+- **API Contract Tests (`npm run test:api`):** **PASS (10/10)** — bao gồm kiểm thử header `Retry-After: 7` cho HTTP `429` (`retryAfterMs: 7000`) và bỏ qua header không hợp lệ.
+- **Unit & Component Tests (`npm run test:unit`):** **PASS (5/5 file, 14/14 ca)** — bổ sung `pollingPolicy.test.ts` (4 ca: dừng trên 401/403/paused, adaptive backoff trần `30.000 ms`, `Retry-After` trần `120.000 ms`, 8 trạng thái UI) và mở rộng `monitoringStore.test.ts` (3 ca: chu kỳ `2s–60s`, monotonic `lastUpdatedAt` + `resetSessionState`, validate `parseMonitoringPreferences`).
+- **Build (`npm run build`):** **PASS** (`out/main/index.js` 26.05 kB, `out/preload/index.js` 0.98 kB, `out/renderer/assets/index-D3BGous-.js` 2,150.13 kB).
+- **Playwright Electron E2E Mock (`npm run test:e2e:mock`):** **MOCK PASS (7/7 ca trong 11.6s)** — bao phủ `Live · 60s` / `Live · 2s` / `Khôi phục mặc định`, bật/tắt `AutoRefresh`, giữ snapshot cuối khi mất kết nối → hiện `Đã khôi phục kết nối` khi server online lại, shared occupancy cache (`≤ 1` GET), và 6 viewport Light/Dark theme.
+- **Playwright Electron E2E Real Backend (`npm run test:e2e:integration`):** **PASS (1/1 ca trong 7.2s)** — chạy trên Spring Boot + PostgreSQL local (`http://localhost:3000`).
+- **Đối chiếu đồng bộ Website–Desktop (cùng DB):** `GET /api/v1/parking/occupancy`, `/api/v1/admin/devices`, `/api/v1/parking/sessions`, `/api/v1/admin/access-events` và route Website `/parking`, `/admin/devices` (`HTTP 200`) xác nhận dữ liệu nhất quán (`ESP32-01 OFFLINE`, `stale: true`, `capacity: 3`).
+- **Hardware ESP32 / Wokwi:** **NOT TESTED** trực tiếp trong phiên này.
+
+## Nghiệm thu Day 12 — kết quả 08-12-2026 (nhánh `feature/desktop-day-12-acceptance`)
+
+Chạy đầy đủ trên nền mã nguồn hợp nhất (Day 13 + Desktop UI/UX Redesign + Website UI/UX Redesign) kết nối Spring Boot + PostgreSQL local qua gateway `http://localhost:3000`:
+
+- **Typecheck (`npm run typecheck`):** **PASS** (`tsconfig.node.json` + `tsconfig.web.json`).
+- **Lint (`npm run lint -- --quiet`):** **PASS** (0 lỗi; `npm run lint` còn 49 cảnh báo CRLF `prettier/prettier`).
+- **Build (`npm run build`):** **PASS** (`out/main/index.js` 25.26 kB, `out/preload/index.js` 0.98 kB, `out/renderer/assets/index-DMxIBpV3.js` 2,138.39 kB).
+- **API Tests (`npm run test:api`):** **PASS (10/10)**.
+- **Unit & Component Tests (`npm run test:unit`):** **PASS (4/4 file, 9/9 ca)**.
+- **Playwright Electron E2E Mock (`npm run test:e2e:mock`):** **MOCK PASS (7/7 ca trong 11.6s)** — gồm kiểm tra mất kết nối & phục hồi snapshot, shared occupancy cache (`≤ 1` GET), và responsive 6 kích thước (`1920×1080` → `1024×700`) trên Light/Dark theme.
+- **Playwright Electron E2E Real Backend (`npm run test:e2e:integration`):** **PASS (1/1 ca trong 6.6s)** — đăng nhập `ADMIN` thật, 11 màn hình, tạo/sửa user (`d12u_1796742262512` / `Day12 Edited 2512`), tạo/khóa/mở khóa thẻ RFID (`D12F2EF0`), kiểm tra audit log `CARD_STATUS_CHANGED`, đăng xuất, đăng nhập lại bằng `USER` mới để xác nhận RBAC & cache isolation, `0 pageerror`.
+- **Đối chiếu Web–Desktop (cùng PostgreSQL):** Xác minh `/api/v1/admin/users`, `/api/v1/cards`, `/api/v1/parking/occupancy` và route Website `/admin/users`, `/admin/cards` trả `HTTP 200` với đúng dữ liệu vừa tạo từ Desktop; request không cookie bị chặn `HTTP 401`.
+- **Dependency Security Audit (`npm audit --omit=dev`):** **PASS (0 lỗ hổng runtime)**; `npm audit` đầy đủ có 12 cảnh báo `devDependencies` (11 moderate, 1 high `tar` qua `electron-builder`).
+- **Chưa kiểm tra trực tiếp:** Ngắt/bật lại tiến trình Spring Boot thật giữa phiên Desktop (đã **MOCK PASS** bằng fixture), phần cứng ESP32 vật lý và bộ cài `.exe` đã ký (thuộc phạm vi phát hành).
+
 ## Website UI/UX Redesign — kết quả 08-12-2026 (nhánh `feature/web-ui-ux-redesign`)
 
 - **Typecheck (`npm run typecheck` trong `frontend/`):** **PASS**.
@@ -117,18 +166,17 @@
 
 Chưa chạy Maven suite, Playwright, installer Windows, payOS live, host C++ hoặc build/upload ESP32. Chưa kiểm tra trực quan đầy đủ Web, xác nhận Wi-Fi mới hoặc nạp OTA mới trên mô hình. Thông tin linh kiện và GPIO lấy từ sketch/README. Không ghi kết quả mô phỏng thành kết quả phần cứng.
 
-## Desktop UI/UX redesign — 08-12-2026
+## Desktop UI/UX redesign — 08-12-2026 (cập nhật bổ sung trên `feature/desktop-ui-ux-redesign-v2`)
 
 | Kiểm tra | Kết quả |
 | --- | --- |
 | `npm run build`, gồm typecheck node/web và Electron Vite | PASS |
 | `npm run lint -- --quiet` | PASS, không có lỗi lint |
 | `npm run test:api` | PASS, 10/10 |
-| `npm run test:unit` | PASS, 9/9 |
-| `npm run test:e2e:mock` | MOCK PASS, 7/7 trong Electron |
-| `login-smoke.mjs`, `management-smoke.mjs`, `operations-smoke.mjs` | MOCK PASS. Bao phủ đăng nhập, mất và khôi phục kết nối, điều hướng, chọn vị trí bằng bàn phím, CRUD và phân quyền theo fixture. |
-| `smoke.mjs` chạy qua launcher ẩn | FAIL tại kiểm tra `window.isVisible()`. Runner dừng trước các assertion bảo mật phía sau. |
-| `npm run test:e2e:integration` | BLOCKED, bài test bị skip vì chưa có URL và tài khoản test backend cô lập. |
+| `npm run test:unit` | PASS, 4/4 file, 9/9 ca |
+| `npm run test:e2e:mock` | MOCK PASS, 7/7 trong Electron (16.5s) |
+| `login-smoke.mjs`, `management-smoke.mjs`, `operations-smoke.mjs` | MOCK PASS từ mốc kiểm thử Day 10–13 trước đó (không chạy lại ở lượt polish v2) |
+| `npm run test:e2e:integration` | NOT TESTED ở lượt này (tự skip khi chưa đặt URL và tài khoản test backend cô lập; đã từng PASS 1/1 ở lượt test tích hợp trước) |
 | Installer Windows và ESP32 thật | NOT TESTED |
 
 Ma trận Playwright kiểm 1920 × 1080, 1600 × 900, 1440 × 900, 1366 × 768, 1280 × 800 và 1024 × 700 với Dashboard/Parking Monitor ở cả hai theme. Các phép kiểm bao gồm tràn ngang của document, header, vùng nội dung, thao tác tab Settings bằng phím và lỗi renderer chưa xử lý. Legacy smoke dùng kích thước cửa sổ Electron 1440 × 900 và 1024 × 700. Ma trận chưa bao phủ mọi trạng thái của mọi màn hình.

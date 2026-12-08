@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   ArrowLeftRight,
@@ -11,15 +11,18 @@ import {
 } from 'lucide-react'
 import { Link, useOutletContext } from 'react-router'
 import { parkingService, deviceService, cardService, logService } from '../api/services'
+import { computeAdaptiveInterval, deriveMonitoringState, isAuthOrPermissionError } from '../api/pollingPolicy'
 import { useAuth } from '../auth/authStore'
 import { Button, LoadingSpinner } from '../components/ui/Controls'
 import { Badge, Card, EmptyState, ErrorState, StatCard } from '../components/ui/Display'
 import { DataTable } from '../components/ui/DataTable'
 import { PageHeader } from '../components/ui/Extras'
+import { LiveStatusBadge, StaleDataWarning } from '../components/MonitoringStatus'
 import type { BackendData } from '../../../shared/apiContracts'
 import { occupancyMetrics, occupancySnapshot } from './dashboardMetrics'
 import { useParkingOccupancy } from '../api/useParkingOccupancy'
 import { useMonitoringStore } from '../stores/monitoringStore'
+import { useNativeStore } from '../stores/nativeStore'
 import type { LayoutContext } from '../layout/layoutPreferences'
 import { canAccessRoute, routes } from '../routes/routeConfig'
 import { OccupancyChart } from './OccupancyChart'
@@ -118,16 +121,29 @@ export function DashboardPage(): React.JSX.Element {
   const enabled = Boolean(user && scope)
   const isAdmin = user?.role === 'ADMIN'
   const autoRefresh = useMonitoringStore((state) => state.autoRefresh)
+  const parkingIntervalMs = useMonitoringStore((state) => state.parkingIntervalMs)
   const deviceIntervalMs = useMonitoringStore((state) => state.deviceIntervalMs)
   const activityIntervalMs = useMonitoringStore((state) => state.activityIntervalMs)
+  const connectionRestoredAt = useMonitoringStore((state) => state.connectionRestoredAt)
   const markUpdated = useMonitoringStore((state) => state.markUpdated)
+  const backgroundMonitoring = useNativeStore((state) => state.prefs.backgroundMonitoring)
+  const windowHidden = useNativeStore((state) => state.windowHidden)
   const occupancy = useParkingOccupancy(scope)
   const device = useQuery({
     queryKey: ['api', scope, 'deviceSummary', user?.id],
     queryFn: ({ signal }) => deviceService.summary(signal),
     enabled,
-    refetchInterval: enabled && autoRefresh ? deviceIntervalMs : false,
-    refetchIntervalInBackground: false
+    refetchInterval: (current) =>
+      computeAdaptiveInterval({
+        enabled,
+        autoRefresh,
+        baseIntervalMs: deviceIntervalMs,
+        error: current.state.error,
+        failureCount: current.state.errorUpdateCount,
+        backgroundMonitoring,
+        windowHidden
+      }),
+    refetchIntervalInBackground: backgroundMonitoring
   })
   const cards = useQuery({
     queryKey: ['api', scope, 'activeCardCount', user?.id],
@@ -138,15 +154,33 @@ export function DashboardPage(): React.JSX.Element {
     queryKey: ['api', scope, 'scanLogs', user?.id],
     queryFn: ({ signal }) => logService.scans(signal),
     enabled: enabled && isAdmin,
-    refetchInterval: enabled && isAdmin && autoRefresh ? activityIntervalMs : false,
-    refetchIntervalInBackground: false
+    refetchInterval: (current) =>
+      computeAdaptiveInterval({
+        enabled: enabled && isAdmin,
+        autoRefresh,
+        baseIntervalMs: activityIntervalMs,
+        error: current.state.error,
+        failureCount: current.state.errorUpdateCount,
+        backgroundMonitoring,
+        windowHidden
+      }),
+    refetchIntervalInBackground: backgroundMonitoring
   })
   const sessions = useQuery({
     queryKey: ['api', scope, 'parkingSessions', user?.id],
     queryFn: ({ signal }) => parkingService.sessions(signal),
     enabled: enabled && !isAdmin,
-    refetchInterval: enabled && !isAdmin && autoRefresh ? activityIntervalMs : false,
-    refetchIntervalInBackground: false
+    refetchInterval: (current) =>
+      computeAdaptiveInterval({
+        enabled: enabled && !isAdmin,
+        autoRefresh,
+        baseIntervalMs: activityIntervalMs,
+        error: current.state.error,
+        failureCount: current.state.errorUpdateCount,
+        backgroundMonitoring,
+        windowHidden
+      }),
+    refetchIntervalInBackground: backgroundMonitoring
   })
   const activity = isAdmin ? scans : sessions
   const refreshing =
@@ -170,12 +204,74 @@ export function DashboardPage(): React.JSX.Element {
     if (latest > 0) markUpdated(latest)
   }, [latest, markUpdated])
 
+  const sendNotification = useNativeStore((s) => s.sendNotification)
+  const prevDeviceStatus = useRef<string | null>(null)
+  useEffect(() => {
+    if (!user || !device.data) return
+    const status = device.data.status
+    if (prevDeviceStatus.current !== null && prevDeviceStatus.current !== status) {
+      if (status === 'OFFLINE') {
+        void sendNotification({
+          category: 'device',
+          title: `Thiết bị ${device.data.code} ngoại tuyến`,
+          body: 'ESP32 không gửi heartbeat đúng hạn. Kiểm tra nguồn hoặc kết nối mạng.',
+          route: isAdmin ? '/devices' : '/dashboard',
+          dedupeKey: `device:offline:${device.data.code}`,
+          cooldownMs: 60_000
+        })
+      } else if (prevDeviceStatus.current === 'OFFLINE' && status === 'ONLINE') {
+        void sendNotification({
+          category: 'device',
+          title: `Thiết bị ${device.data.code} trực tuyến trở lại`,
+          body: 'Kết nối heartbeat của thiết bị đã được khôi phục.',
+          route: isAdmin ? '/devices' : '/dashboard',
+          dedupeKey: `device:online:${device.data.code}`,
+          cooldownMs: 30_000
+        })
+      }
+    }
+    prevDeviceStatus.current = status
+  }, [user, isAdmin, device.data, sendNotification])
+
+  const prevLatestScanId = useRef<string | null>(null)
+  useEffect(() => {
+    if (!user || !isAdmin || !scans.data?.items.length) return
+    const newest = scans.data.items[0]
+    if (
+      prevLatestScanId.current !== null &&
+      prevLatestScanId.current !== newest.id &&
+      newest.decision === 'DENY'
+    ) {
+      void sendNotification({
+        category: 'rfid',
+        title: `Từ chối thẻ RFID tại cổng ${newest.gate}`,
+        body: `Lý do: ${newest.reason}. Nhấn để kiểm tra nhật ký quét.`,
+        route: '/sessions',
+        dedupeKey: `rfid:deny:${newest.id}`,
+        cooldownMs: 15_000
+      })
+    }
+    prevLatestScanId.current = newest.id
+  }, [user, isAdmin, scans.data, sendNotification])
+
+  const canKeepOccupancy = !occupancy.isError || !isAuthOrPermissionError(occupancy.error)
   const snapshot =
-    occupancy.isError || !occupancy.data
+    !occupancy.data || !canKeepOccupancy
       ? undefined
-      : occupancySnapshot(occupancy.data, occupancy.isStale)
+      : occupancySnapshot(occupancy.data, occupancy.isError || occupancy.isStale)
   const metrics = snapshot && occupancyMetrics(snapshot)
   const loadingOccupancy = enabled && occupancy.isPending
+  const occupancyState = deriveMonitoringState({
+    enabled,
+    autoRefresh,
+    isPending: occupancy.isPending,
+    isFetching: refreshing,
+    hasData: Boolean(snapshot),
+    isError: occupancy.isError,
+    error: occupancy.error,
+    isStaleData: Boolean(snapshot?.stale),
+    recentlyRestored: connectionRestoredAt !== null
+  })
 
   return (
     <div className="shell-page dashboard-page">
@@ -183,15 +279,18 @@ export function DashboardPage(): React.JSX.Element {
         title="Tổng quan"
         description="Tình trạng bãi xe và thiết bị từ máy chủ."
         actions={
-          <Button
-            variant="outline"
-            icon={<RefreshCw size={16} />}
-            loading={refreshing}
-            disabled={!enabled}
-            onClick={refresh}
-          >
-            Làm mới
-          </Button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
+            <LiveStatusBadge state={occupancyState} intervalMs={parkingIntervalMs} />
+            <Button
+              variant="outline"
+              icon={<RefreshCw size={16} />}
+              loading={refreshing}
+              disabled={!enabled}
+              onClick={refresh}
+            >
+              Làm mới
+            </Button>
+          </div>
         }
       />
       <p className="dashboard-updated" role="status">
@@ -200,6 +299,12 @@ export function DashboardPage(): React.JSX.Element {
           : 'Chưa có dữ liệu cập nhật'}
         {refreshing && latest ? ' · Đang cập nhật…' : ''}
       </p>
+      <StaleDataWarning
+        isError={occupancy.isError}
+        isStale={Boolean(snapshot?.stale)}
+        recentlyRestored={connectionRestoredAt !== null}
+        hasSnapshot={Boolean(snapshot)}
+      />
       <section className="dashboard-stats" aria-label="Chỉ số bãi đỗ">
         <StatCard title="Tổng vị trí" value={metrics?.total ?? '—'} loading={loadingOccupancy} />
         <StatCard

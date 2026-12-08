@@ -35,7 +35,12 @@ export type ApiErrorKind =
   | 'invalid-response'
   | 'unknown'
 
-export type ApiErrorInfo = { kind: ApiErrorKind; httpStatus?: number; code?: string }
+export type ApiErrorInfo = {
+  kind: ApiErrorKind
+  httpStatus?: number
+  code?: string
+  retryAfterMs?: number
+}
 export type ApiResult<T> =
   { ok: true; data: T; httpStatus: number } | { ok: false; error: ApiErrorInfo }
 

@@ -9,19 +9,22 @@ import {
   XAxis,
   YAxis
 } from 'recharts'
-import { Download } from 'lucide-react'
+import { Cpu, Download, LayoutGrid, List } from 'lucide-react'
 import { useAuth } from '../auth/authStore'
+import { computeAdaptiveInterval, deriveMonitoringState } from '../api/pollingPolicy'
 import { deviceService, managementRead } from '../api/services'
 import { useParkingOccupancy } from '../api/useParkingOccupancy'
 import { useMonitoringStore } from '../stores/monitoringStore'
+import { useNativeStore } from '../stores/nativeStore'
 import { exportRowsToCsv } from '../utils/exportCsv'
+import { LastUpdatedText, LiveStatusBadge } from '../components/MonitoringStatus'
 import type { BackendData } from '../../../shared/apiContracts'
 import type { ManagementQuery, ManagementResource } from '../../../shared/apiTypes'
 import { Button, Input, Select } from '../components/ui/Controls'
 import { Badge, Card, EmptyState, ErrorState, StatCard } from '../components/ui/Display'
 import { DataTable, type TableState } from '../components/ui/DataTable'
 import { Modal } from '../components/ui/Modal'
-import { PageHeader, Pagination } from '../components/ui/Extras'
+import { PageHeader, Pagination, Toast } from '../components/ui/Extras'
 import { useOutletContext } from 'react-router'
 import type { LayoutContext } from '../layout/layoutPreferences'
 import { occupancyMetrics, occupancySnapshot } from './dashboardMetrics'
@@ -140,39 +143,105 @@ function Item({ name, value }: { name: string; value: React.ReactNode }): React.
 
 export function DevicesPage(): React.JSX.Element {
   const layout = useOutletContext<LayoutContext>()
+  const { session } = useAuth()
+  const user = session.status === 'authenticated' ? session.user : null
+  const origin = layout.backend.config?.baseUrl
+  const enabled = Boolean(origin && user?.role === 'ADMIN')
   const autoRefresh = useMonitoringStore((s) => s.autoRefresh)
   const deviceIntervalMs = useMonitoringStore((s) => s.deviceIntervalMs)
+  const connectionRestoredAt = useMonitoringStore((s) => s.connectionRestoredAt)
   const markUpdated = useMonitoringStore((s) => s.markUpdated)
+  const backgroundMonitoring = useNativeStore((s) => s.prefs.backgroundMonitoring)
+  const windowHidden = useNativeStore((s) => s.windowHidden)
+  const [toast, setToast] = useState('')
   const [search, setSearch] = useState(''),
     [filter, setFilter] = useState(''),
+    [view, setView] = useState<'grid' | 'table'>('table'),
     [selected, setSelected] = useState<Device | null>(null)
   const query = useQuery({
-    queryKey: ['api', layout.backend.config?.baseUrl, 'devices'],
+    queryKey: ['api', origin, 'devices', user?.id],
     queryFn: ({ signal }) => deviceService.list(signal),
+    enabled,
     retry: false,
-    refetchInterval: autoRefresh ? deviceIntervalMs : false,
-    refetchIntervalInBackground: false
+    refetchInterval: (current) =>
+      computeAdaptiveInterval({
+        enabled,
+        autoRefresh,
+        baseIntervalMs: deviceIntervalMs,
+        error: current.state.error,
+        failureCount: current.state.errorUpdateCount,
+        backgroundMonitoring,
+        windowHidden
+      }),
+    refetchIntervalInBackground: backgroundMonitoring
   })
   useEffect(() => {
-    if (query.dataUpdatedAt > 0) markUpdated(query.dataUpdatedAt)
-  }, [query.dataUpdatedAt, markUpdated])
+    if (query.isSuccess && query.dataUpdatedAt > 0) markUpdated(query.dataUpdatedAt)
+  }, [query.isSuccess, query.dataUpdatedAt, markUpdated])
   const devices = query.data ?? []
+  const monitoringState = deriveMonitoringState({
+    enabled,
+    autoRefresh,
+    isPending: query.isPending,
+    isFetching: query.isFetching,
+    hasData: query.isSuccess,
+    isError: query.isError,
+    error: query.error,
+    isStaleData: false,
+    recentlyRestored: connectionRestoredAt !== null
+  })
   const visible = devices.filter(
     (item) =>
       item.code.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()) &&
       (!filter || item.status === filter)
   )
+  const exportDevices = async (): Promise<void> => {
+    if (!visible.length) return
+    const result = await exportRowsToCsv(
+      'thiet-bi-iot.csv',
+      ['Mã thiết bị', 'Trạng thái', 'Báo cáo cuối', 'Firmware', 'Boot ID', 'Uptime (ms)'],
+      visible.map((d) => [
+        d.code,
+        d.status,
+        d.lastSeenAt,
+        d.firmwareVersion,
+        d.currentBootId,
+        d.uptimeMs
+      ])
+    )
+    if (result.status === 'saved') setToast('Đã xuất danh sách thiết bị IoT.')
+    else if (result.status === 'error') setToast(result.message)
+  }
   return (
     <div className="shell-page">
       <PageHeader
         title="Thiết bị IoT"
-        description="Trạng thái kết nối do Backend tính từ heartbeat; không phản ánh từng cảm biến."
+        description="Trạng thái kết nối ESP32 do Backend tính từ heartbeat; trạng thái từng cảm biến chỗ đỗ được theo dõi độc lập tại Bãi đỗ xe."
         actions={
-          <Button variant="outline" onClick={() => void query.refetch()}>
-            Làm mới
-          </Button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
+            <LiveStatusBadge state={monitoringState} intervalMs={deviceIntervalMs} />
+            <Button
+              variant="outline"
+              data-export-csv="true"
+              icon={<Download size={15} />}
+              disabled={!visible.length}
+              onClick={() => void exportDevices()}
+            >
+              Xuất CSV
+            </Button>
+            <Button
+              variant="outline"
+              loading={query.isFetching}
+              disabled={!enabled}
+              onClick={() => void query.refetch({ cancelRefetch: false })}
+            >
+              Làm mới
+            </Button>
+          </div>
         }
       />
+      <Toast message={toast} onDismiss={() => setToast('')} />
+      <LastUpdatedText fetchedAt={query.dataUpdatedAt} className="operations-note" />
       <div className="operations-stats">
         <StatCard
           title="Thiết bị"
@@ -199,7 +268,7 @@ export function DevicesPage(): React.JSX.Element {
       </div>
       <Card
         title="Danh sách thiết bị"
-        description={`Backend: ${layout.backend.status.label}. Trạng thái thiết bị là nguồn dữ liệu riêng.`}
+        description={`Backend: ${layout.backend.status.label} · ${autoRefresh ? `Tự làm mới mỗi ${deviceIntervalMs / 1000}s` : 'Tự làm mới đang tạm dừng'}. Trạng thái thiết bị là nguồn dữ liệu riêng.`}
       >
         <div className="operations-toolbar">
           <Input
@@ -218,44 +287,107 @@ export function DevicesPage(): React.JSX.Element {
               { value: 'NEVER_SEEN', label: 'Chưa ghi nhận' }
             ]}
           />
+          <div className="operations-view" role="group" aria-label="Chế độ hiển thị thiết bị">
+            <Button
+              variant="outline"
+              size="sm"
+              icon={<LayoutGrid size={15} />}
+              aria-pressed={view === 'grid'}
+              onClick={() => setView('grid')}
+            >
+              Lưới
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              icon={<List size={15} />}
+              aria-pressed={view === 'table'}
+              onClick={() => setView('table')}
+            >
+              Bảng
+            </Button>
+          </div>
         </div>
-        <DataTable
-          caption="Thiết bị IoT"
-          state={state(query)}
-          rows={visible}
-          rowKey={(r) => r.code}
-          columns={[
-            { id: 'code', header: 'Mã thiết bị', cell: (r) => r.code },
-            {
-              id: 'status',
-              header: 'Kết nối',
-              cell: (r) => (
-                <Badge
-                  tone={
-                    r.status === 'ONLINE'
-                      ? 'success'
-                      : r.status === 'OFFLINE'
-                        ? 'danger'
-                        : 'neutral'
-                  }
-                >
-                  {r.status}
-                </Badge>
-              )
-            },
-            { id: 'seen', header: 'Báo cáo cuối', cell: (r) => time(r.lastSeenAt) },
-            {
-              id: 'details',
-              header: '',
-              cell: (r) => (
-                <Button variant="ghost" size="sm" onClick={() => setSelected(r)}>
-                  Chi tiết
-                </Button>
-              )
-            }
-          ]}
-          empty={<EmptyState title="Không có thiết bị phù hợp" />}
-        />
+        {view === 'grid' ? (
+          query.isPending ? (
+            <p className="operations-note">Đang tải danh sách thiết bị…</p>
+          ) : query.isError ? (
+            <ErrorState title="Không tải được thiết bị" description={failed} onRetry={() => void query.refetch()} />
+          ) : visible.length === 0 ? (
+            <EmptyState title="Không có thiết bị phù hợp" />
+          ) : (
+            <div className="operations-device-grid">
+              {visible.map((r) => (
+                <article key={r.code} className="operations-device-card">
+                  <div className="operations-device-head">
+                    <span className="operations-device-title">
+                      <Cpu size={16} aria-hidden="true" />
+                      <strong>{r.code}</strong>
+                    </span>
+                    <Badge
+                      tone={
+                        r.status === 'ONLINE'
+                          ? 'success'
+                          : r.status === 'OFFLINE'
+                            ? 'danger'
+                            : 'neutral'
+                      }
+                    >
+                      {r.status}
+                    </Badge>
+                  </div>
+                  <dl className="operations-device-meta">
+                    <dt>Báo cáo cuối</dt>
+                    <dd>{time(r.lastSeenAt)}</dd>
+                    <dt>Firmware</dt>
+                    <dd>{r.firmwareVersion ?? 'Chưa ghi nhận'}</dd>
+                  </dl>
+                  <Button variant="outline" size="sm" onClick={() => setSelected(r)}>
+                    Chi tiết
+                  </Button>
+                </article>
+              ))}
+            </div>
+          )
+        ) : (
+          <DataTable
+            caption="Thiết bị IoT"
+            state={state(query)}
+            rows={visible}
+            rowKey={(r) => r.code}
+            columns={[
+              { id: 'code', header: 'Mã thiết bị', cell: (r) => r.code },
+              {
+                id: 'status',
+                header: 'Kết nối',
+                cell: (r) => (
+                  <Badge
+                    tone={
+                      r.status === 'ONLINE'
+                        ? 'success'
+                        : r.status === 'OFFLINE'
+                          ? 'danger'
+                          : 'neutral'
+                    }
+                  >
+                    {r.status}
+                  </Badge>
+                )
+              },
+              { id: 'seen', header: 'Báo cáo cuối', cell: (r) => time(r.lastSeenAt) },
+              {
+                id: 'details',
+                header: '',
+                cell: (r) => (
+                  <Button variant="ghost" size="sm" onClick={() => setSelected(r)}>
+                    Chi tiết
+                  </Button>
+                )
+              }
+            ]}
+            empty={<EmptyState title="Không có thiết bị phù hợp" />}
+          />
+        )}
       </Card>
       <Details title="Chi tiết thiết bị" open={!!selected} onClose={() => setSelected(null)}>
         {selected && (
@@ -283,7 +415,8 @@ export function DevicesPage(): React.JSX.Element {
 export function ReportsPage(): React.JSX.Element {
   const layout = useOutletContext<LayoutContext>()
   const [from, setFrom] = useState(''),
-    [to, setTo] = useState('')
+    [to, setTo] = useState(''),
+    [toast, setToast] = useState('')
   const { session } = useAuth()
   const admin = session.status === 'authenticated' && session.user.role === 'ADMIN'
   const filters = range(from, to)
@@ -327,7 +460,7 @@ export function ReportsPage(): React.JSX.Element {
       : [])
   ]
   const canExport = sessions.isSuccess || (snapshot !== undefined && metrics !== undefined)
-  const handleExport = (): void => {
+  const handleExport = async (): Promise<void> => {
     const rows: Array<Array<string | number>> = [
       ['Từ ngày', from || 'Không giới hạn'],
       ['Đến ngày', to || 'Không giới hạn'],
@@ -348,7 +481,13 @@ export function ReportsPage(): React.JSX.Element {
           ]
         : [])
     ]
-    exportRowsToCsv(`bao-cao-bai-do-${from || 'all'}-${to || 'now'}.csv`, ['Chỉ số', 'Giá trị'], rows)
+    const result = await exportRowsToCsv(
+      `bao-cao-bai-do-${from || 'all'}-${to || 'now'}.csv`,
+      ['Chỉ số', 'Giá trị'],
+      rows
+    )
+    if (result.status === 'saved') setToast('Đã xuất báo cáo CSV.')
+    else if (result.status === 'error') setToast(result.message)
   }
   return (
     <div className="shell-page">
@@ -359,9 +498,10 @@ export function ReportsPage(): React.JSX.Element {
           <div style={{ display: 'flex', gap: '8px' }}>
             <Button
               variant="outline"
+              data-export-csv="true"
               icon={<Download size={15} />}
               disabled={!canExport}
-              onClick={handleExport}
+              onClick={() => void handleExport()}
             >
               Xuất CSV
             </Button>
@@ -371,6 +511,7 @@ export function ReportsPage(): React.JSX.Element {
           </div>
         }
       />
+      <Toast message={toast} onDismiss={() => setToast('')} />
       <Card
         title="Khoảng thời gian"
         description="Theo ngày Việt Nam. Số phiên được nhóm theo thời điểm vào, lượt quét theo thời điểm nhận."
@@ -506,9 +647,11 @@ export function TransactionsPage(): React.JSX.Element {
   const orders = usePage<Order>('orders', filters, resource === 'orders')
   const receipts = usePage<Receipt>('receipts', filters, resource === 'receipts')
   const active = resource === 'orders' ? orders : receipts
-  const exportTransactions = (): void => {
+  const [toast, setToast] = useState('')
+  const exportTransactions = async (): Promise<void> => {
+    let result: Awaited<ReturnType<typeof exportRowsToCsv>> | null = null
     if (resource === 'orders' && orders.data?.items.length) {
-      exportRowsToCsv(
+      result = await exportRowsToCsv(
         `don-gia-han-trang-${page + 1}.csv`,
         ['Mã đơn', 'Mã thẻ', 'Số tiền', 'Tiền tệ', 'Trạng thái', 'Tạo lúc', 'Thanh toán lúc'],
         orders.data.items.map((r) => [
@@ -522,7 +665,7 @@ export function TransactionsPage(): React.JSX.Element {
         ])
       )
     } else if (resource === 'receipts' && receipts.data?.items.length) {
-      exportRowsToCsv(
+      result = await exportRowsToCsv(
         `bien-nhan-trang-${page + 1}.csv`,
         ['Mã biên nhận', 'Mã đơn', 'Nhà cung cấp', 'Trạng thái xử lý', 'Nhận lúc'],
         receipts.data.items.map((r) => [
@@ -534,6 +677,8 @@ export function TransactionsPage(): React.JSX.Element {
         ])
       )
     }
+    if (result?.status === 'saved') setToast('Đã xuất dữ liệu giao dịch CSV.')
+    else if (result?.status === 'error') setToast(result.message)
   }
   const hasTransactionRows =
     resource === 'orders' ? Boolean(orders.data?.items.length) : Boolean(receipts.data?.items.length)
@@ -546,9 +691,10 @@ export function TransactionsPage(): React.JSX.Element {
           <div style={{ display: 'flex', gap: '8px' }}>
             <Button
               variant="outline"
+              data-export-csv="true"
               icon={<Download size={15} />}
               disabled={!hasTransactionRows}
-              onClick={exportTransactions}
+              onClick={() => void exportTransactions()}
             >
               Xuất CSV
             </Button>
@@ -558,6 +704,7 @@ export function TransactionsPage(): React.JSX.Element {
           </div>
         }
       />
+      <Toast message={toast} onDismiss={() => setToast('')} />
       <Card>
         <div className="operations-toolbar">
           <div className="operations-tabs">
@@ -757,9 +904,11 @@ export function LogsPage(): React.JSX.Element {
   const audit = usePage<Audit>('audit', filters, tab === 'audit')
   const scans = usePage<Scan>('scans', filters, tab === 'scans')
   const active = tab === 'audit' ? audit : scans
-  const exportLogs = (): void => {
+  const [toast, setToast] = useState('')
+  const exportLogs = async (): Promise<void> => {
+    let result: Awaited<ReturnType<typeof exportRowsToCsv>> | null = null
     if (tab === 'audit' && audit.data?.items.length) {
-      exportRowsToCsv(
+      result = await exportRowsToCsv(
         `audit-logs-trang-${page + 1}.csv`,
         ['ID', 'Thời gian', 'Đối tượng', 'Mã đối tượng', 'Hành động', 'Loại tác nhân', 'Mã tác nhân'],
         audit.data.items.map((r) => [
@@ -773,12 +922,14 @@ export function LogsPage(): React.JSX.Element {
         ])
       )
     } else if (tab === 'scans' && scans.data?.items.length) {
-      exportRowsToCsv(
+      result = await exportRowsToCsv(
         `scan-logs-trang-${page + 1}.csv`,
         ['ID', 'Thời gian', 'Thẻ RFID', 'Cổng', 'Kết quả', 'Lý do'],
         scans.data.items.map((r) => [r.id, r.receivedAt, r.cardUid, r.gate, r.decision, r.reason])
       )
     }
+    if (result?.status === 'saved') setToast('Đã xuất nhật ký CSV.')
+    else if (result?.status === 'error') setToast(result.message)
   }
   const hasLogRows =
     tab === 'audit' ? Boolean(audit.data?.items.length) : Boolean(scans.data?.items.length)
@@ -791,9 +942,10 @@ export function LogsPage(): React.JSX.Element {
           <div style={{ display: 'flex', gap: '8px' }}>
             <Button
               variant="outline"
+              data-export-csv="true"
               icon={<Download size={15} />}
               disabled={!hasLogRows}
-              onClick={exportLogs}
+              onClick={() => void exportLogs()}
             >
               Xuất CSV
             </Button>
@@ -803,6 +955,7 @@ export function LogsPage(): React.JSX.Element {
           </div>
         }
       />
+      <Toast message={toast} onDismiss={() => setToast('')} />
       <Card>
         <div className="operations-toolbar">
           <div className="operations-tabs">

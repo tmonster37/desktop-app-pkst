@@ -1,4 +1,40 @@
-﻿# Tiến độ và bàn giao
+# Tiến độ và bàn giao
+
+## Day 15 — Kiểm thử toàn diện, Security Audit & Bug Fixes (08-12-2026)
+
+Nhánh `feature/day-15-testing-and-bug-fixes` (tạo từ `feature/desktop-day-14-native-features` `6754bb2`) hoàn tất kiểm thử liên tầng, rà soát bảo mật/hiệu năng và sửa lỗi trước khi bước sang Day 16 System Integration:
+- **Sửa lỗi đã xác minh (`BUG_REPORT`):**
+  - `BUG-15-01` (**P0 Security**): Nâng cấp `frontend` từ `next@16.3.8` → `next@16.5.1` (`npm audit` giảm về **0 vulnerabilities** cả prod và dev), `typecheck`, `next build` và Web E2E **4/4 PASS**.
+  - `BUG-15-02` (**P2 UX/Export**): Đồng bộ `<Toast>` phản hồi kết quả `exportRowsToCsv` cho `ReportsPage`, `TransactionsPage`, `LogsPage`.
+  - `BUG-15-03` (**P2 Test Hygiene**): Chuẩn hóa chữ ký mock `AuthStore`/`LayoutContext` trong `componentsAndPages.test.tsx`.
+- **Mở rộng Test & CI:** Bổ sung `dashboardMetrics.test.ts` (`4` ca) và `uiComponents.test.tsx` (`5` ca), đưa Vitest lên **28/28 PASS (8 file)**; làm cứng [desktop-ci.yml](../.github/workflows/desktop-ci.yml) để xóa `ELECTRON_RUN_AS_NODE` trên Windows runner.
+- **Tổng kết kiểm thử:** Backend Maven **31/31 PASS**; Frontend Web E2E **4/4 PASS**; Desktop `test:unit` **28/28 PASS**, `test:api` **10/10 MOCK PASS**, `test:e2e:mock` **7/7 MOCK PASS**, `test:e2e:integration` **1/1 PASS**; **0 lỗi P0/P1** còn tồn tại. Hardware ESP32 vật lý: **NOT TESTED** (chuyển tiếp sang Day 16). Xem [TEST_REPORT](TEST_REPORT.md), [SECURITY_AUDIT](SECURITY_AUDIT.md), [PERFORMANCE_REPORT](PERFORMANCE_REPORT.md).
+
+## Day 14 — Native Windows Features & Data Export (08-12-2026)
+
+Nhánh `feature/desktop-day-14-native-features` (tạo từ `feature/desktop-day-13-live-monitoring` `54ac3f3`) bổ sung đầy đủ tính năng native Windows mà không thêm runtime dependency và vẫn giữ nguyên cấu hình bảo mật Electron (`contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`):
+- **Main Native Services:** `ApplicationLogger` (xoay vòng `1 MB`, redaction), `NativePreferencesService`, `validateWindowBounds` (đa màn hình + kích thước tối thiểu `1024×700`), `exportCsvWithDialog` (`dialog.showSaveDialog`, UTF-8 BOM, chống formula injection), `NotificationService` (từng nhóm + dedupe/cooldown + click mở route), `TrayService` (icon, double-click, menu theo quyền), `app.requestSingleInstanceLock()`.
+- **Renderer Integration & UI:** Thêm `useNativeStore`, `useNativeFeatures` (phím tắt `Ctrl+1..5/R/F/E/,`, thông báo chuyển trạng thái Backend/ESP32/Capacity/RFID), background monitoring chậm tần suất (`>= 15s`, mặc định tắt), nút `Xuất CSV` qua Save Dialog cho 7 màn hình (`Xe vào/ra`, `Thẻ RFID`, `Người dùng`, `Thiết bị IoT`, `Báo cáo`, `Giao dịch`, `Nhật ký hệ thống`) và mở rộng Settings với tab **Thông báo**, **Desktop** và **Giới thiệu** (thông tin OS/Electron thật).
+- **Excel XLSX:** **NOT STARTED** (tùy chọn bổ sung sau nếu cần; ưu tiên hoàn thành CSV với Save Dialog).
+- **Kiểm chứng:** `typecheck` **PASS**, `lint -- --quiet` **PASS (0 lỗi)**, `test:api` **10/10 PASS**, `test:unit` **19/19 PASS (6 file)**, `build` **PASS**, `test:e2e:mock` **7/7 MOCK PASS (12.3s)**, `test:e2e:integration` **1/1 PASS (6.4s)** và kiểm thử native Windows (`hasSingleInstanceLock`, second-instance exit `0`, `Notification.isSupported`, `logs/app.log`, `native-preferences.json`) **PASS**. Chi tiết xem [NATIVE_FEATURES](../desktop/docs/NATIVE_FEATURES.md) và [TESTING](TESTING.md).
+
+## Day 13 — Hoàn thiện Live Monitoring, Adaptive Polling & Connection Recovery (08-12-2026)
+
+Nhánh `feature/desktop-day-13-live-monitoring` kế thừa đầy đủ nền mã nguồn đã nghiệm thu Day 12 (`f3006d8`, bao gồm UI/UX Redesign Web & Desktop):
+- **Adaptive Polling & `Retry-After`:** Main HTTP client parse header `Retry-After` (`1.000–120.000 ms`); tầng Renderer bổ sung [pollingPolicy.ts](../desktop/src/renderer/src/api/pollingPolicy.ts) áp dụng backoff lũy thừa có trần (`30.000 ms`), dừng ngay trên `401/403`/đăng xuất/ẩn cửa sổ (`refetchIntervalInBackground: false`) và tự khôi phục chu kỳ khi Backend online trở lại.
+- **Query Lifecycle & Shared Cache:** Bảo toàn shared occupancy cache (`['api', origin, 'occupancy', account]`) trên Dashboard/Parking Monitor/Reports; cô lập key thiết bị theo `user?.id` (`['api', origin, 'devices', user?.id]`); `DashboardPage` và `ParkingPage` giữ snapshot cuối đánh dấu stale khi lỗi tạm thời; `AuthProvider` gọi `resetSessionState()` khi đăng xuất/hết phiên.
+- **Monitoring UI & Settings:** Thêm [MonitoringStatus.tsx](../desktop/src/renderer/src/components/MonitoringStatus.tsx) với 8 trạng thái (`live`, `refreshing`, `waiting`, `paused`, `stale`, `failed`, `denied`, `restored`) và phân biệt thời điểm lấy API Desktop với `updatedAt` cảm biến; mở rộng Settings (`2s/3s/5s/10s/30s/60s` cho bãi đỗ, `10s/15s/30s/60s` cho thiết bị/hoạt động) cùng `parseMonitoringPreferences` validate dữ liệu lưu.
+- **Kiểm chứng:** `typecheck` **PASS**, `lint -- --quiet` **PASS (0 lỗi)**, `test:api` **10/10 PASS**, `test:unit` **14/14 PASS (5 file)**, `build` **PASS**, `test:e2e:mock` **7/7 PASS (11.6s)**, `test:e2e:integration` (Spring Boot + PostgreSQL thật `http://localhost:3000`) **1/1 PASS (7.2s)**, đối chiếu Web–Desktop cùng DB **PASS**. Hardware ESP32 vật lý: **NOT TESTED**. Chi tiết xem [LIVE_MONITORING](../desktop/docs/LIVE_MONITORING.md) và [TESTING](TESTING.md).
+
+## Day 12 — Hoàn tất nghiệm thu tích hợp Backend & CRUD (08-12-2026)
+
+Nhánh `feature/desktop-day-12-acceptance` (khởi tạo từ `feature/desktop-ui-ux-redesign-v2`, đã bao gồm cả Desktop UI/UX Redesign và Website UI/UX Redesign) đã hoàn thành kiểm thử nghiệm thu Backend thật và kiểm định toàn hệ thống:
+- **Môi trường & Cấu hình Gateway:** Xác minh `compose.yaml` + `infra/nginx.conf` chỉ expose `/api/` và `/` qua cổng `3000` (`http://localhost:3000` / `http://127.0.0.1:3000`); Backend `8080` chỉ chạy nội bộ mạng dịch vụ và `8088` chỉ phục vụ payOS webhook.
+- **Kiểm thử tĩnh, Unit & API:** `npm run typecheck` **PASS**, `npm run lint -- --quiet` **PASS (0 lỗi)** (`npm run lint` còn 49 cảnh báo `prettier/prettier` CRLF), `npm run build` **PASS**, `npm run test:api` **10/10 PASS**, `npm run test:unit` **9/9 PASS (4 file)**.
+- **Electron E2E Mock & UI Regression:** `npm run test:e2e:mock` **7/7 PASS (11.6s)** — bao phủ Auth/RBAC, shared occupancy cache (`≤ 1` GET giữa Dashboard/Parking/Reports), Live Monitoring 3s, mất kết nối & phục hồi snapshot, và responsive 6 kích thước (`1920×1080` → `1024×700`) ở cả Light/Dark theme.
+- **Electron E2E Nghiệm thu Backend thật (`npm run test:e2e:integration`):** **1/1 PASS (6.6s)** trên Spring Boot + PostgreSQL cô lập (`http://localhost:3000`) — xác minh `ADMIN` login, Dashboard, Parking Monitor, Reports, Users CRUD (`d12u_1796742262512` → `Day12 Edited 2512`), RFID CRUD (`D12F2EF0` khóa `BLOCKED` → mở khóa `NOT_ACTIVATED`), Entry/Exit, IoT Devices (Grid/Table), Transactions, System Logs (`CARD_STATUS_CHANGED`), Settings (`Đã kết nối`), đăng xuất → đăng nhập `USER` → kiểm tra RBAC/cache isolation.
+- **Đồng bộ Web–Desktop & Bảo mật:** Xác minh API + Website (`/admin/users`, `/admin/cards`, `HTTP 200`) thấy ngay user/thẻ vừa tạo từ Desktop; truy cập chưa xác thực bị chặn `401`. Electron Main giữ nguyên `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`. `npm audit --omit=dev` báo **0 lỗ hổng runtime** (12 cảnh báo dev dependency thuộc `electron-builder`).
+- **Tài liệu cập nhật:** [INTEGRATION_AUDIT](../desktop/docs/INTEGRATION_AUDIT.md), [API_INTEGRATION](../desktop/docs/API_INTEGRATION.md), [TESTING](TESTING.md).
 
 ## Desktop UI/UX redesign — 08-12-2026
 

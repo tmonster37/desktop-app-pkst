@@ -1,6 +1,6 @@
-# Dashboard Desktop — Day 08
+# Dashboard Desktop — Day 08 & Day 13 Live Synchronization
 
-Dashboard dùng `DashboardPage` → các TanStack Query độc lập → service Day 05 → Electron Main → Spring Boot. `AuthProvider` Day 07 quản lý phiên và xóa cache khi đăng xuất. Query key có origin backend và ID người dùng; chỉ chạy sau khi phiên được xác thực. Nút **Làm mới** gọi lại các query đang được phép, không tải lại cửa sổ; nút khóa trong khi đang lấy dữ liệu. Cấu hình Query mặc định: stale 30 giây, retry một lần cho lỗi mạng, timeout hoặc 503. Không có polling Dashboard; giám sát trực tiếp thuộc Day 10.
+Dashboard dùng `DashboardPage` → các TanStack Query độc lập → service Day 05 → Electron Main → Spring Boot. `AuthProvider` quản lý phiên và xóa cache khi đăng xuất. Query key có origin backend và ID người dùng (`['api', scope, resource, user?.id]`); chỉ chạy sau khi phiên được xác thực. Nút **Làm mới** gọi lại các query đang được phép, không tải lại cửa sổ. Cấu hình Query mặc định: `staleTime` 30 giây, retry một lần cho lỗi mạng, timeout hoặc 503. Từ Day 13, Dashboard dùng chung query occupancy ([useParkingOccupancy](../src/renderer/src/api/useParkingOccupancy.ts)) với Parking Monitor & Reports và áp dụng chính sách adaptive polling ([pollingPolicy.ts](../src/renderer/src/api/pollingPolicy.ts)) cho occupancy, thiết bị (`deviceSummary`) và hoạt động gần đây (`scanLogs` / `parkingSessions`), giữ nguyên snapshot occupancy cuối gắn cờ stale khi lỗi kết nối tạm thời. Xem thêm [LIVE_MONITORING](LIVE_MONITORING.md).
 
 ## Nguồn dữ liệu và KPI
 

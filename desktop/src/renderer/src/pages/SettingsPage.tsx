@@ -1,5 +1,5 @@
 import { useState, type KeyboardEvent } from 'react'
-import { Activity, Info, Palette, RotateCcw, Server, Shield } from 'lucide-react'
+import { Activity, Bell, Info, Monitor, Palette, RotateCcw, Server, Shield } from 'lucide-react'
 import { useOutletContext } from 'react-router'
 import { useAuth } from '../auth/authStore'
 import { Button, Select } from '../components/ui/Controls'
@@ -13,13 +13,23 @@ import {
   type ParkingIntervalMs,
   type SecondaryIntervalMs
 } from '../stores/monitoringStore'
+import { useNativeStore } from '../stores/nativeStore'
 import { BackendConnectionCard } from './BackendConnectionCard'
 
-type SettingsTab = 'appearance' | 'monitoring' | 'connection' | 'account' | 'about'
+type SettingsTab =
+  | 'appearance'
+  | 'monitoring'
+  | 'notifications'
+  | 'desktop'
+  | 'connection'
+  | 'account'
+  | 'about'
 
 const tabs: Array<{ id: SettingsTab; label: string; icon: typeof Palette }> = [
   { id: 'appearance', label: 'Giao diện', icon: Palette },
   { id: 'monitoring', label: 'Giám sát trực tiếp', icon: Activity },
+  { id: 'notifications', label: 'Thông báo', icon: Bell },
+  { id: 'desktop', label: 'Desktop', icon: Monitor },
   { id: 'connection', label: 'Kết nối backend', icon: Server },
   { id: 'account', label: 'Tài khoản & Phiên', icon: Shield },
   { id: 'about', label: 'Giới thiệu', icon: Info }
@@ -55,6 +65,12 @@ export function SettingsPage(): React.JSX.Element {
   const setDeviceIntervalMs = useMonitoringStore((state) => state.setDeviceIntervalMs)
   const setActivityIntervalMs = useMonitoringStore((state) => state.setActivityIntervalMs)
   const restoreDefaults = useMonitoringStore((state) => state.restoreDefaults)
+
+  const nativePrefs = useNativeStore((state) => state.prefs)
+  const systemInfo = useNativeStore((state) => state.systemInfo)
+  const updateNativePrefs = useNativeStore((state) => state.updatePreferences)
+  const sendNotification = useNativeStore((state) => state.sendNotification)
+  const quitApp = useNativeStore((state) => state.quitApp)
 
   return (
     <div className="shell-page">
@@ -142,10 +158,12 @@ export function SettingsPage(): React.JSX.Element {
                   setParkingIntervalMs(Number(event.currentTarget.value) as ParkingIntervalMs)
                 }
                 options={[
+                  { value: '2000', label: '2 giây' },
                   { value: '3000', label: '3 giây (Mặc định)' },
                   { value: '5000', label: '5 giây' },
                   { value: '10000', label: '10 giây' },
-                  { value: '15000', label: '15 giây' }
+                  { value: '30000', label: '30 giây' },
+                  { value: '60000', label: '60 giây' }
                 ]}
               />
             </div>
@@ -164,7 +182,8 @@ export function SettingsPage(): React.JSX.Element {
                 options={[
                   { value: '10000', label: '10 giây (Mặc định)' },
                   { value: '15000', label: '15 giây' },
-                  { value: '30000', label: '30 giây' }
+                  { value: '30000', label: '30 giây' },
+                  { value: '60000', label: '60 giây' }
                 ]}
               />
             </div>
@@ -183,7 +202,8 @@ export function SettingsPage(): React.JSX.Element {
                 options={[
                   { value: '10000', label: '10 giây (Mặc định)' },
                   { value: '15000', label: '15 giây' },
-                  { value: '30000', label: '30 giây' }
+                  { value: '30000', label: '30 giây' },
+                  { value: '60000', label: '60 giây' }
                 ]}
               />
             </div>
@@ -201,6 +221,194 @@ export function SettingsPage(): React.JSX.Element {
                 }}
               >
                 Khôi phục mặc định
+              </Button>
+            </div>
+          </Card>
+        </div>
+      )}
+
+      {activeTab === 'notifications' && (
+        <div role="tabpanel" id="panel-notifications" aria-labelledby="tab-notifications">
+          <Card
+            title="Thông báo Windows"
+            description="Thông báo sự kiện chuyển trạng thái; tự chống lặp (cooldown) và ẩn dữ liệu nhạy cảm."
+          >
+            <div className="shell-settings-row">
+              <label htmlFor="settings-notify-enabled">
+                <strong>Bật thông báo Desktop</strong>
+                <p>Cho phép hiển thị thông báo native trên Windows.</p>
+              </label>
+              <input
+                type="checkbox"
+                id="settings-notify-enabled"
+                checked={nativePrefs.notificationsEnabled}
+                onChange={(e) =>
+                  void updateNativePrefs({ notificationsEnabled: e.currentTarget.checked })
+                }
+              />
+            </div>
+            <div className="shell-settings-row">
+              <label htmlFor="settings-notify-backend">
+                <strong>Kết nối Backend</strong>
+                <p>Thông báo khi mất kết nối hoặc khôi phục kết nối máy chủ.</p>
+              </label>
+              <input
+                type="checkbox"
+                id="settings-notify-backend"
+                disabled={!nativePrefs.notificationsEnabled}
+                checked={nativePrefs.notifyBackend}
+                onChange={(e) => void updateNativePrefs({ notifyBackend: e.currentTarget.checked })}
+              />
+            </div>
+            <div className="shell-settings-row">
+              <label htmlFor="settings-notify-devices">
+                <strong>Thiết bị IoT</strong>
+                <p>Thông báo khi ESP32 chuyển trạng thái ngoại tuyến / trực tuyến.</p>
+              </label>
+              <input
+                type="checkbox"
+                id="settings-notify-devices"
+                disabled={!nativePrefs.notificationsEnabled}
+                checked={nativePrefs.notifyDevices}
+                onChange={(e) => void updateNativePrefs({ notifyDevices: e.currentTarget.checked })}
+              />
+            </div>
+            <div className="shell-settings-row">
+              <label htmlFor="settings-notify-capacity">
+                <strong>Cảnh báo đầy bãi đỗ</strong>
+                <p>Thông báo khi số chỗ trống hợp lệ chuyển về 0.</p>
+              </label>
+              <input
+                type="checkbox"
+                id="settings-notify-capacity"
+                disabled={!nativePrefs.notificationsEnabled}
+                checked={nativePrefs.notifyCapacity}
+                onChange={(e) =>
+                  void updateNativePrefs({ notifyCapacity: e.currentTarget.checked })
+                }
+              />
+            </div>
+            <div className="shell-settings-row">
+              <label htmlFor="settings-notify-rfid">
+                <strong>Cảnh báo từ chối thẻ RFID</strong>
+                <p>Thông báo khi có lượt quét bị từ chối tại cổng (tài khoản ADMIN).</p>
+              </label>
+              <input
+                type="checkbox"
+                id="settings-notify-rfid"
+                disabled={!nativePrefs.notificationsEnabled}
+                checked={nativePrefs.notifyRfid}
+                onChange={(e) => void updateNativePrefs({ notifyRfid: e.currentTarget.checked })}
+              />
+            </div>
+            <div className="shell-settings-actions">
+              <span className="shell-connection">
+                Nhấn vào thông báo sẽ mở cửa sổ và đi tới màn hình tương ứng.
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!nativePrefs.notificationsEnabled}
+                onClick={() => {
+                  void sendNotification({
+                    category: 'test',
+                    title: 'MAIN Smart Parking',
+                    body: 'Thông báo Windows native đang hoạt động.',
+                    route: '/settings'
+                  }).then((shown) =>
+                    setToast(
+                      shown
+                        ? 'Đã gửi thông báo thử tới Windows.'
+                        : 'Không thể gửi thông báo (kiểm tra cài đặt OS).'
+                    )
+                  )
+                }}
+              >
+                Gửi thông báo thử
+              </Button>
+            </div>
+          </Card>
+        </div>
+      )}
+
+      {activeTab === 'desktop' && (
+        <div role="tabpanel" id="panel-desktop" aria-labelledby="tab-desktop">
+          <Card
+            title="Hành vi Desktop & Khay hệ thống"
+            description="Quản lý cửa sổ, System Tray và chính sách giám sát khi ứng dụng chạy ẩn."
+          >
+            <div className="shell-settings-row">
+              <label htmlFor="settings-minimize-tray">
+                <strong>Thu nhỏ xuống khay hệ thống</strong>
+                <p>Ẩn cửa sổ xuống System Tray thay vì thanh tác vụ khi bấm thu nhỏ.</p>
+              </label>
+              <input
+                type="checkbox"
+                id="settings-minimize-tray"
+                checked={nativePrefs.minimizeToTray}
+                onChange={(e) => void updateNativePrefs({ minimizeToTray: e.currentTarget.checked })}
+              />
+            </div>
+            <div className="shell-settings-row">
+              <label htmlFor="settings-close-tray">
+                <strong>Đóng cửa sổ ẩn xuống khay</strong>
+                <p>Nút X chỉ ẩn cửa sổ; dùng menu Tray hoặc nút bên dưới để thoát hẳn.</p>
+              </label>
+              <input
+                type="checkbox"
+                id="settings-close-tray"
+                checked={nativePrefs.closeToTray}
+                onChange={(e) => void updateNativePrefs({ closeToTray: e.currentTarget.checked })}
+              />
+            </div>
+            <div className="shell-settings-row">
+              <label htmlFor="settings-bg-monitoring">
+                <strong>Giám sát nền khi ẩn cửa sổ</strong>
+                <p>Tự động giảm tần suất polling (tối thiểu 15s) khi cửa sổ ẩn; tắt khi đăng xuất.</p>
+              </label>
+              <input
+                type="checkbox"
+                id="settings-bg-monitoring"
+                checked={nativePrefs.backgroundMonitoring}
+                onChange={(e) =>
+                  void updateNativePrefs({ backgroundMonitoring: e.currentTarget.checked })
+                }
+              />
+            </div>
+            <div className="shell-settings-row">
+              <label htmlFor="settings-remember-size">
+                <strong>Ghi nhớ kích thước cửa sổ</strong>
+                <p>Khôi phục chiều rộng, chiều cao và trạng thái phóng to khi mở lại.</p>
+              </label>
+              <input
+                type="checkbox"
+                id="settings-remember-size"
+                checked={nativePrefs.rememberWindowSize}
+                onChange={(e) =>
+                  void updateNativePrefs({ rememberWindowSize: e.currentTarget.checked })
+                }
+              />
+            </div>
+            <div className="shell-settings-row">
+              <label htmlFor="settings-remember-pos">
+                <strong>Ghi nhớ vị trí cửa sổ</strong>
+                <p>Tự căn giữa màn hình chính nếu màn hình phụ bị ngắt kết nối.</p>
+              </label>
+              <input
+                type="checkbox"
+                id="settings-remember-pos"
+                checked={nativePrefs.rememberWindowPosition}
+                onChange={(e) =>
+                  void updateNativePrefs({ rememberWindowPosition: e.currentTarget.checked })
+                }
+              />
+            </div>
+            <div className="shell-settings-actions">
+              <span className="shell-connection">
+                Phím tắt: Ctrl+1..5 điều hướng · Ctrl+R làm mới · Ctrl+F tìm · Ctrl+E xuất CSV · Ctrl+, Cài đặt.
+              </span>
+              <Button variant="danger" size="sm" onClick={() => void quitApp()}>
+                Thoát ứng dụng
               </Button>
             </div>
           </Card>
@@ -261,23 +469,31 @@ export function SettingsPage(): React.JSX.Element {
             <dl className="shell-settings-info">
               <div>
                 <dt>Tên ứng dụng</dt>
-                <dd>MAIN Smart Parking Desktop</dd>
+                <dd>{systemInfo?.appName ?? 'MAIN Smart Parking Desktop'}</dd>
               </div>
               <div>
                 <dt>Phiên bản</dt>
-                <dd>{layout.version ?? 'Chưa rõ'}</dd>
+                <dd>{systemInfo?.appVersion ?? layout.version ?? 'Chưa rõ'}</dd>
               </div>
               <div>
-                <dt>Nền tảng</dt>
-                <dd>{navigator.platform}</dd>
+                <dt>Electron</dt>
+                <dd>{systemInfo?.electronVersion ?? '—'}</dd>
+              </div>
+              <div>
+                <dt>Hệ điều hành</dt>
+                <dd>
+                  {systemInfo
+                    ? `${systemInfo.platform} ${systemInfo.osRelease}`
+                    : navigator.platform}
+                </dd>
               </div>
               <div>
                 <dt>Môi trường</dt>
-                <dd>{import.meta.env.DEV ? 'Phát triển (Dev)' : 'Ứng dụng cục bộ'}</dd>
+                <dd>{(systemInfo?.isDev ?? import.meta.env.DEV) ? 'Phát triển (Dev)' : 'Ứng dụng cục bộ'}</dd>
               </div>
               <div>
-                <dt>Thông báo & System Tray</dt>
-                <dd>Thuộc phạm vi Day 14 (chưa bật)</dd>
+                <dt>System Tray & Thông báo</dt>
+                <dd>Đã tích hợp (Day 14 Native Features)</dd>
               </div>
             </dl>
           </Card>

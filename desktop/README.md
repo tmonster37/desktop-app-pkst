@@ -44,6 +44,8 @@ Dashboard dùng dữ liệu Spring Boot cho chỗ đỗ, thẻ RFID còn hiệu 
 
 Mở **Bãi đỗ xe** để xem sơ đồ, danh sách và chi tiết từng vị trí. Xem [nguồn dữ liệu và hướng dẫn kiểm tra](docs/PARKING_MONITOR.md).
 
-## Trạng thái tích hợp Day 12
+## Trạng thái Day 12–14
 
-Xem [kiểm toán 11 màn hình](docs/INTEGRATION_AUDIT.md) và [hướng dẫn kết nối API](docs/API_INTEGRATION.md). Các smoke hiện dùng fixture; cần Spring Boot/PostgreSQL thử nghiệm để nghiệm thu CRUD và đối chiếu Web–Desktop trước Day 13.
+- **Day 12 (Tích hợp & Nghiệm thu):** Hoàn tất đối chiếu 11 màn hình, CRUD Users/RFID thật và đồng bộ Web–Desktop ([INTEGRATION_AUDIT](docs/INTEGRATION_AUDIT.md), [API_INTEGRATION](docs/API_INTEGRATION.md)).
+- **Day 13 (Live Monitoring):** Tích hợp TanStack Query polling tuần tự (3s/10s), adaptive backoff, `Retry-After` và connection recovery ([LIVE_MONITORING](docs/LIVE_MONITORING.md)).
+- **Day 14 (Native Windows & Data Export):** Hoàn thành Single Instance Lock, System Tray, Windows Notifications, Background Monitoring (tùy chọn), Save Dialog CSV Export, Window Bounds Persistence, Keyboard Shortcuts và Application Logger ([NATIVE_FEATURES](docs/NATIVE_FEATURES.md)). Excel XLSX là hạng mục tùy chọn (**NOT STARTED**).

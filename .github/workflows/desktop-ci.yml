@@ -51,8 +51,11 @@ jobs:
           cache-dependency-path: desktop/package-lock.json
       - run: npm ci --no-fund --no-audit
       - run: npm run build
-      - run: npm run test:e2e:mock
+      - name: Run Electron E2E (Mock)
         shell: pwsh
+        run: |
+          Remove-Item Env:ELECTRON_RUN_AS_NODE -ErrorAction SilentlyContinue
+          npm run test:e2e:mock
       - uses: actions/upload-artifact@v4
         if: always()
         with:

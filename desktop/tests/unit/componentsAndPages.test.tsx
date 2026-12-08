@@ -1,7 +1,7 @@
 import { render, screen, fireEvent } from '@testing-library/react'
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
-import { AuthContext, type AuthStore } from '../../src/renderer/src/auth/authStore'
+import { AuthContext } from '../../src/renderer/src/auth/authStore'
 import { Header } from '../../src/renderer/src/layout/Header'
 import { StatusBar } from '../../src/renderer/src/layout/StatusBar'
 import type { LayoutContext } from '../../src/renderer/src/layout/layoutPreferences'
@@ -9,23 +9,20 @@ import { OccupancyChart } from '../../src/renderer/src/pages/OccupancyChart'
 import { SettingsPage } from '../../src/renderer/src/pages/SettingsPage'
 import { useMonitoringStore } from '../../src/renderer/src/stores/monitoringStore'
 
-const mockAuth: AuthStore = {
+const mockAuth = {
   session: {
-    status: 'authenticated',
+    status: 'authenticated' as const,
     user: {
       id: '11111111-1111-1111-1111-111111111111',
       username: 'test_admin',
       fullName: 'Quản trị viên thử nghiệm',
-      role: 'ADMIN',
-      status: 'ACTIVE',
+      role: 'ADMIN' as const,
+      status: 'ACTIVE' as const,
       phone: null
     }
   },
-  notice: null,
-  submitLogin: vi.fn().mockResolvedValue(undefined),
-  logout: vi.fn().mockResolvedValue(undefined),
-  expireSession: vi.fn(),
-  clearNotice: vi.fn()
+  submitLogin: vi.fn().mockReturnValue(true),
+  logout: vi.fn().mockResolvedValue(undefined)
 }
 
 const mockLayout: LayoutContext = {
@@ -36,10 +33,11 @@ const mockLayout: LayoutContext = {
   version: '1.0.0',
   backend: {
     config: { state: 'configured', baseUrl: 'http://localhost:3000', timeoutMs: 10_000 },
-    status: { kind: 'connected', label: 'Đã kết nối', detail: 'OK' },
-    lastCheckedAt: Date.now(),
-    isChecking: false,
-    check: vi.fn().mockResolvedValue(undefined)
+    status: { label: 'Đã kết nối', tone: 'success' },
+    checking: false,
+    result: { ok: true, httpStatus: 200, checkedAt: Date.now(), durationMs: 12 },
+    message: undefined,
+    test: vi.fn()
   }
 }
 
