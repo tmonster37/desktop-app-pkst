@@ -47,15 +47,27 @@ public class AuthController {
 
   public record Register(String username, String password, String fullName, String phone) {}
 
-  public record Login(String username, String password) {}
+  public record Login(String username, String password) {
+    @Override
+    public String toString() {
+      return "Login[redacted]";
+    }
+  }
+
+  public record CsrfView(String token, String headerName) {
+    @Override
+    public String toString() {
+      return "CsrfView[redacted]";
+    }
+  }
 
   public record Profile(String fullName, String phone) {}
 
   public record Password(String currentPassword, String newPassword) {}
 
   @GetMapping("/auth/csrf")
-  Object csrf(CsrfToken token) {
-    return Util.map("token", token.getToken(), "headerName", token.getHeaderName());
+  CsrfView csrf(CsrfToken token) {
+    return new CsrfView(token.getToken(), token.getHeaderName());
   }
 
   @PostMapping("/auth/register")

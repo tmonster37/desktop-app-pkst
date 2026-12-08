@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { queryDefaults } from './api/queryDefaults'
+import { AuthProvider } from './auth/AuthProvider'
 import { useTheme } from './components/ui/useTheme'
 import { AppRouter } from './routes/AppRouter'
 
@@ -9,7 +10,9 @@ export default function App(): React.JSX.Element {
   const theme = useTheme()
   return (
     <QueryClientProvider client={queryClient}>
-      <AppRouter theme={theme} />
+      <AuthProvider>
+        <AppRouter theme={theme} />
+      </AuthProvider>
     </QueryClientProvider>
   )
 }

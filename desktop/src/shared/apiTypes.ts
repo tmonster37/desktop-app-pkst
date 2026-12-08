@@ -1,4 +1,5 @@
 import type { BackendData } from './apiContracts'
+import type { AuthenticatedUser, LoginRequest } from './authContract'
 
 export const apiOperations = [
   'probe',
@@ -48,5 +49,6 @@ export type BackendCheck =
 export type BackendBridge = {
   getConfig(): Promise<ApiConfig>
   read<K extends ApiOperation>(operation: K, requestId: string): Promise<ApiResult<BackendData[K]>>
+  login(credentials: LoginRequest, requestId: string): Promise<ApiResult<AuthenticatedUser>>
   cancel(requestId: string): void
 }

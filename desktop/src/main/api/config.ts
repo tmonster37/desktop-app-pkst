@@ -1,3 +1,4 @@
+import { isLoopback } from '../../shared/authContract'
 import type { ApiConfig } from '../../shared/apiTypes'
 
 const defaultTimeout = 10_000
@@ -14,7 +15,7 @@ export function readApiConfig(rawUrl: string, rawTimeout: string, dev: boolean):
     if (!/^https?:\/\/[^/?#\\]+\/*$/i.test(input) || /\s/.test(input)) throw new Error()
     const url = new URL(input)
     const host = url.hostname
-    const loopback = host === 'localhost' || host === '[::1]' || /^127(?:\.\d{1,3}){3}$/.test(host)
+    const loopback = isLoopback(host)
     const privateIpv4 =
       /^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)\d/.test(host) &&
       /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)

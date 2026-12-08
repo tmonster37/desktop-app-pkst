@@ -6,6 +6,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { app, BrowserWindow } from 'electron'
 
 app.setPath('userData', mkdtempSync(join(tmpdir(), 'main-parking-smoke-')))
+process.env.PARKING_API_BASE_URL = ''
 
 let phase = 'window startup'
 const timeout = setTimeout(() => {
@@ -25,11 +26,11 @@ app.once('browser-window-created', (_, window) => {
       assert.deepEqual(window.getMinimumSize(), [1024, 700])
       assert.equal(window.isVisible(), true)
       assert.equal(window.getTitle(), 'MAIN Smart Parking')
-      for (let attempt = 0; attempt < 40 && !contents.getURL().endsWith('#/dashboard'); attempt++) {
+      for (let attempt = 0; attempt < 40 && !contents.getURL().endsWith('#/login'); attempt++) {
         await delay(50)
       }
       const originalUrl = contents.getURL()
-      assert.equal(new URL(originalUrl).hash, '#/dashboard')
+      assert.equal(new URL(originalUrl).hash, '#/login')
       const entryUrl = originalUrl.split('#')[0]
       if (process.env.ELECTRON_RENDERER_URL) {
         assert.equal(entryUrl, new URL(process.env.ELECTRON_RENDERER_URL).href)
@@ -48,14 +49,37 @@ app.once('browser-window-created', (_, window) => {
           popupDenied: window.open('about:blank') === null
         }))()
       `)
-      assert.equal(state.heading, 'Tổng quan')
+      assert.equal(state.heading, 'Đăng nhập')
       assert.deepEqual(state.bridge.sort(), ['backend', 'getAppVersion'])
-      assert.deepEqual(state.backendBridge.sort(), ['cancel', 'getConfig', 'read'])
+      assert.deepEqual(state.backendBridge.sort(), ['cancel', 'getConfig', 'login', 'read'])
       assert.equal(state.rawElectron, 'undefined')
       assert.equal(state.nodeRequire, 'undefined')
       assert.equal(state.version, app.getVersion())
       assert.equal(state.popupDenied, true)
       assert.equal(BrowserWindow.getAllWindows().length, 1)
+
+      phase = 'unconfigured login'
+      for (let i = 0; i < 40; i++) {
+        if (
+          await contents.executeJavaScript(
+            "document.querySelector('.auth-connection code')?.textContent === 'PARKING_API_BASE_URL'"
+          )
+        )
+          break
+        await delay(50)
+      }
+      assert.equal(
+        await contents.executeJavaScript(
+          "document.querySelector('.auth-connection code')?.textContent"
+        ),
+        'PARKING_API_BASE_URL'
+      )
+      assert.equal(
+        await contents.executeJavaScript(
+          "document.querySelector('form button[type=submit]').disabled"
+        ),
+        true
+      )
 
       phase = 'navigation'
       const deniedNavigation = new Promise((resolve) => {

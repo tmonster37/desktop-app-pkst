@@ -1,8 +1,16 @@
 import { session, type IpcMainEvent, type IpcMainInvokeEvent, type WebContents } from 'electron'
-import { apiOperations, type ApiOperation } from '../../shared/apiTypes'
+import { z } from 'zod'
+import { canSendLogin, isUsername, normalizeUsername } from '../../shared/authContract'
+import { apiOperations, type ApiOperation, type ApiResult } from '../../shared/apiTypes'
 import { createBackend } from './backend'
 import { createHttpClient } from './client'
 import { readApiConfig } from './config'
+import { createLogin } from './login'
+
+const loginRequest = z.strictObject({
+  username: z.string().transform(normalizeUsername).refine(isUsername),
+  password: z.string().min(1)
+})
 
 function isOperation(value: unknown): value is ApiOperation {
   return apiOperations.some((operation) => value === operation)
@@ -22,10 +30,30 @@ export function attachBackendIpc(
     import.meta.env.DEV
   )
   const backendSession = session.fromPartition('parking-api')
-  const read = createBackend(
-    createHttpClient(config, (input, init) => backendSession.fetch(input, init))
+  const probeSession = session.fromPartition('parking-probe')
+  const send = createHttpClient(config, (input, init) => backendSession.fetch(input, init))
+  const read = createBackend(send)
+  const probe = createBackend(
+    createHttpClient(config, (input, init) => probeSession.fetch(input, init))
   )
+  const login = createLogin(send, () => backendSession.clearStorageData({ storages: ['cookies'] }))
   const pending = new Map<string, AbortController>()
+  let loginPending = false
+  let authenticated = false
+
+  async function run<T>(
+    id: string,
+    operation: (signal: AbortSignal) => Promise<ApiResult<T>>
+  ): Promise<ApiResult<T>> {
+    if (pending.has(id) || pending.size >= 16) throw new Error('Invalid backend request')
+    const controller = new AbortController()
+    pending.set(id, controller)
+    try {
+      return await operation(controller.signal)
+    } finally {
+      pending.delete(id)
+    }
+  }
 
   contents.ipc.handle('backend:get-config', (event, ...args: unknown[]) => {
     assertTrustedSender(event)
@@ -36,27 +64,43 @@ export function attachBackendIpc(
   contents.ipc.handle('backend:read', async (event, ...args: unknown[]) => {
     assertTrustedSender(event)
     const [operation, requestId] = args
-    if (
-      args.length !== 2 ||
-      !isOperation(operation) ||
-      !isRequestId(requestId) ||
-      pending.has(requestId) ||
-      pending.size >= 16
-    )
+    if (args.length !== 2 || !isOperation(operation) || !isRequestId(requestId)) {
       throw new Error('Invalid backend request')
+    }
+    if (operation === 'probe') return run(requestId, (signal) => probe('probe', signal))
+    if (!authenticated) return { ok: false, error: { kind: 'unauthorized', code: 'AUTH_REQUIRED' } }
+    const result = await run(requestId, (signal) => read(operation, signal))
+    if (!result.ok && result.error.kind === 'unauthorized') authenticated = false
+    return result
+  })
 
-    const controller = new AbortController()
-    pending.set(requestId, controller)
+  contents.ipc.handle('backend:login', async (event, ...args: unknown[]) => {
+    assertTrustedSender(event)
+    const [credentials, requestId] = args
+    if (args.length !== 2 || !isRequestId(requestId)) throw new Error('Invalid login request')
+    const parsed = loginRequest.safeParse(credentials)
+    if (!parsed.success || Buffer.byteLength(JSON.stringify(parsed.data)) > 65_536) {
+      return { ok: false, error: { kind: 'invalid-request' } }
+    }
+    if (config.state !== 'configured' || !canSendLogin(config.baseUrl)) {
+      return { ok: false, error: { kind: 'configuration' } }
+    }
+    if (loginPending || authenticated) return { ok: false, error: { kind: 'conflict' } }
+
+    loginPending = true
     try {
-      return await read(operation, controller.signal)
+      return await run(requestId, async (signal) => {
+        const result = await login(parsed.data, signal)
+        authenticated = result.ok && !signal.aborted
+        return signal.aborted ? { ok: false, error: { kind: 'cancelled' } } : result
+      })
     } finally {
-      pending.delete(requestId)
+      loginPending = false
     }
   })
 
   contents.ipc.on('backend:cancel', (event, ...args: unknown[]) => {
     const [requestId] = args
-    // A denied fire-and-forget event has no caller to receive an exception.
     try {
       assertTrustedSender(event)
     } catch {
@@ -65,8 +109,12 @@ export function attachBackendIpc(
     if (args.length === 1 && isRequestId(requestId)) pending.get(requestId)?.abort()
   })
 
-  contents.once('destroyed', () => {
+  function resetAuthentication(): void {
+    authenticated = false
     for (const controller of pending.values()) controller.abort()
-    pending.clear()
+  }
+  contents.on('did-start-navigation', (event) => {
+    if (event.isMainFrame && !event.isSameDocument) resetAuthentication()
   })
+  contents.once('destroyed', resetAuthentication)
 }
