@@ -1,8 +1,20 @@
-﻿import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useQuery, type UseQueryResult } from '@tanstack/react-query'
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip as ChartTooltip,
+  XAxis,
+  YAxis
+} from 'recharts'
+import { Download } from 'lucide-react'
 import { useAuth } from '../auth/authStore'
 import { deviceService, managementRead } from '../api/services'
 import { useParkingOccupancy } from '../api/useParkingOccupancy'
+import { useMonitoringStore } from '../stores/monitoringStore'
+import { exportRowsToCsv } from '../utils/exportCsv'
 import type { BackendData } from '../../../shared/apiContracts'
 import type { ManagementQuery, ManagementResource } from '../../../shared/apiTypes'
 import { Button, Input, Select } from '../components/ui/Controls'
@@ -128,14 +140,22 @@ function Item({ name, value }: { name: string; value: React.ReactNode }): React.
 
 export function DevicesPage(): React.JSX.Element {
   const layout = useOutletContext<LayoutContext>()
+  const autoRefresh = useMonitoringStore((s) => s.autoRefresh)
+  const deviceIntervalMs = useMonitoringStore((s) => s.deviceIntervalMs)
+  const markUpdated = useMonitoringStore((s) => s.markUpdated)
   const [search, setSearch] = useState(''),
     [filter, setFilter] = useState(''),
     [selected, setSelected] = useState<Device | null>(null)
   const query = useQuery({
     queryKey: ['api', layout.backend.config?.baseUrl, 'devices'],
     queryFn: ({ signal }) => deviceService.list(signal),
-    retry: false
+    retry: false,
+    refetchInterval: autoRefresh ? deviceIntervalMs : false,
+    refetchIntervalInBackground: false
   })
+  useEffect(() => {
+    if (query.dataUpdatedAt > 0) markUpdated(query.dataUpdatedAt)
+  }, [query.dataUpdatedAt, markUpdated])
   const devices = query.data ?? []
   const visible = devices.filter(
     (item) =>
@@ -296,15 +316,59 @@ export function ReportsPage(): React.JSX.Element {
     void occupancy.refetch()
   }
   const bar = snapshot && metrics && metrics.total > 0 ? snapshot : null
+  const activityBars = [
+    { name: 'Phiên vào', value: sessions.data?.totalElements ?? 0 },
+    ...(admin
+      ? [
+          { name: 'Quét IN', value: entryScans.data?.totalElements ?? 0 },
+          { name: 'Quét OUT', value: exitScans.data?.totalElements ?? 0 },
+          { name: 'Từ chối', value: denied.data?.totalElements ?? 0 }
+        ]
+      : [])
+  ]
+  const canExport = sessions.isSuccess || (snapshot !== undefined && metrics !== undefined)
+  const handleExport = (): void => {
+    const rows: Array<Array<string | number>> = [
+      ['Từ ngày', from || 'Không giới hạn'],
+      ['Đến ngày', to || 'Không giới hạn'],
+      ['Phiên vào trong kỳ', sessions.isSuccess ? sessions.data.totalElements : 'Chưa tải'],
+      ...(admin
+        ? [
+            ['Quét IN cho phép', entryScans.isSuccess ? entryScans.data.totalElements : 'Chưa tải'],
+            ['Quét OUT cho phép', exitScans.isSuccess ? exitScans.data.totalElements : 'Chưa tải'],
+            ['Quét bị từ chối', denied.isSuccess ? denied.data.totalElements : 'Chưa tải']
+          ]
+        : []),
+      ...(snapshot && metrics
+        ? [
+            ['Chỗ trống hiện tại', snapshot.freeCount],
+            ['Chỗ đã đỗ hiện tại', snapshot.occupiedCount],
+            ['Chưa xác định hiện tại', snapshot.unknownCount],
+            ['Tổng vị trí', metrics.total]
+          ]
+        : [])
+    ]
+    exportRowsToCsv(`bao-cao-bai-do-${from || 'all'}-${to || 'now'}.csv`, ['Chỉ số', 'Giá trị'], rows)
+  }
   return (
     <div className="shell-page">
       <PageHeader
         title="Báo cáo"
         description="Số đếm lịch sử do Backend lọc trên toàn bộ dữ liệu; tình trạng chỗ đỗ là snapshot hiện tại."
         actions={
-          <Button variant="outline" onClick={refresh}>
-            Làm mới
-          </Button>
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <Button
+              variant="outline"
+              icon={<Download size={15} />}
+              disabled={!canExport}
+              onClick={handleExport}
+            >
+              Xuất CSV
+            </Button>
+            <Button variant="outline" onClick={refresh}>
+              Làm mới
+            </Button>
+          </div>
         }
       />
       <Card
@@ -346,6 +410,33 @@ export function ReportsPage(): React.JSX.Element {
       {(sessions.isError ||
         (admin && (entryScans.isError || exitScans.isError || denied.isError))) && (
         <ErrorState title="Một phần báo cáo chưa tải được" description={failed} onRetry={refresh} />
+      )}
+      {sessions.isSuccess && (
+        <Card
+          title="Biểu đồ hoạt động trong kỳ"
+          description="Tổng hợp theo số lượng đã xác thực bởi Backend trong khoảng thời gian đã chọn."
+        >
+          <div style={{ width: '100%', height: 220, minWidth: 0, overflow: 'hidden' }}>
+            <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+              <BarChart data={activityBars} margin={{ top: 8, right: 16, left: 0, bottom: 4 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                <XAxis dataKey="name" stroke="var(--muted)" fontSize={12} />
+                <YAxis allowDecimals={false} stroke="var(--muted)" fontSize={12} />
+                <ChartTooltip
+                  formatter={(value) => [`${value}`, 'Số lượng']}
+                  contentStyle={{
+                    background: 'var(--surface)',
+                    border: '1px solid var(--border)',
+                    borderRadius: 'var(--radius-2)',
+                    color: 'var(--text)',
+                    fontSize: '12px'
+                  }}
+                />
+                <Bar dataKey="value" fill="var(--primary)" radius={[6, 6, 0, 0]} maxBarSize={56} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </Card>
       )}
       <Card
         title="Chỗ đỗ hiện tại"
@@ -415,15 +506,56 @@ export function TransactionsPage(): React.JSX.Element {
   const orders = usePage<Order>('orders', filters, resource === 'orders')
   const receipts = usePage<Receipt>('receipts', filters, resource === 'receipts')
   const active = resource === 'orders' ? orders : receipts
+  const exportTransactions = (): void => {
+    if (resource === 'orders' && orders.data?.items.length) {
+      exportRowsToCsv(
+        `don-gia-han-trang-${page + 1}.csv`,
+        ['Mã đơn', 'Mã thẻ', 'Số tiền', 'Tiền tệ', 'Trạng thái', 'Tạo lúc', 'Thanh toán lúc'],
+        orders.data.items.map((r) => [
+          r.id,
+          r.cardId,
+          r.amountVnd,
+          r.currency,
+          r.status,
+          r.createdAt,
+          r.paidAt
+        ])
+      )
+    } else if (resource === 'receipts' && receipts.data?.items.length) {
+      exportRowsToCsv(
+        `bien-nhan-trang-${page + 1}.csv`,
+        ['Mã biên nhận', 'Mã đơn', 'Nhà cung cấp', 'Trạng thái xử lý', 'Nhận lúc'],
+        receipts.data.items.map((r) => [
+          r.id,
+          r.orderId,
+          r.provider,
+          r.processingStatus,
+          r.receivedAt
+        ])
+      )
+    }
+  }
+  const hasTransactionRows =
+    resource === 'orders' ? Boolean(orders.data?.items.length) : Boolean(receipts.data?.items.length)
   return (
     <div className="shell-page">
       <PageHeader
         title="Giao dịch"
         description="Đơn gia hạn và biên nhận; đơn PENDING chưa được thanh toán."
         actions={
-          <Button variant="outline" onClick={() => void active.refetch()}>
-            Làm mới
-          </Button>
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <Button
+              variant="outline"
+              icon={<Download size={15} />}
+              disabled={!hasTransactionRows}
+              onClick={exportTransactions}
+            >
+              Xuất CSV
+            </Button>
+            <Button variant="outline" onClick={() => void active.refetch()}>
+              Làm mới
+            </Button>
+          </div>
         }
       />
       <Card>
@@ -625,15 +757,50 @@ export function LogsPage(): React.JSX.Element {
   const audit = usePage<Audit>('audit', filters, tab === 'audit')
   const scans = usePage<Scan>('scans', filters, tab === 'scans')
   const active = tab === 'audit' ? audit : scans
+  const exportLogs = (): void => {
+    if (tab === 'audit' && audit.data?.items.length) {
+      exportRowsToCsv(
+        `audit-logs-trang-${page + 1}.csv`,
+        ['ID', 'Thời gian', 'Đối tượng', 'Mã đối tượng', 'Hành động', 'Loại tác nhân', 'Mã tác nhân'],
+        audit.data.items.map((r) => [
+          r.id,
+          r.createdAt,
+          r.entityType,
+          r.entityId,
+          r.action,
+          r.actorType,
+          r.actorId
+        ])
+      )
+    } else if (tab === 'scans' && scans.data?.items.length) {
+      exportRowsToCsv(
+        `scan-logs-trang-${page + 1}.csv`,
+        ['ID', 'Thời gian', 'Thẻ RFID', 'Cổng', 'Kết quả', 'Lý do'],
+        scans.data.items.map((r) => [r.id, r.receivedAt, r.cardUid, r.gate, r.decision, r.reason])
+      )
+    }
+  }
+  const hasLogRows =
+    tab === 'audit' ? Boolean(audit.data?.items.length) : Boolean(scans.data?.items.length)
   return (
     <div className="shell-page">
       <PageHeader
         title="Nhật ký hệ thống"
         description="Chỉ hiển thị audit và lượt quét do Backend cung cấp; không đọc tệp log máy chủ."
         actions={
-          <Button variant="outline" onClick={() => void active.refetch()}>
-            Làm mới
-          </Button>
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <Button
+              variant="outline"
+              icon={<Download size={15} />}
+              disabled={!hasLogRows}
+              onClick={exportLogs}
+            >
+              Xuất CSV
+            </Button>
+            <Button variant="outline" onClick={() => void active.refetch()}>
+              Làm mới
+            </Button>
+          </div>
         }
       />
       <Card>

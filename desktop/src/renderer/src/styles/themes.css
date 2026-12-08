@@ -1,8 +1,8 @@
 :root {
   color-scheme: light;
-  --canvas: #f1f5f9;
+  --canvas: #f8fafc;
   --surface: #fff;
-  --subtle: #f8fafc;
+  --subtle: #f1f5f9;
   --surface-hover: #eef2ff;
   --text: #0f172a;
   --muted: #475569;
@@ -23,16 +23,16 @@
   --info-text: #1e40af;
   --neutral-bg: #eef2f7;
   --neutral-text: #334155;
-  --shadow: 0 1px 2px rgb(15 23 42 / 8%);
+  --shadow: 0 1px 2px rgb(15 23 42 / 5%);
   --shadow-dialog: 0 24px 64px rgb(15 23 42 / 25%);
   --overlay: rgb(15 23 42 / 55%);
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --canvas: #101521;
-  --surface: #181f2e;
-  --subtle: #1d2636;
+  --canvas: #0b1120;
+  --surface: #111827;
+  --subtle: #1e293b;
   --surface-hover: #26324a;
   --text: #f1f5f9;
   --muted: #b5c0d4;

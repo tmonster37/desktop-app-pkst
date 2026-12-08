@@ -1,0 +1,223 @@
+import { join } from 'node:path'
+import {
+  _electron as electron,
+  expect,
+  test,
+  type ElectronApplication,
+  type Page
+} from '@playwright/test'
+import { startMockBackend, type MockServerController } from './mockServer'
+
+const DESKTOP_ROOT = join(__dirname, '..', '..', '..')
+const MAIN_ENTRY = join(DESKTOP_ROOT, 'out', 'main', 'index.js')
+
+let mockServer: MockServerController
+let electronApp: ElectronApplication
+let page: Page
+
+async function loginAs(username: string, password: string): Promise<void> {
+  await page.getByLabel(/Tên đăng nhập/i).fill(username)
+  await page.getByLabel(/^Mật khẩu/i).fill(password)
+  await page.getByRole('button', { name: 'Đăng nhập' }).click()
+  await expect(page.locator('h1')).toHaveText('Tổng quan')
+}
+
+test.describe('MAIN Smart Parking Desktop — Mock E2E Suite', () => {
+  test.beforeAll(async () => {
+    mockServer = await startMockBackend()
+    const env = { ...process.env, PARKING_API_BASE_URL: mockServer.baseUrl }
+    delete env.ELECTRON_RUN_AS_NODE
+
+    electronApp = await electron.launch({
+      args: [MAIN_ENTRY],
+      cwd: DESKTOP_ROOT,
+      env
+    })
+    page = await electronApp.firstWindow()
+    await page.waitForLoadState('domcontentloaded')
+  })
+
+  test.afterAll(async () => {
+    await electronApp?.close()
+    await mockServer?.close()
+  })
+
+  test('1-2. Authentication & Dashboard (KPIs, Recharts Donut, Quick Actions)', async () => {
+    await expect(page.locator('h1')).toContainText('Đăng nhập')
+    await loginAs('e2e_admin', 'mock-pass')
+
+    await expect(page.locator('.dashboard-donut')).toBeVisible()
+    await expect(page.getByText('ESP32-01')).toBeVisible()
+    await expect(page.getByText('Thao tác nhanh')).toBeVisible()
+  })
+
+  test('3 & 8. Parking Monitor & Reports share occupancy cache (1 request)', async () => {
+    await page.getByRole('button', { name: /Live · 3s/i }).click()
+    await expect(page.getByRole('button', { name: /Tạm dừng/i })).toBeVisible()
+    const hitsBefore = mockServer.occupancyHits
+
+    await page.getByRole('link', { name: 'Bãi đỗ xe' }).first().click()
+    await expect(page.locator('h1')).toHaveText('Bãi đỗ xe')
+    await expect(page.getByText('S1')).toBeVisible()
+
+    await page.getByRole('link', { name: 'Báo cáo' }).first().click()
+    await expect(page.locator('h1')).toHaveText('Báo cáo')
+    await expect(page.getByText('Phiên vào trong kỳ')).toBeVisible()
+    expect(mockServer.occupancyHits - hitsBefore).toBeLessThanOrEqual(1)
+
+    await page.getByRole('button', { name: /Tạm dừng/i }).click()
+    await expect(page.getByRole('button', { name: /Live · 3s/i })).toBeVisible()
+  })
+
+  test('4-7 & 9. Entry/Exit, RFID CRUD, Users, IoT Devices, and System Logs', async () => {
+    await page.getByRole('link', { name: 'Xe vào / ra' }).first().click()
+    await expect(page.locator('h1')).toHaveText('Xe vào / ra')
+    await expect(page.getByRole('button', { name: /Xuất CSV/i })).toBeEnabled()
+
+    await page.getByRole('link', { name: 'Thẻ RFID' }).first().click()
+    await expect(page.locator('h1')).toHaveText('Thẻ RFID')
+    await expect(page.getByText('E2E-CARD-001')).toBeVisible()
+
+    await page.getByRole('link', { name: 'Người dùng' }).first().click()
+    await expect(page.locator('h1')).toHaveText('Người dùng')
+    await expect(page.getByText('e2e_user')).toBeVisible()
+
+    await page.getByRole('link', { name: 'Thiết bị IoT' }).first().click()
+    await expect(page.locator('h1')).toHaveText('Thiết bị IoT')
+    await expect(page.getByText('ESP32-01')).toBeVisible()
+
+    await page.getByRole('link', { name: 'Nhật ký hệ thống' }).first().click()
+    await expect(page.locator('h1')).toHaveText('Nhật ký hệ thống')
+    await expect(page.getByText('CARD_STATUS_CHANGED')).toBeVisible()
+  })
+
+  test('10-11 & 14. Settings Tabs, Live Monitoring toggle, Dark Mode & Responsive 1024x700', async () => {
+    await page.getByRole('link', { name: 'Cài đặt' }).first().click()
+    await expect(page.locator('h1')).toHaveText('Cài đặt')
+
+    await page.getByRole('tab', { name: /Giám sát trực tiếp/i }).click()
+    await expect(page.getByText(/Chu kỳ cập nhật bãi đỗ xe/i)).toBeVisible()
+
+    const livePill = page.getByRole('button', { name: /Live · 3s/i })
+    await livePill.click()
+    await expect(page.getByRole('button', { name: /Tạm dừng/i })).toBeVisible()
+    await page.getByRole('button', { name: /Tạm dừng/i }).click()
+    await expect(page.getByRole('button', { name: /Live · 3s/i })).toBeVisible()
+
+    await page.locator('label', { hasText: 'Tối' }).first().click()
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+
+    await electronApp.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows()[0]?.setSize(1024, 700)
+    })
+    const noOverflow = await page.evaluate(() => {
+      const el = document.querySelector('.shell-content')
+      return el ? el.scrollWidth <= el.clientWidth + 1 : false
+    })
+    expect(noOverflow).toBe(true)
+  })
+
+  test('12. Backend disconnection keeps last Parking snapshot and recovers', async () => {
+    await page.getByRole('link', { name: 'Bãi đỗ xe' }).first().click()
+    await expect(page.getByText('S1')).toBeVisible()
+
+    mockServer.setDisconnected(true)
+    await page.getByRole('button', { name: 'Làm mới' }).click()
+    await expect(page.getByText(/Không thể cập nhật/i)).toBeVisible()
+    await expect(page.getByText('S1')).toBeVisible()
+
+    mockServer.setDisconnected(false)
+    await page.getByRole('button', { name: 'Làm mới' }).click()
+    await expect(page.getByText(/Không thể cập nhật/i)).toBeHidden()
+  })
+
+  test('13. Cache isolation & RBAC when switching from ADMIN to USER', async () => {
+    await page.getByRole('button', { name: 'Đăng xuất' }).first().click()
+    await expect(page.locator('h1')).toContainText('Đăng nhập')
+
+    await loginAs('e2e_user', 'mock-pass')
+    await expect(page.getByRole('link', { name: 'Người dùng' })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Thiết bị IoT' })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Nhật ký hệ thống' })).toHaveCount(0)
+  })
+  test('redesign fits the supported viewports in both themes', async () => {
+    const testInfo = test.info()
+    test.setTimeout(120_000)
+    const runtimeErrors: string[] = []
+    const collectError = (error: Error): void => {
+      runtimeErrors.push(error.message)
+    }
+    page.on('pageerror', collectError)
+    const cdp = await page.context().newCDPSession(page)
+    try {
+      const sizes = [
+        [1920, 1080],
+        [1600, 900],
+        [1440, 900],
+        [1366, 768],
+        [1280, 800],
+        [1024, 700]
+      ]
+      for (const theme of ['light', 'dark'] as const) {
+        await page.locator(`label:has(#header-theme-${theme})`).click()
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+        for (const [width, height] of sizes) {
+          await cdp.send('Emulation.setDeviceMetricsOverride', {
+            width,
+            height,
+            deviceScaleFactor: 1,
+            mobile: false
+          })
+          for (const [route, selector] of [
+            ['overview', '.dashboard-primary'],
+            ['parking', '.parking-workspace']
+          ]) {
+            await page
+              .getByRole('link', {
+                name: route === 'overview' ? 'Tổng quan' : 'Bãi đỗ xe',
+                exact: true
+              })
+              .first()
+              .click()
+            await expect(page.locator(selector)).toBeVisible()
+            const geometry = await page.evaluate(() => {
+              const main = document.querySelector('.shell-content')!
+              const header = document.querySelector('.shell-topbar')!
+              return {
+                width: window.innerWidth,
+                height: window.innerHeight,
+                fits:
+                  document.documentElement.scrollWidth <= innerWidth &&
+                  main.scrollWidth <= main.clientWidth + 1 &&
+                  header.scrollWidth <= header.clientWidth + 1
+              }
+            })
+            expect(geometry, `${route} · ${theme} · ${width}×${height}`).toEqual({
+              width,
+              height,
+              fits: true
+            })
+            await page.screenshot({
+              path: testInfo.outputPath(`${route}-${theme}-${width}x${height}.png`),
+              scale: 'css',
+              maskColor: '#64748b',
+              mask: [page.locator('.shell-user-name'), page.locator('.shell-sidebar-profile')]
+            })
+          }
+        }
+      }
+
+      await page.getByRole('link', { name: 'Cài đặt', exact: true }).click()
+      const appearance = page.getByRole('tab', { name: 'Giao diện', exact: true })
+      await appearance.focus()
+      await appearance.press('ArrowRight')
+      await expect(page.getByRole('tab', { name: 'Giám sát trực tiếp', exact: true })).toBeFocused()
+      await expect(page.getByRole('tabpanel')).toBeVisible()
+      expect(runtimeErrors).toEqual([])
+    } finally {
+      page.off('pageerror', collectError)
+      await cdp.send('Emulation.clearDeviceMetricsOverride')
+      await cdp.detach()
+    }
+  })
+})

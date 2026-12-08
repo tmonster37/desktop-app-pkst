@@ -3,6 +3,7 @@ import { Grid2X2, List, RefreshCw } from 'lucide-react'
 import { useOutletContext } from 'react-router'
 import { ApiRequestError } from '../../api/services'
 import { useParkingOccupancy } from '../../api/useParkingOccupancy'
+import { useMonitoringStore } from '../../stores/monitoringStore'
 import { Button, LoadingSpinner } from '../../components/ui/Controls'
 import { Card, EmptyState, ErrorState, StatCard } from '../../components/ui/Display'
 import { DataTable } from '../../components/ui/DataTable'
@@ -49,6 +50,8 @@ export function ParkingPage(): React.JSX.Element {
   const { backend } = useOutletContext<LayoutContext>()
   const origin = backend.config?.baseUrl
   const query = useParkingOccupancy(origin)
+  const autoRefresh = useMonitoringStore((s) => s.autoRefresh)
+  const parkingIntervalMs = useMonitoringStore((s) => s.parkingIntervalMs)
   const [view, setView] = useState<'map' | 'list'>('map')
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('')
@@ -97,7 +100,8 @@ export function ParkingPage(): React.JSX.Element {
       />
       {query.dataUpdatedAt > 0 && (
         <p className="parking-meta" role="status">
-          Lấy dữ liệu lần cuối: {time(query.dataUpdatedAt)}
+          Lấy dữ liệu lần cuối: {time(query.dataUpdatedAt)} ·{' '}
+          {autoRefresh ? `Tự làm mới mỗi ${parkingIntervalMs / 1000}s` : 'Tự làm mới đang tạm dừng'}
           {query.isFetching ? ' · Đang cập nhật…' : ''}
         </p>
       )}
@@ -140,8 +144,8 @@ export function ParkingPage(): React.JSX.Element {
           <section className="parking-stats" aria-label="Thống kê bãi đỗ">
             <StatCard title="Tổng vị trí" value={metrics.total} />
             <StatCard title="Còn trống" value={data.freeCount} tone="success" />
-            <StatCard title="Đang sử dụng" value={data.occupiedCount} tone="info" />
-            <StatCard title="Chưa xác định" value={data.unknownCount} tone="warning" />
+            <StatCard title="Đang sử dụng" value={data.occupiedCount} tone="danger" />
+            <StatCard title="Chưa xác định" value={data.unknownCount} tone="neutral" />
             <StatCard
               title="Tỷ lệ sử dụng"
               value={metrics.rate === null ? '—' : `${percent.format(metrics.rate)}%`}
@@ -155,7 +159,7 @@ export function ParkingPage(): React.JSX.Element {
             <div className="parking-workspace">
               <Card
                 title={view === 'map' ? 'Sơ đồ vị trí' : 'Danh sách vị trí'}
-                description={view === 'map' ? 'Sơ đồ minh họa theo mã vị trí.' : undefined}
+                description={view === 'map' ? 'Sơ đồ logic theo mã vị trí.' : undefined}
                 header={
                   <div className="parking-view" role="group" aria-label="Chế độ xem">
                     <Button
