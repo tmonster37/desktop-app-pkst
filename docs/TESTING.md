@@ -1,5 +1,17 @@
 # Kiểm thử
 
+## Day 16 — Full System Integration Testing (08-12-2026, nhánh `feature/day-16-system-integration`)
+
+Chi tiết đầy đủ tại [SYSTEM_INTEGRATION](SYSTEM_INTEGRATION.md), [SYSTEM_INTEGRATION_TEST_REPORT](SYSTEM_INTEGRATION_TEST_REPORT.md), [ACCEPTANCE_REPORT](ACCEPTANCE_REPORT.md) và [HARDWARE_TESTING](HARDWARE_TESTING.md):
+
+- **Docker Compose 4 Container (`docker compose up -d`):** `main-parking-db-1` (`postgres:17.6-alpine` Healthy), `main-parking-backend-1`, `main-parking-frontend-1`, `main-parking-proxy-1` (`nginx:1.28.0` port `3000` & `127.0.0.1:8088` webhook-only → HTTP `404` cho `/api/v1/auth/csrf`). Lưu ý: `docker compose up --build -d` bị lỗi TLS Docker Hub (`x509: certificate signed by unknown authority`), chạy bằng cached local images.
+- **Firmware Host C++ (`g++ 12.1.0`):** `firmware/test/access_controller_test.cpp` **SIMULATION PASS**; `firmware/test/protocol_test.cpp` **NOT TESTED** (thiếu `ArduinoJson.h` trên host).
+- **Simulated ESP32 + Entry/Exit + Concurrency + Bidirectional Sync (`day16_integration.cjs` trên Docker stack):** **PASS / SIMULATION PASS** — Heartbeat (`35.35 ms`), Invalid key (`401`), Unknown/Unactivated/Blocked/AlreadyInside/FullLot/UnknownSensor (`DENY` chuẩn reason), Entry/Exit (`ALLOW/OPEN/3000ms`), Idempotent duplicate `eventId`, Sensor→Backend (`47.13 ms`), Backend→Web (`19.40 ms`), Backend→Desktop UI (`83.13 ms`), Concurrent scan+reads (`0` duplicate session), khóa thẻ Desktop → Web & ESP32 nhận ngay, sửa User Web → Desktop cập nhật ngay.
+- **Failure Recovery (`docker compose stop/start backend` khi Desktop đang mở):** **PASS** — không crash, không tự logout, giữ `S1`, hiện & xóa cảnh báo lỗi kết nối (`0 pageErrors`).
+- **PostgreSQL Integrity (`psql` trên `main-parking-db-1`):** **PASS** — `14` bảng, `dup_open_sessions=0`, `orphan_sessions=0`, `orphan_cards=0`, `3` slot `S1..S3`.
+- **Full Regression trên Docker stack:** Website E2E **4/4 PASS (1.0m)**; Desktop Real Backend E2E **1/1 PASS (6.1s)**; Desktop Mock E2E **7/7 MOCK PASS (12.8s)**; Desktop `test:unit` **29/29 PASS** (gồm regression `normalizeRendererUrl`); `test:api` **10/10 MOCK PASS**; `typecheck` & `build` **PASS**.
+- **Physical Tabletop Hardware (`ESP32-01`):** **NOT TESTED** trong phiên này.
+
 ## Day 15 — Kiểm thử toàn diện, Security Audit & Bug Fixes (08-12-2026, nhánh `feature/day-15-testing-and-bug-fixes`)
 
 Tổng hợp đầy đủ ở [TEST_REPORT](TEST_REPORT.md), [BUG_REPORT](BUG_REPORT.md), [SECURITY_AUDIT](SECURITY_AUDIT.md) và [PERFORMANCE_REPORT](PERFORMANCE_REPORT.md):

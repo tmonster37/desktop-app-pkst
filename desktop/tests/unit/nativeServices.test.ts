@@ -10,6 +10,7 @@ import {
   sanitizeCsvFilename
 } from '../../src/main/native/exportService'
 import { NotificationDeduper, isCategoryEnabled } from '../../src/main/native/notifications'
+import { normalizeRendererUrl } from '../../src/main/native/ipc'
 import { validateWindowBounds } from '../../src/main/native/windowBounds'
 import { computeAdaptiveInterval } from '../../src/renderer/src/api/pollingPolicy'
 import { ApiRequestError } from '../../src/renderer/src/api/services'
@@ -139,5 +140,17 @@ describe('Day 14 Native Services', () => {
     expect(
       isCategoryEnabled({ ...DEFAULT_NATIVE_PREFERENCES, notifyDevices: false }, 'capacity')
     ).toBe(true)
+  })
+
+  it('normalizes Windows drive-letter casing in renderer file URLs for trusted-sender IPC', () => {
+    expect(
+      normalizeRendererUrl('file:///d:/desktop%20app/out/renderer/index.html#/login', true)
+    ).toBe('file:///D:/desktop%20app/out/renderer/index.html')
+    expect(
+      normalizeRendererUrl('file:///D:/desktop%20app/out/renderer/index.html#/parking', true)
+    ).toBe('file:///D:/desktop%20app/out/renderer/index.html')
+    expect(normalizeRendererUrl('http://localhost:5173/#/login', true)).toBe(
+      'http://localhost:5173/'
+    )
   })
 })

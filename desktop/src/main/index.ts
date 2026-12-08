@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
-import { attachNativeIpc } from './native/ipc'
+import { attachNativeIpc, normalizeRendererUrl } from './native/ipc'
 import { ApplicationLogger } from './native/logger'
 import { NotificationService } from './native/notifications'
 import { NativePreferencesService } from './native/preferences'
@@ -78,9 +78,14 @@ function createWindow(
   contents.on('will-navigate', (event) => event.preventDefault())
   contents.on('will-redirect', (event) => event.preventDefault())
 
+  const expectedRendererUrl = normalizeRendererUrl(rendererUrl)
   const assertTrustedSender = (event: IpcMainEvent | IpcMainInvokeEvent): void => {
     const frame = event.senderFrame
-    if (!frame || frame !== contents.mainFrame || frame.url.split('#')[0] !== rendererUrl) {
+    if (
+      !frame ||
+      frame !== contents.mainFrame ||
+      normalizeRendererUrl(frame.url) !== expectedRendererUrl
+    ) {
       throw new Error('Untrusted sender')
     }
   }

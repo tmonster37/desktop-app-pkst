@@ -1,5 +1,12 @@
 # Tiến độ và bàn giao
 
+## Day 16 — Full System Integration Testing (08-12-2026)
+
+Nhánh `feature/day-16-system-integration` (tạo từ `main` `e310c7b`) hoàn tất kiểm thử tích hợp toàn hệ thống trên **Docker Compose 4 container** (`db`, `backend`, `frontend`, `proxy`):
+- **Sửa lỗi tích hợp (`BUG-16-01`, P1):** Phát hiện & sửa lỗi chữ hoa/thường ổ đĩa Windows (`file:///d:/` vs `file:///D:/`) trong `assertTrustedSender` ([native/ipc.ts](../desktop/src/main/native/ipc.ts), [index.ts](../desktop/src/main/index.ts)), bổ sung unit test `normalizeRendererUrl`.
+- **Kết quả tích hợp:** Host C++ `access_controller_test.cpp` **SIMULATION PASS**; Simulated ESP32 RFID (Valid/Unknown/Expired/Blocked/Full/AlreadyInside/Idempotency/Sensor `UNKNOWN`) & Concurrent ops **SIMULATION PASS**; đồng bộ 2 chiều Web↔Desktop↔DB **PASS** (`Sensor→Backend 47.13ms`, `Backend→Web 19.40ms`, `Backend→Desktop 83.13ms`); `docker compose stop/start backend` Recovery **PASS**; PostgreSQL audit `0` duplicate `OPEN` session / `0` orphan FK **PASS**; Website E2E **4/4 PASS**, Desktop Integration **1/1 PASS**, Desktop Mock **7/7 MOCK PASS**, Desktop Unit **29/29 PASS**.
+- **Giới hạn & Chuyển tiếp:** Thiết bị **ESP32-01 vật lý** (`NOT TESTED`) cần chủ dự án thử trực tiếp theo [HARDWARE_TESTING](HARDWARE_TESTING.md); `docker compose up --build -d` gặp lỗi chứng chỉ TLS `auth.docker.io` trên host nên Docker chạy từ image build sẵn cục bộ. Xem [SYSTEM_INTEGRATION](SYSTEM_INTEGRATION.md), [SYSTEM_INTEGRATION_TEST_REPORT](SYSTEM_INTEGRATION_TEST_REPORT.md) và [ACCEPTANCE_REPORT](ACCEPTANCE_REPORT.md).
+
 ## Day 15 — Kiểm thử toàn diện, Security Audit & Bug Fixes (08-12-2026)
 
 Nhánh `feature/day-15-testing-and-bug-fixes` (tạo từ `feature/desktop-day-14-native-features` `6754bb2`) hoàn tất kiểm thử liên tầng, rà soát bảo mật/hiệu năng và sửa lỗi trước khi bước sang Day 16 System Integration:

@@ -38,6 +38,13 @@ const traySessionSchema = z.strictObject({
   role: z.enum(['ADMIN', 'USER']).nullable()
 })
 
+export function normalizeRendererUrl(url: string, win32 = process.platform === 'win32'): string {
+  const base = url.split('#')[0]
+  return win32
+    ? base.replace(/^(file:\/\/\/)([a-zA-Z]):/, (_, prefix: string, drive: string) => `${prefix}${drive.toUpperCase()}:`)
+    : base
+}
+
 export function attachNativeIpc(
   window: BrowserWindow,
   contents: WebContents,

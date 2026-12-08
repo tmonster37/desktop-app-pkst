@@ -6,11 +6,23 @@ Ngày 08-12-2026 · Nhánh: `feature/day-15-testing-and-bug-fixes`
 
 | Bug ID | Module | Mức độ | Trạng thái | Tóm tắt |
 | --- | --- | --- | --- | --- |
+| BUG-16-01 | `desktop` (`index.ts`, `native/ipc.ts`) | **P1** (Integration / IPC) | **FIXED** | `assertTrustedSender` thất bại (`Untrusted sender`) khi Electron trên Windows khởi chạy từ path ổ đĩa chữ thường (`file:///d:/...` vs `file:///D:/...`) |
 | BUG-15-01 | `frontend` (`next`) | **P0** (Security) | **FIXED** | `next@16.3.8` tồn tại lỗ hổng bảo mật critical/high/moderate theo `npm audit` |
 | BUG-15-02 | `desktop` (`OperationsPages.tsx`) | **P2** (UX / Export) | **FIXED** | `ReportsPage`, `TransactionsPage`, `LogsPage` chưa chờ `Promise<CsvExportResult>` và chưa hiện Toast báo lỗi/thành công |
 | BUG-15-03 | `desktop` (`componentsAndPages.test.tsx`) | **P2** (Test Hygiene) | **FIXED** | Mock `AuthStore` / `LayoutContext` lệch chữ ký TypeScript hiện hành (`typecheck:web`) |
 
 ## 2. Chi tiết từng Bug
+
+### BUG-16-01 — Lệch chữ hoa/thường ổ đĩa Windows trong Electron IPC `assertTrustedSender`
+- **Severity / Priority:** High / **P1**.
+- **Environment:** Windows Electron `44.12.1` khi khởi chạy với đường dẫn ổ đĩa chữ thường (`d:\desktop app\...`).
+- **Steps to reproduce:** Chạy `electron.launch({ args: ['d:\\...\\out\\main\\index.js'] })`.
+- **Expected result:** `window.parkingDesktop.backend.getConfig()` và mọi kênh IPC hoạt động bình thường.
+- **Actual result:** `pathToFileURL` giữ `file:///d:/...` trong khi Chromium `frame.url` chuẩn hóa `file:///D:/...` → ném `Error('Untrusted sender')` và làm nút `Đăng nhập` bị khóa vĩnh viễn.
+- **Root cause:** So sánh chuỗi phân biệt hoa/thường trực tiếp `frame.url.split('#')[0] !== rendererUrl`.
+- **Affected files:** [ipc.ts](file:///d:/desktop%20app/Parking-web-system-with-firmware/desktop/src/main/native/ipc.ts), [index.ts](file:///d:/desktop%20app/Parking-web-system-with-firmware/desktop/src/main/index.ts), [nativeServices.test.ts](file:///d:/desktop%20app/Parking-web-system-with-firmware/desktop/tests/unit/nativeServices.test.ts).
+- **Fix description:** Bổ sung helper `normalizeRendererUrl` chuẩn hóa ký tự ổ đĩa sau `file:///` trên `win32` cho cả `frame.url` và `rendererUrl`.
+- **Regression verification:** Đã thêm unit test trong `nativeServices.test.ts` (**PASS**) và chạy `day16_integration.cjs` với path `d:\...` (**PASS**, 0 `pageerror`).
 
 ### BUG-15-01 — Lỗ hổng bảo mật trên Next.js `16.3.8` (`frontend/`)
 - **Severity / Priority:** Critical / **P0**.
