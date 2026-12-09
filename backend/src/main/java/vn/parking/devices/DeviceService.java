@@ -150,7 +150,7 @@ public class DeviceService {
       }
     } else {
       if (c.status.equals("BLOCKED")) reason = "CARD_BLOCKED";
-      else if (owner.status.equals("DISABLED")) reason = "USER_DISABLED";
+      else if (owner != null && owner.status.equals("DISABLED")) reason = "USER_DISABLED";
       else if (c.expiresAt == null || !now.isBefore(c.expiresAt)) reason = "CARD_EXPIRED";
       else if (db.count(
               ParkingSession.class, "where e.ownerIdSnapshot=?1 and e.status='OPEN'", c.ownerId)
@@ -184,7 +184,7 @@ public class DeviceService {
             "reason",
             reason,
             "sessionId",
-            allow ? session.id : null,
+            allow && session != null ? session.id : null,
             "command",
             allow ? "OPEN" : "NONE",
             "openDurationMs",
@@ -200,7 +200,7 @@ public class DeviceService {
     event.gate = r.gate;
     event.cardUid = uid;
     event.cardId = c == null ? null : c.id;
-    event.sessionId = allow ? session.id : null;
+    event.sessionId = allow && session != null ? session.id : null;
     event.decision = allow ? "ALLOW" : "DENY";
     event.reason = reason;
     event.requestHash = hash;

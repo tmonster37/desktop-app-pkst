@@ -169,7 +169,7 @@ public class PayosGateway implements PaymentGateway {
 
   private static String canonical(JsonNode d) {
     TreeMap<String, JsonNode> sorted = new TreeMap<>();
-    d.fields().forEachRemaining(e -> sorted.put(e.getKey(), e.getValue()));
+    d.properties().forEach(e -> sorted.put(e.getKey(), e.getValue()));
     List<String> pairs = new ArrayList<>();
     sorted.forEach(
         (k, v) -> {
@@ -179,7 +179,7 @@ public class PayosGateway implements PaymentGateway {
             List<Object> list = new ArrayList<>();
             for (JsonNode n : v) {
               TreeMap<String, JsonNode> item = new TreeMap<>();
-              n.fields().forEachRemaining(e -> item.put(e.getKey(), e.getValue()));
+              n.properties().forEach(e -> item.put(e.getKey(), e.getValue()));
               list.add(item);
             }
             value = Util.json(list);

@@ -35,7 +35,7 @@ public class PaymentService {
     this.clock = clock;
     this.gateway = gateway;
     this.audit = audit;
-    this.tx = new TransactionTemplate(tm);
+    this.tx = new TransactionTemplate(Objects.requireNonNull(tm));
     this.rates = rates;
     this.mode = mode;
   }
@@ -94,61 +94,62 @@ public class PaymentService {
     String hash = Util.sha(actor.id() + "|" + cardId + "|" + packageId);
     record Started(RenewalOrder order, boolean fresh) {}
     Started start =
-        tx.execute(
-            s -> {
-              db.advisory("order-key:" + actor.id() + ":" + key);
-              RenewalOrder old =
-                  db.one(
+        Objects.requireNonNull(
+            tx.execute(
+                s -> {
+                  db.advisory("order-key:" + actor.id() + ":" + key);
+                  RenewalOrder old =
+                      db.one(
+                              RenewalOrder.class,
+                              "where e.createdBy=?1 and e.idempotencyKey=?2",
+                              actor.id(),
+                              key)
+                          .orElse(null);
+                  if (old != null) {
+                    if (!hash.equals(old.requestHash)) throw Problem.conflict("IDEMPOTENCY_CONFLICT");
+                    actor.owner(old.ownerIdSnapshot);
+                    return new Started(old, false);
+                  }
+                  Card found = db.get(Card.class, cardId);
+                  actor.owner(found.ownerId);
+                  User owner = db.lock(User.class, found.ownerId);
+                  Card card = db.lock(Card.class, cardId);
+                  if (!owner.status.equals("ACTIVE")) throw Problem.conflict("USER_DISABLED");
+                  if (!card.status.equals("ENABLED")) throw Problem.conflict("CARD_BLOCKED");
+                  var active =
+                      db.one(
                           RenewalOrder.class,
-                          "where e.createdBy=?1 and e.idempotencyKey=?2",
-                          actor.id(),
-                          key)
-                      .orElse(null);
-              if (old != null) {
-                if (!hash.equals(old.requestHash)) throw Problem.conflict("IDEMPOTENCY_CONFLICT");
-                actor.owner(old.ownerIdSnapshot);
-                return new Started(old, false);
-              }
-              Card found = db.get(Card.class, cardId);
-              actor.owner(found.ownerId);
-              User owner = db.lock(User.class, found.ownerId);
-              Card card = db.lock(Card.class, cardId);
-              if (!owner.status.equals("ACTIVE")) throw Problem.conflict("USER_DISABLED");
-              if (!card.status.equals("ENABLED")) throw Problem.conflict("CARD_BLOCKED");
-              var active =
-                  db.one(
-                      RenewalOrder.class,
-                      "where e.cardId=?1 and e.status in ('CREATING','PENDING','REVIEW')",
-                      cardId);
-              if (active.isPresent())
-                throw new Problem(
-                        409,
-                        "ORDER_IN_PROGRESS",
-                        "Thẻ đang có đơn cần xử lý. Mở danh sách đơn bên dưới để tiếp tục.")
-                    .withOrder(active.get().id);
-              RenewalPackage p = db.get(RenewalPackage.class, packageId);
-              if (!p.enabled) throw Problem.conflict("PACKAGE_DISABLED");
-              RenewalOrder o = new RenewalOrder();
-              o.cardId = cardId;
-              o.ownerIdSnapshot = card.ownerId;
-              o.createdBy = actor.id();
-              o.packageId = p.id;
-              o.packageCodeSnapshot = p.code;
-              o.durationDaysSnapshot = p.durationDays;
-              o.amountVnd = p.priceVnd;
-              o.currency = "VND";
-              o.provider = mode;
-              o.providerOrderCode = db.nextOrderCode();
-              o.status = "CREATING";
-              o.createdAt = clock.instant();
-              o.updatedAt = clock.instant();
-              o.expiresAt = o.createdAt.plusSeconds(900);
-              o.idempotencyKey = key;
-              o.requestHash = hash;
-              o.nextReconcileAt = clock.instant().plusSeconds(60);
-              db.add(o);
-              return new Started(o, true);
-            });
+                          "where e.cardId=?1 and e.status in ('CREATING','PENDING','REVIEW')",
+                          cardId);
+                  if (active.isPresent())
+                    throw new Problem(
+                            409,
+                            "ORDER_IN_PROGRESS",
+                            "Thẻ đang có đơn cần xử lý. Mở danh sách đơn bên dưới để tiếp tục.")
+                        .withOrder(active.get().id);
+                  RenewalPackage p = db.get(RenewalPackage.class, packageId);
+                  if (!p.enabled) throw Problem.conflict("PACKAGE_DISABLED");
+                  RenewalOrder o = new RenewalOrder();
+                  o.cardId = cardId;
+                  o.ownerIdSnapshot = card.ownerId;
+                  o.createdBy = actor.id();
+                  o.packageId = p.id;
+                  o.packageCodeSnapshot = p.code;
+                  o.durationDaysSnapshot = p.durationDays;
+                  o.amountVnd = p.priceVnd;
+                  o.currency = "VND";
+                  o.provider = mode;
+                  o.providerOrderCode = db.nextOrderCode();
+                  o.status = "CREATING";
+                  o.createdAt = clock.instant();
+                  o.updatedAt = clock.instant();
+                  o.expiresAt = o.createdAt.plusSeconds(900);
+                  o.idempotencyKey = key;
+                  o.requestHash = hash;
+                  o.nextReconcileAt = clock.instant().plusSeconds(60);
+                  db.add(o);
+                  return new Started(o, true);
+                }));
     if (start.fresh) {
       try {
         saveLink(start.order.id, gateway.create(start.order));
@@ -257,7 +258,7 @@ public class PaymentService {
           receipt.sanitizedPayload =
               Util.json(Util.map("success", p.success(), "paymentId", p.paymentId()));
           if (newReceipt) db.add(receipt);
-          if (o == null) {
+          if (o == null || card == null) {
             receipt.processingStatus = "UNMATCHED";
             return;
           }
