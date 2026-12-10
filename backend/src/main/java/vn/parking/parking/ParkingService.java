@@ -2,6 +2,8 @@ package vn.parking.parking;
 
 import java.time.*;
 import java.util.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.parking.audit.AuditService;
@@ -15,11 +17,22 @@ public class ParkingService {
   private final Store db;
   private final Clock clock;
   private final AuditService audit;
+  private final long staleSeconds;
 
   public ParkingService(Store db, Clock clock, AuditService audit) {
+    this(db, clock, audit, 15L);
+  }
+
+  @Autowired
+  public ParkingService(
+      Store db,
+      Clock clock,
+      AuditService audit,
+      @Value("${parking.device-stale-seconds:15}") long staleSeconds) {
     this.db = db;
     this.clock = clock;
     this.audit = audit;
+    this.staleSeconds = Math.max(5L, staleSeconds);
   }
 
   public Map<String, Object> occupancy() {
@@ -27,7 +40,8 @@ public class ParkingService {
     List<ParkingSlot> slots = db.list(ParkingSlot.class, "order by e.code");
     boolean stale =
         slots.stream()
-            .anyMatch(s -> s.reportedAt == null || s.reportedAt.isBefore(now.minusSeconds(15)));
+            .anyMatch(
+                s -> s.reportedAt == null || s.reportedAt.isBefore(now.minusSeconds(staleSeconds)));
     List<Map<String, Object>> views = new ArrayList<>();
     int occupied = 0, free = 0, unknown = 0;
     Instant updated = null;

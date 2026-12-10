@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import type { AuthenticatedUser } from '../../../shared/authContract'
 import { ApiRequestError, authService } from '../api/services'
 import { useMonitoringStore } from '../stores/monitoringStore'
 import { AuthContext, type SessionState } from './authStore'
@@ -68,7 +69,13 @@ export function AuthProvider({ children }: { children: ReactNode }): React.JSX.E
       /* local logout remains authoritative */
     }
   }
+  function updateUser(user: AuthenticatedUser): void {
+    setSession((current) => (current.status === 'authenticated' ? { status: 'authenticated', user } : current))
+  }
+
   return (
-    <AuthContext.Provider value={{ session, submitLogin, logout }}>{children}</AuthContext.Provider>
+    <AuthContext.Provider value={{ session, submitLogin, updateUser, logout }}>
+      {children}
+    </AuthContext.Provider>
   )
 }

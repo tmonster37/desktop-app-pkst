@@ -1,5 +1,5 @@
 import type { BackendData } from './apiContracts'
-import type { AuthenticatedUser, LoginRequest } from './authContract'
+import type { AuthenticatedUser, LoginRequest, RegisterRequest } from './authContract'
 
 export const apiOperations = [
   'probe',
@@ -12,6 +12,7 @@ export const apiOperations = [
   'deviceSummary',
   'devices',
   'transactions',
+  'renewalPackages',
   'scanLogs',
   'systemLogs',
   'paymentReceipts'
@@ -68,10 +69,21 @@ export type BackendBridge = {
     requestId: string
   ): Promise<ApiResult<unknown>>
   login(credentials: LoginRequest, requestId: string): Promise<ApiResult<AuthenticatedUser>>
+  register(payload: RegisterRequest, requestId: string): Promise<ApiResult<AuthenticatedUser>>
   cancel(requestId: string): void
 }
 
 export type ManagementResource =
   'sessions' | 'scans' | 'cards' | 'users' | 'orders' | 'audit' | 'receipts'
 export type ManagementQuery = Record<string, string | number | undefined>
-export type ManagementAction = 'createCard' | 'cardStatus' | 'createUser' | 'updateUser'
+export type ManagementAction =
+  | 'createCard'
+  | 'cardStatus'
+  | 'createUser'
+  | 'updateUser'
+  | 'createRenewalOrder'
+  | 'reconcileOrder'
+  | 'simulatePayment'
+  | 'correctSession'
+  | 'updateProfile'
+  | 'changePassword'

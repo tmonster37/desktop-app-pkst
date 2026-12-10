@@ -18,6 +18,7 @@ import { useMonitoringStore } from '../stores/monitoringStore'
 import { useNativeStore } from '../stores/nativeStore'
 import { exportRowsToCsv } from '../utils/exportCsv'
 import { LastUpdatedText, LiveStatusBadge } from '../components/MonitoringStatus'
+import { OrderPaymentPanel } from '../components/OrderPaymentPanel'
 import type { BackendData } from '../../../shared/apiContracts'
 import type { ManagementQuery, ManagementResource } from '../../../shared/apiTypes'
 import { Button, Input, Select } from '../components/ui/Controls'
@@ -850,23 +851,20 @@ export function TransactionsPage(): React.JSX.Element {
         )}
         <Pager page={page} total={active.data?.totalPages ?? 0} onChange={setPage} />
       </Card>
-      <Details
+      <Modal
         title="Chi tiết đơn gia hạn"
         open={!!selectedOrder}
         onClose={() => setSelectedOrder(null)}
       >
         {selectedOrder && (
-          <>
-            <Item name="Mã đơn" value={selectedOrder.id} />
-            <Item name="Mã thẻ" value={selectedOrder.cardId} />
-            <Item name="Số tiền" value={money(selectedOrder.amountVnd, selectedOrder.currency)} />
-            <Item name="Trạng thái" value={selectedOrder.status} />
-            <Item name="Tạo lúc" value={time(selectedOrder.createdAt)} />
-            <Item name="Thanh toán lúc" value={time(selectedOrder.paidAt)} />
-            <Item name="Gia hạn áp dụng" value={time(selectedOrder.renewalAppliedAt)} />
-          </>
+          <OrderPaymentPanel
+            order={selectedOrder}
+            admin={admin}
+            onUpdated={setSelectedOrder}
+            onNotify={setToast}
+          />
         )}
-      </Details>
+      </Modal>
       <Details
         title="Chi tiết biên nhận"
         open={!!selectedReceipt}

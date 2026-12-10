@@ -1,8 +1,10 @@
-import { useState, type KeyboardEvent } from 'react'
+import { useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Activity, Bell, Info, Monitor, Palette, RotateCcw, Server, Shield } from 'lucide-react'
 import { useOutletContext } from 'react-router'
+import { isPasswordLength, type AuthenticatedUser } from '../../../shared/authContract'
+import { ApiRequestError, managementWrite } from '../api/services'
 import { useAuth } from '../auth/authStore'
-import { Button, Select } from '../components/ui/Controls'
+import { Button, Input, Select } from '../components/ui/Controls'
 import { Badge, Card } from '../components/ui/Display'
 import { PageHeader, Toast } from '../components/ui/Extras'
 import { ThemeToggle } from '../components/ui/ThemeToggle'
@@ -37,7 +39,7 @@ const tabs: Array<{ id: SettingsTab; label: string; icon: typeof Palette }> = [
 
 export function SettingsPage(): React.JSX.Element {
   const layout = useOutletContext<LayoutContext>()
-  const { session, logout } = useAuth()
+  const { session, updateUser, logout } = useAuth()
   const [activeTab, setActiveTab] = useState<SettingsTab>('appearance')
   function moveTab(event: KeyboardEvent<HTMLButtonElement>, index: number): void {
     const targetByKey: Partial<Record<string, number>> = {
@@ -422,7 +424,7 @@ export function SettingsPage(): React.JSX.Element {
       )}
 
       {activeTab === 'account' && (
-        <div role="tabpanel" id="panel-account" aria-labelledby="tab-account">
+        <div role="tabpanel" id="panel-account" aria-labelledby="tab-account" className="shell-grid">
           <Card
             title="Tài khoản & Phiên làm việc"
             description="Phiên xác thực qua cookie bảo mật trong Main Process."
@@ -437,6 +439,10 @@ export function SettingsPage(): React.JSX.Element {
                   <div>
                     <dt>Tên đăng nhập</dt>
                     <dd>{session.user.username}</dd>
+                  </div>
+                  <div>
+                    <dt>Số điện thoại</dt>
+                    <dd>{session.user.phone ?? 'Chưa cập nhật'}</dd>
                   </div>
                   <div>
                     <dt>Vai trò</dt>
@@ -460,6 +466,15 @@ export function SettingsPage(): React.JSX.Element {
               <p>Chưa có phiên đăng nhập.</p>
             )}
           </Card>
+          {session.status === 'authenticated' && (
+            <AccountSecurityForms
+              key={session.user.id}
+              user={session.user}
+              updateUser={updateUser}
+              logout={logout}
+              onNotify={setToast}
+            />
+          )}
         </div>
       )}
 
@@ -500,5 +515,160 @@ export function SettingsPage(): React.JSX.Element {
         </div>
       )}
     </div>
+  )
+}
+
+function AccountSecurityForms({
+  user,
+  updateUser,
+  logout,
+  onNotify
+}: {
+  user: AuthenticatedUser
+  updateUser: (user: AuthenticatedUser) => void
+  logout: () => Promise<void>
+  onNotify: (message: string) => void
+}): React.JSX.Element {
+  const [profileName, setProfileName] = useState(user.fullName)
+  const [profilePhone, setProfilePhone] = useState(user.phone ?? '')
+  const [profileBusy, setProfileBusy] = useState(false)
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [passwordBusy, setPasswordBusy] = useState(false)
+
+  async function saveProfile(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault()
+    if (profileBusy) return
+    const trimmedName = profileName.trim()
+    const trimmedPhone = profilePhone.trim()
+    if (!trimmedName || trimmedName.length > 100) {
+      onNotify('Họ và tên phải dài 1–100 ký tự.')
+      return
+    }
+    if (trimmedPhone.length > 20) {
+      onNotify('Số điện thoại tối đa 20 ký tự.')
+      return
+    }
+    setProfileBusy(true)
+    try {
+      const updated = await managementWrite<AuthenticatedUser>('updateProfile', {
+        fullName: trimmedName,
+        phone: trimmedPhone || null
+      })
+      updateUser(updated)
+      onNotify('Đã cập nhật hồ sơ cá nhân.')
+    } catch {
+      onNotify('Không cập nhật được hồ sơ. Kiểm tra lại dữ liệu hoặc kết nối.')
+    } finally {
+      setProfileBusy(false)
+    }
+  }
+
+  async function submitPasswordChange(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault()
+    if (passwordBusy) return
+    if (!currentPassword) {
+      onNotify('Nhập mật khẩu hiện tại.')
+      return
+    }
+    if (!isPasswordLength(newPassword)) {
+      onNotify('Mật khẩu mới phải dài 10–72 byte UTF-8.')
+      return
+    }
+    if (confirmPassword !== newPassword) {
+      onNotify('Mật khẩu mới xác nhận không khớp.')
+      return
+    }
+    setPasswordBusy(true)
+    try {
+      await managementWrite<null>('changePassword', {
+        currentPassword,
+        newPassword
+      })
+      setCurrentPassword('')
+      setNewPassword('')
+      setConfirmPassword('')
+      await logout()
+    } catch (error) {
+      const code = error instanceof ApiRequestError ? error.details.code : undefined
+      onNotify(
+        code === 'CURRENT_PASSWORD_INVALID'
+          ? 'Mật khẩu hiện tại không đúng.'
+          : 'Không đổi được mật khẩu. Kiểm tra lại thông tin hoặc kết nối.'
+      )
+    } finally {
+      setPasswordBusy(false)
+    }
+  }
+
+  return (
+    <>
+      <Card
+        title="Chỉnh sửa hồ sơ cá nhân"
+        description="Cập nhật họ tên và số điện thoại hiển thị cho tài khoản hiện tại."
+      >
+        <form className="shell-stack" onSubmit={(e) => void saveProfile(e)}>
+          <Input
+            id="profile-fullname"
+            label="Họ và tên"
+            required
+            maxLength={100}
+            value={profileName}
+            onChange={(e) => setProfileName(e.target.value)}
+          />
+          <Input
+            id="profile-phone"
+            label="Số điện thoại"
+            maxLength={20}
+            value={profilePhone}
+            onChange={(e) => setProfilePhone(e.target.value)}
+          />
+          <div className="shell-settings-actions">
+            <span className="shell-connection">Áp dụng ngay trên Web và Desktop.</span>
+            <Button type="submit" size="sm" loading={profileBusy}>
+              Lưu hồ sơ
+            </Button>
+          </div>
+        </form>
+      </Card>
+      <Card
+        title="Đổi mật khẩu"
+        description="Sau khi đổi mật khẩu thành công, phiên hiện tại sẽ kết thúc để đăng nhập lại."
+      >
+        <form className="shell-stack" onSubmit={(e) => void submitPasswordChange(e)}>
+          <Input
+            id="password-current"
+            type="password"
+            label="Mật khẩu hiện tại"
+            required
+            value={currentPassword}
+            onChange={(e) => setCurrentPassword(e.target.value)}
+          />
+          <Input
+            id="password-new"
+            type="password"
+            label="Mật khẩu mới (10–72 byte UTF-8)"
+            required
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+          />
+          <Input
+            id="password-confirm"
+            type="password"
+            label="Xác nhận mật khẩu mới"
+            required
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+          />
+          <div className="shell-settings-actions">
+            <span className="shell-connection">Mật khẩu mới phải dài từ 10 đến 72 ký tự.</span>
+            <Button type="submit" size="sm" loading={passwordBusy}>
+              Cập nhật mật khẩu
+            </Button>
+          </div>
+        </form>
+      </Card>
+    </>
   )
 }

@@ -68,6 +68,12 @@ export const routes = {
     description: 'Dùng tài khoản MAIN Smart Parking để vào ứng dụng.',
     pending: ''
   },
+  register: {
+    path: '/register',
+    title: 'Đăng ký tài khoản',
+    description: 'Tạo tài khoản người dùng mới cho MAIN Smart Parking.',
+    pending: ''
+  },
   forbidden: {
     path: '/403',
     title: 'Không có quyền truy cập',

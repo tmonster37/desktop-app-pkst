@@ -6,6 +6,8 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.*;
 import java.util.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.parking.auth.RateLimiter;
@@ -20,14 +22,27 @@ public class DeviceService {
   private final ParkingService parking;
   private final ObjectMapper json;
   private final RateLimiter rates;
+  private final long staleSeconds;
 
   public DeviceService(
       Store db, Clock clock, ParkingService parking, ObjectMapper json, RateLimiter rates) {
+    this(db, clock, parking, json, rates, 15L);
+  }
+
+  @Autowired
+  public DeviceService(
+      Store db,
+      Clock clock,
+      ParkingService parking,
+      ObjectMapper json,
+      RateLimiter rates,
+      @Value("${parking.device-stale-seconds:15}") long staleSeconds) {
     this.db = db;
     this.clock = clock;
     this.parking = parking;
     this.json = json;
     this.rates = rates;
+    this.staleSeconds = Math.max(5L, staleSeconds);
   }
 
   public record Slot(String slotId, String state) {}
@@ -226,7 +241,9 @@ public class DeviceService {
             "status",
             d.lastSeenAt == null
                 ? "NEVER_SEEN"
-                : d.lastSeenAt.isBefore(clock.instant().minusSeconds(15)) ? "OFFLINE" : "ONLINE",
+                : d.lastSeenAt.isBefore(clock.instant().minusSeconds(staleSeconds))
+                    ? "OFFLINE"
+                    : "ONLINE",
             "lastSeenAt",
             d.lastSeenAt,
             "serverTime",

@@ -7,6 +7,7 @@ import { AuthLayout } from '../layout/AuthLayout'
 import { MainLayout } from '../layout/MainLayout'
 import { SettingsPage } from '../pages/SettingsPage'
 import { LoginPage } from '../pages/LoginPage'
+import { RegisterPage } from '../pages/RegisterPage'
 import { ErrorPage } from '../pages/UtilityPages'
 import { FeaturePage } from '../pages/WorkspacePages'
 import { DashboardPage } from '../pages/DashboardPage'
@@ -44,6 +45,7 @@ export function AppRouter({ theme }: { theme: ReturnType<typeof useTheme> }): Re
       <Routes>
         <Route element={<AuthLayout theme={theme} />}>
           <Route path={routes.login.path} element={<LoginPage />} />
+          <Route path={routes.register.path} element={<RegisterPage />} />
         </Route>
         <Route element={<RequireSession />}>
           <Route element={<MainLayout theme={theme} />}>

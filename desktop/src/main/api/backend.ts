@@ -14,6 +14,7 @@ const endpoints: Record<ApiOperation, string> = {
   deviceSummary: '/devices/summary',
   devices: '/admin/devices',
   transactions: '/renewal-orders',
+  renewalPackages: '/renewal-packages',
   scanLogs: '/admin/access-events',
   systemLogs: '/admin/audit-logs',
   paymentReceipts: '/admin/payment-receipts'

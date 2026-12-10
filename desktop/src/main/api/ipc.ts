@@ -1,8 +1,18 @@
 import { session, type IpcMainEvent, type IpcMainInvokeEvent, type WebContents } from 'electron'
 import { z } from 'zod'
 import { backendSchemas, csrfResponse } from '../../shared/apiContracts'
-import { canSendLogin, isUsername, normalizeUsername } from '../../shared/authContract'
-import { apiOperations, type ApiOperation, type ApiResult } from '../../shared/apiTypes'
+import {
+  canSendLogin,
+  isPasswordLength,
+  isUsername,
+  normalizeUsername
+} from '../../shared/authContract'
+import {
+  apiOperations,
+  type ApiOperation,
+  type ApiResult,
+  type ManagementAction
+} from '../../shared/apiTypes'
 import { createBackend } from './backend'
 import { createHttpClient } from './client'
 import { readApiConfig } from './config'
@@ -54,11 +64,153 @@ const updateUser = z.strictObject({
   phone: z.string().nullable(),
   status: z.enum(['ACTIVE', 'DISABLED'])
 })
+const createRenewalOrder = z.strictObject({
+  cardId: identifier,
+  packageId: identifier,
+  idempotencyKey: identifier
+})
+const reconcileOrder = z
+  .strictObject({
+    id: identifier,
+    acceptLatePayment: z.boolean(),
+    reason: z.string().max(500).nullable()
+  })
+  .refine((value) => !value.acceptLatePayment || (value.reason !== null && value.reason.trim().length >= 10))
+const simulatePayment = z.strictObject({
+  id: identifier,
+  scenario: z.enum(['SUCCESS', 'FAILURE', 'AMOUNT_MISMATCH', 'LATE', 'DUPLICATE']),
+  admin: z.boolean()
+})
+const correctSession = z.strictObject({
+  id: identifier,
+  action: z.enum(['CLOSE', 'VOID_ENTRY', 'REOPEN']),
+  reason: z.string().trim().min(10).max(500)
+})
+const updateProfile = z.strictObject({
+  fullName: z.string().trim().min(1).max(100),
+  phone: z.string().trim().max(20).nullable()
+})
+const changePassword = z.strictObject({
+  currentPassword: z.string().min(1).max(72),
+  newPassword: z.string().refine(isPasswordLength)
+})
+
+const registerRequest = z.strictObject({
+  username: z.string().transform(normalizeUsername).refine(isUsername),
+  password: z.string().refine(isPasswordLength),
+  fullName: z.string().trim().min(1).max(100),
+  phone: z.string().trim().max(20).nullable()
+})
 
 const loginRequest = z.strictObject({
   username: z.string().transform(normalizeUsername).refine(isUsername),
   password: z.string().min(1)
 })
+
+const writeSchemas: Record<ManagementAction, z.ZodType> = {
+  createCard,
+  cardStatus,
+  createUser,
+  updateUser,
+  createRenewalOrder,
+  reconcileOrder,
+  simulatePayment,
+  correctSession,
+  updateProfile,
+  changePassword
+}
+
+function buildWriteRequest(
+  action: ManagementAction,
+  value: Record<string, unknown>
+): {
+  path: string
+  method: 'POST' | 'PATCH' | 'PUT'
+  headers?: Record<string, string>
+  body: unknown
+  responseSchema: z.ZodType
+  invalidateSession?: boolean
+} {
+  switch (action) {
+    case 'createCard':
+      return {
+        path: '/admin/cards',
+        method: 'POST',
+        body: { uid: value.uid, ownerId: value.ownerId },
+        responseSchema: backendSchemas.cards.shape.items.element
+      }
+    case 'cardStatus':
+      return {
+        path: `/admin/cards/${value.id}/status`,
+        method: 'PATCH',
+        body: { status: value.status, reason: value.reason },
+        responseSchema: backendSchemas.cards.shape.items.element
+      }
+    case 'createUser':
+      return {
+        path: '/admin/users',
+        method: 'POST',
+        body: {
+          username: value.username,
+          initialPassword: value.initialPassword,
+          fullName: value.fullName,
+          phone: value.phone
+        },
+        responseSchema: backendSchemas.users.shape.items.element
+      }
+    case 'updateUser':
+      return {
+        path: `/admin/users/${value.id}`,
+        method: 'PATCH',
+        body: { fullName: value.fullName, phone: value.phone, status: value.status },
+        responseSchema: backendSchemas.users.shape.items.element
+      }
+    case 'createRenewalOrder':
+      return {
+        path: `/cards/${value.cardId}/renewal-orders`,
+        method: 'POST',
+        headers: { 'Idempotency-Key': String(value.idempotencyKey) },
+        body: { packageId: value.packageId },
+        responseSchema: backendSchemas.transactions.shape.items.element
+      }
+    case 'reconcileOrder':
+      return {
+        path: `/renewal-orders/${value.id}/reconcile`,
+        method: 'POST',
+        body: { acceptLatePayment: value.acceptLatePayment, reason: value.reason },
+        responseSchema: backendSchemas.transactions.shape.items.element
+      }
+    case 'simulatePayment':
+      return {
+        path: `${value.admin ? '/admin/dev' : ''}/renewal-orders/${value.id}/simulate-payment`,
+        method: 'POST',
+        body: { scenario: value.scenario },
+        responseSchema: backendSchemas.transactions.shape.items.element
+      }
+    case 'correctSession':
+      return {
+        path: `/admin/parking/sessions/${value.id}/corrections`,
+        method: 'POST',
+        body: { action: value.action, reason: value.reason },
+        responseSchema: backendSchemas.parkingSessions.shape.items.element
+      }
+    case 'updateProfile':
+      return {
+        path: '/me',
+        method: 'PATCH',
+        body: { fullName: value.fullName, phone: value.phone },
+        responseSchema: backendSchemas.currentUser
+      }
+    case 'changePassword':
+      return {
+        path: '/me/password',
+        method: 'PUT',
+        body: { currentPassword: value.currentPassword, newPassword: value.newPassword },
+        responseSchema: z.null(),
+        invalidateSession: true
+      }
+  }
+}
 
 function isOperation(value: unknown): value is ApiOperation {
   return apiOperations.some((operation) => value === operation)
@@ -175,54 +327,41 @@ export function attachBackendIpc(
       args.length !== 3 ||
       !isRequestId(requestId) ||
       typeof action !== 'string' ||
-      !['createCard', 'cardStatus', 'createUser', 'updateUser'].includes(action)
+      !Object.hasOwn(writeSchemas, action)
     )
       throw new Error('Invalid management write')
     if (!authenticated) return { ok: false, error: { kind: 'unauthorized' } }
-    const schema =
-      action === 'createCard'
-        ? createCard
-        : action === 'cardStatus'
-          ? cardStatus
-          : action === 'createUser'
-            ? createUser
-            : updateUser
-    const parsed = schema.safeParse(payload)
+    const typedAction = action as ManagementAction
+    const parsed = writeSchemas[typedAction].safeParse(payload)
     if (!parsed.success || Buffer.byteLength(JSON.stringify(parsed.data)) > 65_536)
       return { ok: false, error: { kind: 'invalid-request' } }
-    const value = parsed.data as Record<string, unknown>
-    const path =
-      action === 'createCard'
-        ? '/admin/cards'
-        : action === 'cardStatus'
-          ? `/admin/cards/${value.id}/status`
-          : action === 'createUser'
-            ? '/admin/users'
-            : `/admin/users/${value.id}`
-    const method = action.startsWith('create') ? 'POST' : 'PATCH'
-    const body = { ...value }
-    delete body.id
+    const spec = buildWriteRequest(typedAction, parsed.data as Record<string, unknown>)
     const requestGeneration = generation
     const result = await run(requestId, async (signal) => {
       const token = await send('/api/v1/auth/csrf', { signal })
       if (!token.ok) return token
       const csrf = csrfResponse.safeParse(token.data)
       if (!csrf.success) return { ok: false as const, error: { kind: 'invalid-response' as const } }
-      return send('/api/v1' + path, { method, body, csrf: csrf.data, signal })
+      return send('/api/v1' + spec.path, {
+        method: spec.method,
+        headers: spec.headers,
+        body: spec.body,
+        csrf: csrf.data,
+        signal
+      })
     })
     if (requestGeneration !== generation) return { ok: false, error: { kind: 'cancelled' } }
     if (!result.ok) {
       if (result.error.kind === 'unauthorized') resetAuthentication()
       return result
     }
-    const responseSchema =
-      action.includes('Card') || action === 'cardStatus'
-        ? backendSchemas.cards.shape.items.element
-        : backendSchemas.users.shape.items.element
-    const response = responseSchema.safeParse(result.data)
-    return response.success
-      ? { ...result, data: response.data }
-      : { ok: false, error: { kind: 'invalid-response' } }
+    const response = spec.responseSchema.safeParse(result.data)
+    if (!response.success) return { ok: false, error: { kind: 'invalid-response' } }
+    if (spec.invalidateSession) {
+      resetAuthentication()
+      await backendSession.clearStorageData({ storages: ['cookies'] })
+    }
+    return { ...result, data: response.data }
   })
 
   contents.ipc.handle('backend:restore', async (event, ...args: unknown[]) => {
@@ -300,6 +439,44 @@ export function attachBackendIpc(
     } finally {
       loginPending = false
     }
+  })
+
+  contents.ipc.handle('backend:register', async (event, ...args: unknown[]) => {
+    assertTrustedSender(event)
+    const [payload, requestId] = args
+    if (args.length !== 2 || !isRequestId(requestId)) throw new Error('Invalid register request')
+    const parsed = registerRequest.safeParse(payload)
+    if (!parsed.success || Buffer.byteLength(JSON.stringify(parsed.data)) > 65_536) {
+      return { ok: false, error: { kind: 'invalid-request' } }
+    }
+    if (config.state !== 'configured' || !canSendLogin(config.baseUrl)) {
+      return { ok: false, error: { kind: 'configuration' } }
+    }
+    if (loginPending || logoutPending || authenticated) {
+      return { ok: false, error: { kind: 'conflict', code: 'ALREADY_AUTHENTICATED' } }
+    }
+
+    return run(requestId, async (signal) => {
+      await backendSession.clearStorageData({ storages: ['cookies'] })
+      const preflight = await send('/api/v1/auth/csrf', { signal })
+      if (!preflight.ok) return preflight
+      const csrf = csrfResponse.safeParse(preflight.data)
+      if (!csrf.success) {
+        return { ok: false, error: { kind: 'invalid-response', httpStatus: preflight.httpStatus } }
+      }
+      const result = await send('/api/v1/auth/register', {
+        method: 'POST',
+        csrf: csrf.data,
+        body: parsed.data,
+        signal
+      })
+      if (!result.ok) return result
+      const created = backendSchemas.currentUser.safeParse(result.data)
+      if (!created.success) {
+        return { ok: false, error: { kind: 'invalid-response', httpStatus: result.httpStatus } }
+      }
+      return { ...result, data: created.data }
+    })
   })
 
   contents.ipc.on('backend:cancel', (event, ...args: unknown[]) => {

@@ -34,6 +34,17 @@
   display: grid;
   gap: 12px;
 }
+.management-section {
+  display: grid;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.management-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 @media (max-width: 1100px) {
   .management-toolbar .ds-field {
     flex-basis: 220px;

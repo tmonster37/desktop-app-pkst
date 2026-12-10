@@ -10,6 +10,7 @@ export type SessionState =
 type AuthStore = {
   session: SessionState
   submitLogin(credentials: LoginRequest): boolean
+  updateUser(user: AuthenticatedUser): void
   logout(): Promise<void>
 }
 

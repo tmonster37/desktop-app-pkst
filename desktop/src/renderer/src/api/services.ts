@@ -8,7 +8,11 @@ import type {
   ManagementAction
 } from '../../../shared/apiTypes'
 import type { BackendData } from '../../../shared/apiContracts'
-import type { AuthenticatedUser, LoginRequest } from '../../../shared/authContract'
+import type {
+  AuthenticatedUser,
+  LoginRequest,
+  RegisterRequest
+} from '../../../shared/authContract'
 
 export class ApiRequestError extends Error {
   readonly details: ApiErrorInfo
@@ -76,6 +80,13 @@ export const authService = {
         (requestId) => window.parkingDesktop.backend.login(credentials, requestId),
         signal
       )
+    ).data,
+  register: async (payload: RegisterRequest, signal?: AbortSignal): Promise<AuthenticatedUser> =>
+    (
+      await invoke(
+        (requestId) => window.parkingDesktop.backend.register(payload, requestId),
+        signal
+      )
     ).data
 }
 export const parkingService = {
@@ -87,7 +98,8 @@ export const userService = { list: service('users') }
 export const deviceService = { summary: service('deviceSummary'), list: service('devices') }
 export const transactionService = {
   list: service('transactions'),
-  receipts: service('paymentReceipts')
+  receipts: service('paymentReceipts'),
+  packages: service('renewalPackages')
 }
 export const logService = { scans: service('scanLogs'), audit: service('systemLogs') }
 

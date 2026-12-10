@@ -1,4 +1,4 @@
-import { Navigate } from 'react-router'
+import { Link, Navigate, useSearchParams } from 'react-router'
 import { canSendLogin } from '../../../shared/authContract'
 import { useBackendConnection } from '../api/useBackendConnection'
 import { useAuth } from '../auth/authStore'
@@ -9,16 +9,23 @@ import { routes } from '../routes/routeConfig'
 
 export function LoginPage(): React.JSX.Element {
   const { session } = useAuth()
+  const [searchParams] = useSearchParams()
   const backend = useBackendConnection(false)
   const { config, checking, status, test } = backend
   if (session.status === 'authenticated') return <Navigate to={routes.dashboard.path} replace />
 
+  const registered = searchParams.get('registered') === '1'
   const configured = config?.state === 'configured'
   const available = configured && canSendLogin(config.baseUrl)
   return (
     <div className="auth-login">
       <h1 id="login-title">{routes.login.title}</h1>
       <p className="auth-login-description">{routes.login.description}</p>
+      {registered && (
+        <p className="auth-notice" role="status">
+          Đăng ký thành công. Hãy đăng nhập bằng tài khoản vừa tạo.
+        </p>
+      )}
       {session.status === 'expired' && (
         <p role="alert">Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.</p>
       )}
@@ -29,6 +36,9 @@ export function LoginPage(): React.JSX.Element {
         </p>
       )}
       <LoginForm available={available} />
+      <p className="auth-switch">
+        Chưa có tài khoản? <Link to={routes.register.path}>Đăng ký tài khoản mới</Link>
+      </p>
       <section className="auth-connection" aria-label="Kết nối máy chủ">
         <div className="auth-connection-row">
           <BackendStatus status={status} announce />

@@ -5,6 +5,14 @@ const instant = z.iso.datetime({ offset: true })
 const count = z.number().int().nonnegative()
 const text = z.string()
 const slotState = z.enum(['FREE', 'OCCUPIED', 'UNKNOWN'])
+const renewalPackage = z.object({
+  id,
+  code: text,
+  name: text,
+  durationDays: count,
+  priceVnd: count,
+  currency: z.literal('VND')
+})
 
 const user = z.object({
   id,
@@ -164,6 +172,7 @@ export const backendSchemas = {
     })
   ),
   transactions: page(transaction),
+  renewalPackages: z.array(renewalPackage),
   scanLogs: page(scanLog),
   systemLogs: page(auditLog).transform((result) => ({
     ...result,

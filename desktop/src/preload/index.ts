@@ -12,6 +12,7 @@ const backend: BackendBridge = {
   managementWrite: (action, payload, requestId) =>
     ipcRenderer.invoke('backend:management-write', action, payload, requestId),
   login: (credentials, requestId) => ipcRenderer.invoke('backend:login', credentials, requestId),
+  register: (payload, requestId) => ipcRenderer.invoke('backend:register', payload, requestId),
   cancel: (requestId) => ipcRenderer.send('backend:cancel', requestId)
 }
 

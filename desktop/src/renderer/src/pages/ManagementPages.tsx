@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
 import { Download } from 'lucide-react'
 import { useAuth } from '../auth/authStore'
-import { managementRead, managementWrite } from '../api/services'
+import { ApiRequestError, managementRead, managementWrite, transactionService } from '../api/services'
+import { OrderPaymentPanel, type RenewalOrder } from '../components/OrderPaymentPanel'
 import { exportRowsToCsv } from '../utils/exportCsv'
 import type { ManagementQuery, ManagementResource } from '../../../shared/apiTypes'
 import type { BackendData } from '../../../shared/apiContracts'
@@ -99,6 +100,10 @@ export function EntryExitPage(): React.JSX.Element {
   const [to, setTo] = useState('')
   const [selectedSession, setSelectedSession] = useState<Session | null>(null)
   const [selectedScan, setSelectedScan] = useState<Scan | null>(null)
+  const [correctionAction, setCorrectionAction] = useState<'CLOSE' | 'VOID_ENTRY' | 'REOPEN'>('CLOSE')
+  const [correctionReason, setCorrectionReason] = useState('')
+  const [sessionBusy, setSessionBusy] = useState(false)
+  const client = useQueryClient()
   const { session } = useAuth()
   const admin = session.status === 'authenticated' && session.user.role === 'ADMIN'
   const resource = tab === 'sessions' || !admin ? 'sessions' : 'scans'
@@ -142,6 +147,38 @@ export function EntryExitPage(): React.JSX.Element {
           scans.data.items.map((r) => [r.id, r.cardUid, r.gate, r.decision, r.reason, r.receivedAt])
         )
       )
+    }
+  }
+  function openSessionModal(row: Session): void {
+    setSelectedSession(row)
+    setCorrectionAction(row.status === 'CLOSED' ? 'REOPEN' : 'CLOSE')
+    setCorrectionReason('')
+  }
+  async function submitCorrection(): Promise<void> {
+    if (!selectedSession || sessionBusy || correctionReason.trim().length < 10) return
+    setSessionBusy(true)
+    try {
+      const updated = await managementWrite<Session>('correctSession', {
+        id: selectedSession.id,
+        action: correctionAction,
+        reason: correctionReason.trim()
+      })
+      setSelectedSession(updated)
+      setCorrectionReason('')
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['management', 'sessions'] }),
+        client.invalidateQueries({ queryKey: ['management', 'cards'] }),
+        client.invalidateQueries({ queryKey: ['api'] })
+      ])
+      feedback.setMessage(`Đã hiệu chỉnh phiên gửi xe (${updated.status}).`)
+    } catch (error) {
+      const msg =
+        error instanceof ApiRequestError && error.details.code === 'SESSION_CAPACITY_CONFLICT'
+          ? 'Không thể mở lại vì chủ thẻ/thẻ đang có phiên mở khác hoặc bãi đã đầy.'
+          : 'Không hiệu chỉnh được phiên. Kiểm tra trạng thái phiên, lý do (≥ 10 ký tự) hoặc quyền.'
+      feedback.setMessage(msg)
+    } finally {
+      setSessionBusy(false)
     }
   }
   const hasExportRows =
@@ -310,7 +347,7 @@ export function EntryExitPage(): React.JSX.Element {
                 id: 'details',
                 header: '',
                 cell: (r) => (
-                  <Button size="sm" variant="ghost" onClick={() => setSelectedSession(r)}>
+                  <Button size="sm" variant="ghost" onClick={() => openSessionModal(r)}>
                     Chi tiết
                   </Button>
                 )
@@ -348,22 +385,62 @@ export function EntryExitPage(): React.JSX.Element {
         )}
         <PageControls page={page} total={active.data?.totalPages ?? 0} setPage={setPage} />
       </Card>
-      <Detail
+      <Modal
         title="Chi tiết phiên"
         open={!!selectedSession}
-        close={() => setSelectedSession(null)}
+        onClose={() => setSelectedSession(null)}
       >
         {selectedSession && (
-          <>
-            <Item label="UID" value={selectedSession.cardUid} />
-            <Item label="Chủ thẻ" value={selectedSession.ownerName} />
-            <Item label="Vào" value={date(selectedSession.entryAt)} />
-            <Item label="Ra" value={date(selectedSession.exitAt)} />
-            <Item label="Trạng thái" value={selectedSession.status} />
-            <Item label="Cách đóng" value={selectedSession.closureType ?? '—'} />
-          </>
+          <div className="management-form">
+            <dl className="management-detail">
+              <Item label="ID phiên" value={selectedSession.id} />
+              <Item label="UID" value={selectedSession.cardUid} />
+              <Item label="Chủ thẻ" value={selectedSession.ownerName} />
+              <Item label="Vào" value={date(selectedSession.entryAt)} />
+              <Item label="Ra" value={date(selectedSession.exitAt)} />
+              <Item label="Trạng thái" value={selectedSession.status} />
+              <Item label="Cách đóng" value={selectedSession.closureType ?? '—'} />
+            </dl>
+            {admin && (selectedSession.status === 'OPEN' || selectedSession.status === 'CLOSED') && (
+              <div className="management-section">
+                <strong>Hiệu chỉnh phiên đỗ xe (Admin)</strong>
+                <Select
+                  label="Thao tác hiệu chỉnh"
+                  value={correctionAction}
+                  onChange={(e) =>
+                    setCorrectionAction(e.target.value as 'CLOSE' | 'VOID_ENTRY' | 'REOPEN')
+                  }
+                  options={
+                    selectedSession.status === 'OPEN'
+                      ? [
+                          { value: 'CLOSE', label: 'Đóng phiên cưỡng bức (CLOSE)' },
+                          { value: 'VOID_ENTRY', label: 'Hủy lượt vào (VOID_ENTRY)' }
+                        ]
+                      : [{ value: 'REOPEN', label: 'Mở lại phiên (REOPEN)' }]
+                  }
+                />
+                <Input
+                  label="Lý do hiệu chỉnh (≥ 10 ký tự)"
+                  value={correctionReason}
+                  maxLength={500}
+                  onChange={(e) => setCorrectionReason(e.target.value)}
+                />
+                <div>
+                  <Button
+                    size="sm"
+                    variant={correctionAction === 'VOID_ENTRY' ? 'danger' : 'primary'}
+                    loading={sessionBusy}
+                    disabled={correctionReason.trim().length < 10}
+                    onClick={() => void submitCorrection()}
+                  >
+                    Xác nhận hiệu chỉnh
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
         )}
-      </Detail>
+      </Modal>
       <Detail title="Chi tiết lượt quét" open={!!selectedScan} close={() => setSelectedScan(null)}>
         {selectedScan && (
           <>
@@ -386,7 +463,11 @@ export function RfidPage(): React.JSX.Element {
     [create, setCreate] = useState(false),
     [uid, setUid] = useState(''),
     [ownerId, setOwnerId] = useState(''),
-    [reason, setReason] = useState('')
+    [reason, setReason] = useState(''),
+    [renewCard, setRenewCard] = useState<ParkingCard | null>(null),
+    [selectedPackageId, setSelectedPackageId] = useState(''),
+    [activeOrder, setActiveOrder] = useState<RenewalOrder | null>(null),
+    [renewBusy, setRenewBusy] = useState(false)
   const [busy, setBusy] = useState(false)
   const feedback = useFeedback(),
     client = useQueryClient()
@@ -398,6 +479,46 @@ export function RfidPage(): React.JSX.Element {
     ...(search ? { search } : {}),
     ...(filter ? { effectiveStatus: filter } : {})
   })
+  const packages = useQuery({
+    queryKey: ['api', 'renewalPackages'],
+    queryFn: ({ signal }) => transactionService.packages(signal),
+    retry: false
+  })
+  function openRenewModal(card: ParkingCard): void {
+    setRenewCard(card)
+    setActiveOrder(null)
+    setSelectedPackageId((current) => current || packages.data?.[0]?.id || '')
+  }
+  async function createOrder(): Promise<void> {
+    const pkgId = selectedPackageId || packages.data?.[0]?.id
+    if (!renewCard || !pkgId || renewBusy) return
+    setRenewBusy(true)
+    try {
+      const created = await managementWrite<RenewalOrder>('createRenewalOrder', {
+        cardId: renewCard.id,
+        packageId: pkgId,
+        idempotencyKey: crypto.randomUUID()
+      })
+      setActiveOrder(created)
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['management', 'orders'] }),
+        client.invalidateQueries({ queryKey: ['management', 'cards'] }),
+        client.invalidateQueries({ queryKey: ['api'] })
+      ])
+      feedback.setMessage(`Đã tạo đơn gia hạn (${created.status}).`)
+    } catch (error) {
+      const code = error instanceof ApiRequestError ? error.details.code : undefined
+      const msg =
+        code === 'ORDER_IN_PROGRESS'
+          ? 'Thẻ đang có đơn chờ xử lý. Mở mục Giao dịch để tiếp tục hoặc tra soát.'
+          : code === 'CARD_BLOCKED'
+            ? 'Thẻ đang bị khóa, không thể gia hạn.'
+            : 'Không tạo được đơn gia hạn.'
+      feedback.setMessage(msg)
+    } finally {
+      setRenewBusy(false)
+    }
+  }
   const validUid = /^(?:[0-9a-f]{8}|[0-9a-f]{14}|[0-9a-f]{20})$/i.test(uid.replace(/[\s:-]/g, ''))
   const validOwner = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(ownerId)
   async function submit(action: 'createCard' | 'cardStatus'): Promise<void> {
@@ -530,9 +651,16 @@ export function RfidPage(): React.JSX.Element {
               id: 'details',
               header: '',
               cell: (r) => (
-                <Button size="sm" variant="ghost" onClick={() => setSelected(r)}>
-                  Chi tiết
-                </Button>
+                <div className="management-actions">
+                  {r.status === 'ENABLED' && (
+                    <Button size="sm" variant="outline" onClick={() => openRenewModal(r)}>
+                      Gia hạn
+                    </Button>
+                  )}
+                  <Button size="sm" variant="ghost" onClick={() => setSelected(r)}>
+                    Chi tiết
+                  </Button>
+                </div>
               )
             }
           ]}
@@ -616,6 +744,68 @@ export function RfidPage(): React.JSX.Element {
               />
             )}
           </>
+        )}
+      </Modal>
+      <Modal
+        open={!!renewCard}
+        title={renewCard ? `Gia hạn thẻ ${renewCard.uid}` : 'Gia hạn thẻ'}
+        onClose={() => {
+          setRenewCard(null)
+          setActiveOrder(null)
+        }}
+        footer={
+          <Button
+            variant="outline"
+            onClick={() => {
+              setRenewCard(null)
+              setActiveOrder(null)
+            }}
+          >
+            Đóng
+          </Button>
+        }
+      >
+        {renewCard && (
+          <div className="management-form">
+            <dl className="management-detail">
+              <Item label="UID" value={renewCard.uid} />
+              <Item label="Chủ thẻ" value={renewCard.ownerName} />
+              <Item label="Hạn hiện tại" value={date(renewCard.expiresAt)} />
+            </dl>
+            {!activeOrder ? (
+              packages.isPending ? (
+                <p>Đang tải danh sách gói gia hạn…</p>
+              ) : packages.isError ? (
+                <p>Không tải được danh sách gói gia hạn.</p>
+              ) : !packages.data?.length ? (
+                <p>Chưa có gói gia hạn nào được kích hoạt trên hệ thống.</p>
+              ) : (
+                <>
+                  <Select
+                    label="Chọn gói gia hạn"
+                    value={selectedPackageId || packages.data[0].id}
+                    onChange={(e) => setSelectedPackageId(e.target.value)}
+                    options={packages.data.map((p) => ({
+                      value: p.id,
+                      label: `${p.code} — ${p.name} (${p.durationDays} ngày · ${new Intl.NumberFormat('vi-VN').format(p.priceVnd)} ${p.currency})`
+                    }))}
+                  />
+                  <div>
+                    <Button loading={renewBusy} onClick={() => void createOrder()}>
+                      Tạo đơn gia hạn & lấy mã QR
+                    </Button>
+                  </div>
+                </>
+              )
+            ) : (
+              <OrderPaymentPanel
+                order={activeOrder}
+                admin={admin}
+                onUpdated={(updated) => setActiveOrder(updated)}
+                onNotify={(msg) => feedback.setMessage(msg)}
+              />
+            )}
+          </div>
         )}
       </Modal>
       {feedback.toast}

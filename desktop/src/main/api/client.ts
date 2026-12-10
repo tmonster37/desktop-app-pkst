@@ -38,6 +38,7 @@ function errorCode(body: unknown): string | undefined {
 
 type RequestOptions = {
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
+  headers?: Record<string, string>
   body?: unknown
   csrf?: { headerName: 'X-CSRF-TOKEN'; token: string }
   signal?: AbortSignal
@@ -45,6 +46,9 @@ type RequestOptions = {
 
 function requestOptions(options: RequestOptions, signal: AbortSignal): RequestInit {
   const headers = new Headers({ Accept: 'application/json' })
+  if (options.headers) {
+    for (const [name, value] of Object.entries(options.headers)) headers.set(name, value)
+  }
   if (options.csrf) headers.set(options.csrf.headerName, options.csrf.token)
   if (options.body !== undefined) headers.set('Content-Type', 'application/json')
   return {
