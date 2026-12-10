@@ -4,7 +4,7 @@
 
 - Web cập nhật **Lịch sử đỗ xe** và **Nhật ký quét** mỗi 3 giây khi tab hiển thị. Desktop dùng chu kỳ hoạt động trong Cài đặt cho **Phiên gửi xe** và **Lượt quét RFID**, mặc định 10 giây.
 - Đã thử trọn vòng IN → OUT bằng Blue Card trong Wokwi for VS Code và backend local. Hai barrier mở theo đúng lượt rồi tự đóng. Cùng phiên chuyển OPEN → CLOSED trên cả hai giao diện mà không tải lại.
-- Kiểm thử đã qua gồm build Web và Desktop, Playwright Web cho ca đăng ký đến quét RFID, Desktop mock 7/7, unit 29/29 và API 10/10. Nhánh worktree phụ là `fix/rfid-live-refresh`.
+- Kiểm thử đã qua gồm build Web và Desktop, Playwright Web cho ca đăng ký đến quét RFID, Desktop mock 7/7, unit 29/29 và API 10/10. Bản sửa từ `fix/rfid-live-refresh` đã tích hợp vào `main` local tại `3e3cc4e`. Đã quét lại IN và OUT với Web chính cổng 3000 và bản Desktop build từ `main`. Cả hai tự cập nhật cùng phiên. Desktop unit 33/33 và API 10/10 trên bản tích hợp.
 
 ## Day 16 — Full System Integration Testing (08-12-2026)
 
