@@ -6,6 +6,7 @@ export interface MockServerController {
   occupancyHits: number
   setDisconnected: (value: boolean) => void
   resetHits: () => void
+  closeParkingSession: () => void
   close: () => Promise<void>
 }
 
@@ -49,6 +50,7 @@ async function readBody(req: IncomingMessage): Promise<Record<string, unknown>> 
 export async function startMockBackend(): Promise<MockServerController> {
   let disconnected = false
   let occupancyHits = 0
+  let sessionClosed = false
   let currentUser: typeof ADMIN_USER | typeof REGULAR_USER | null = null
 
   const cards = [
@@ -214,10 +216,10 @@ export async function startMockBackend(): Promise<MockServerController> {
             cardUid: cards[0].uid,
             ownerId: REGULAR_USER.id,
             ownerName: REGULAR_USER.fullName,
-            status: 'OPEN',
+            status: sessionClosed ? 'CLOSED' : 'OPEN',
             entryAt: NOW,
-            exitAt: null,
-            closureType: null
+            exitAt: sessionClosed ? '2026-12-06T10:05:00Z' : null,
+            closureType: sessionClosed ? 'SCAN' : null
           }
         ],
         page: 0,
@@ -394,6 +396,9 @@ export async function startMockBackend(): Promise<MockServerController> {
     },
     setDisconnected: (value: boolean) => {
       disconnected = value
+    },
+    closeParkingSession: () => {
+      sessionClosed = true
     },
     resetHits: () => {
       occupancyHits = 0

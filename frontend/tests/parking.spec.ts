@@ -96,6 +96,15 @@ test("public registration, USER empty state, ADMIN assignment, payment, parking 
     },
   });
   expect(hb.ok()).toBeTruthy();
+  const initialHistory = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === "/api/v1/parking/sessions",
+  );
+  await page.goto("/parking-history");
+  await initialHistory;
+  const session = page.getByRole("row").filter({
+    has: page.getByRole("cell", { name: uid, exact: true }),
+  });
+  await expect(session).toHaveCount(0);
   const entry = await request.post("/api/v1/device/access-events", {
     headers,
     data: {
@@ -106,6 +115,7 @@ test("public registration, USER empty state, ADMIN assignment, payment, parking 
     },
   });
   expect((await entry.json()).reason).toBe("ENTRY_ALLOWED");
+  await expect(session).toContainText("Đang trong bãi", { timeout: 10000 });
   const exit = await request.post("/api/v1/device/access-events", {
     headers,
     data: {
@@ -116,10 +126,7 @@ test("public registration, USER empty state, ADMIN assignment, payment, parking 
     },
   });
   expect((await exit.json()).reason).toBe("EXIT_ALLOWED");
-  await page.goto("/parking-history");
-  await expect(
-    page.getByRole("cell", { name: uid, exact: true }),
-  ).toBeVisible();
+  await expect(session).toContainText("Đã kết thúc", { timeout: 10000 });
   await page.goto("/admin/access-events");
   await expect(
     page.getByRole("cell", { name: uid, exact: true }).first(),

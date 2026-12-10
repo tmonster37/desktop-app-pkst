@@ -946,6 +946,7 @@ export function History({ admin }: { admin: boolean }) {
         key={version}
         path={"/parking/sessions?" + q}
         filters={false}
+        poll
         onExport={(items) =>
           exportRowsToCsv(
             "lich-su-do-xe.csv",
@@ -1233,6 +1234,7 @@ export function Events() {
       <DataTable
         path={"/admin/access-events?" + q}
         filters={false}
+        poll
         onExport={(items) =>
           exportRowsToCsv(
             "nhat-ky-quet-the.csv",

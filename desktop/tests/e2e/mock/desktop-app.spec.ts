@@ -73,6 +73,10 @@ test.describe('MAIN Smart Parking Desktop — Mock E2E Suite', () => {
     await page.getByRole('link', { name: 'Xe vào / ra' }).first().click()
     await expect(page.locator('h1')).toHaveText('Xe vào / ra')
     await expect(page.getByRole('button', { name: /Xuất CSV/i })).toBeEnabled()
+    const session = page.getByRole('row').filter({ hasText: 'E2E-CARD-001' })
+    await expect(session).toContainText('OPEN')
+    mockServer.closeParkingSession()
+    await expect(session).toContainText('CLOSED', { timeout: 15_000 })
 
     await page.getByRole('link', { name: 'Thẻ RFID' }).first().click()
     await expect(page.locator('h1')).toHaveText('Thẻ RFID')

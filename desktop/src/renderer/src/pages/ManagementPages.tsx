@@ -4,6 +4,9 @@ import { Download } from 'lucide-react'
 import { useAuth } from '../auth/authStore'
 import { ApiRequestError, managementRead, managementWrite, transactionService } from '../api/services'
 import { OrderPaymentPanel, type RenewalOrder } from '../components/OrderPaymentPanel'
+import { computeAdaptiveInterval } from '../api/pollingPolicy'
+import { useMonitoringStore } from '../stores/monitoringStore'
+import { useNativeStore } from '../stores/nativeStore'
 import { exportRowsToCsv } from '../utils/exportCsv'
 import type { ManagementQuery, ManagementResource } from '../../../shared/apiTypes'
 import type { BackendData } from '../../../shared/apiContracts'
@@ -28,16 +31,31 @@ const date = (value: string | null): string =>
       }).format(new Date(value))
     : '—'
 const friendlyError = 'Không tải được dữ liệu. Kiểm tra kết nối hoặc quyền truy cập.'
+type ActivityPolling = Omit<
+  Parameters<typeof computeAdaptiveInterval>[0],
+  'enabled' | 'error' | 'failureCount'
+>
 function useManagement<T>(
   resource: ManagementResource,
   query: ManagementQuery,
-  enabled = true
+  enabled = true,
+  polling?: ActivityPolling
 ): UseQueryResult<Page<T>, Error> {
   return useQuery({
     queryKey: ['management', resource, query],
     queryFn: ({ signal }) => managementRead<Page<T>>(resource, query, signal),
     retry: false,
-    enabled
+    enabled,
+    refetchInterval: polling
+      ? ({ state }) =>
+          computeAdaptiveInterval({
+            ...polling,
+            enabled,
+            error: state.error,
+            failureCount: state.errorUpdateCount
+          })
+      : false,
+    refetchIntervalInBackground: polling?.backgroundMonitoring
   })
 }
 function useFeedback(): {
@@ -118,12 +136,19 @@ export function EntryExitPage(): React.JSX.Element {
       ? { ...(status ? { status } : {}), ...(cardId ? { cardId } : {}) }
       : { ...(gate ? { gate } : {}), ...(uid ? { uid } : {}), ...(decision ? { decision } : {}) })
   }
+  const polling: ActivityPolling = {
+    autoRefresh: useMonitoringStore((state) => state.autoRefresh),
+    baseIntervalMs: useMonitoringStore((state) => state.activityIntervalMs),
+    backgroundMonitoring: useNativeStore((state) => state.prefs.backgroundMonitoring),
+    windowHidden: useNativeStore((state) => state.windowHidden)
+  }
   const sessions = useManagement<Session>(
     'sessions',
     query,
-    resource === 'sessions' && !invalidCardId
+    resource === 'sessions' && !invalidCardId,
+    polling
   )
-  const scans = useManagement<Scan>('scans', query, resource === 'scans')
+  const scans = useManagement<Scan>('scans', query, resource === 'scans', polling)
   const active = resource === 'sessions' ? sessions : scans
   const feedback = useFeedback()
   const handleExportResult = (result: Awaited<ReturnType<typeof exportRowsToCsv>>): void => {
