@@ -1,0 +1,19 @@
+{
+  "name": "IR Obstacle Sensor",
+  "author": "MAIN Smart Parking",
+  "pins": [
+    "VCC",
+    "GND",
+    "OUT"
+  ],
+  "controls": [
+    {
+      "id": "obstacle",
+      "label": "Obstacle",
+      "type": "range",
+      "min": 0,
+      "max": 1,
+      "step": 1
+    }
+  ]
+}
