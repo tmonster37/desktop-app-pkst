@@ -1,5 +1,11 @@
 # Tiến độ và bàn giao
 
+## Bản mô phỏng Wokwi for VS Code (11-12-2026)
+
+- Thêm [bản mô phỏng Wokwi](../firmware/wokwi/README.md), sơ đồ, cấu hình, mã ESP32 và linh kiện IR để chạy với backend local.
+- Giữ cấu hình có khóa thiết bị, thông tin OTA và firmware đã build ngoài Git. Phần mô phỏng nằm trên nhánh riêng dựa vào GitHub main.
+- Build thử từ cấu hình mẫu đã tạo ELF và ảnh ESP32 hợp nhất. Sơ đồ và cấu hình khớp bản mô phỏng local. Chưa thực hiện lại lượt quét RFID từ checkout này.
+
 ## Day 16 — Full System Integration Testing (08-12-2026)
 
 Nhánh `feature/day-16-system-integration` (tạo từ `main` `e310c7b`) hoàn tất kiểm thử tích hợp toàn hệ thống trên **Docker Compose 4 container** (`db`, `backend`, `frontend`, `proxy`):

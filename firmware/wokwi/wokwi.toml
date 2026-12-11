@@ -1,0 +1,12 @@
+[wokwi]
+version = 1
+firmware = "build/SmartParking.ino.merged.bin"
+elf = "build/SmartParking.ino.elf"
+
+[[net.forward]]
+from = "localhost:8180"
+to = "target:80"
+
+[[chip]]
+name = "ir-obstacle"
+binary = "ir-obstacle.chip.wasm"

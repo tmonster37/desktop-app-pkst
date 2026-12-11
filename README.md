@@ -87,6 +87,10 @@ docker compose up --build -d
 
 Mở `http://localhost:3000`. Xem log bằng `docker compose logs -f backend`; `docker compose down` dừng stack và giữ lại volume dữ liệu.
 
+### Mô phỏng trên Wokwi for VS Code
+
+Xem [sơ đồ, cấu hình và hướng dẫn kết nối backend local](firmware/wokwi/README.md).
+
 ### Nạp ESP32 bằng Arduino IDE
 
 1. Cài Arduino IDE và board package **esp32 by Espressif Systems 2.0.17**.

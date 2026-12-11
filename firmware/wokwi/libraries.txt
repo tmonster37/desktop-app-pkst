@@ -1,0 +1,5 @@
+MFRC522@1.4.12
+ESP32Servo@1.1.2
+LiquidCrystal I2C@1.1.2
+ElegantOTA@3.1.7
+ArduinoJson@7.4.2

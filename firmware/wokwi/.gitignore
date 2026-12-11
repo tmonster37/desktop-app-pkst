@@ -1,0 +1,7 @@
+/build/
+/.vscode/
+.env*
+parking_config.h
+*.bin
+*.elf
+*.map
