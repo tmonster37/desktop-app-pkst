@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Copy, RefreshCw } from 'lucide-react'
 import type { BackendData } from '../../../shared/apiContracts'
-import { ApiRequestError, managementWrite } from '../api/services'
+import { ApiRequestError, managementWrite, unconfirmedWriteMessage } from '../api/services'
 import { Badge } from './ui/Display'
 import { Button, Input } from './ui/Controls'
 
@@ -74,7 +74,9 @@ export function OrderPaymentPanel({
       await refreshRelated()
       onNotify(`Đã mô phỏng ${scenario}. Trạng thái đơn: ${updated.status}.`)
     } catch (error) {
-      onNotify(orderErrorText(error))
+      const unconfirmed = unconfirmedWriteMessage(error)
+      if (unconfirmed) void refreshRelated()
+      onNotify(unconfirmed ?? orderErrorText(error))
     } finally {
       setBusy(false)
     }
@@ -100,7 +102,9 @@ export function OrderPaymentPanel({
           : `Đã tra soát đơn gia hạn (${updated.status}).`
       )
     } catch (error) {
-      onNotify(orderErrorText(error))
+      const unconfirmed = unconfirmedWriteMessage(error)
+      if (unconfirmed) void refreshRelated()
+      onNotify(unconfirmed ?? orderErrorText(error))
     } finally {
       setBusy(false)
     }

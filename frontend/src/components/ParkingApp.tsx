@@ -23,7 +23,9 @@ import {
   X,
 } from "lucide-react";
 import { api, mutate, Row } from "@/lib/api";
+import { useOperationsRealtime } from "@/lib/useOperationsRealtime";
 import { useSidebarCollapsed, useTheme, type ThemeMode } from "@/lib/theme";
+import { Bookings } from "./screens/Bookings";
 import { ErrorBox, Field, Form, Heading, ThemeSwitcher } from "./ui/Primitives";
 import {
   Dashboard,
@@ -59,6 +61,7 @@ export default function ParkingApp() {
   const { collapsed, setCollapsed } = useSidebarCollapsed();
 
   const [user, setUser] = useState<Row | null>(null);
+  useOperationsRealtime(user?.id ? String(user.id) : null);
   const [checking, setChecking] = useState(true);
   const [error, setError] = useState<Error | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -131,6 +134,7 @@ export default function ParkingApp() {
 
   const overviewNav: NavItem[] = [
     { href: "/dashboard", label: "Tổng quan", icon: LayoutDashboard },
+    { href: "/bookings", label: "Đặt chỗ đỗ xe", icon: CarFront },
     { href: "/parking", label: "Giám sát bãi đỗ", icon: CarFront },
     { href: "/parking-history", label: "Lịch sử đỗ xe", icon: HistoryIcon },
   ];
@@ -145,6 +149,7 @@ export default function ParkingApp() {
   ];
 
   const adminNav: NavItem[] = [
+    { href: "/admin/bookings", label: "Quản lý đặt chỗ", icon: CarFront },
     { href: "/admin/users", label: "Người dùng", icon: UsersIcon },
     { href: "/admin/cards", label: "Quản lý thẻ", icon: IdCard },
     { href: "/admin/payments", label: "Thanh toán", icon: Receipt },
@@ -188,6 +193,8 @@ export default function ParkingApp() {
     );
   } else if (path === "/dashboard" || path === "/") {
     content = <Dashboard user={user} />;
+  } else if (path === "/bookings" || path === "/admin/bookings") {
+    content = <Bookings key={path} admin={path === "/admin/bookings"} />;
   } else if (path === "/parking") {
     content = <ParkingMonitor />;
   } else if (path === "/profile" || path === "/settings") {

@@ -92,7 +92,7 @@ export function useNativeFeatures(backend: BackendConnection): void {
   const occupancy = useParkingOccupancy(origin)
   const prevFreeCount = useRef<number | null>(null)
   useEffect(() => {
-    if (!user || !occupancy.data || occupancy.data.stale) return
+    if (!user || !occupancy.data || occupancy.data.stale || occupancy.snapshotExpired || occupancy.isError) return
     const metrics = occupancyMetrics(occupancy.data)
     if (!metrics || metrics.total === 0 || occupancy.data.unknownCount > 0) return
     const free = occupancy.data.freeCount
@@ -107,7 +107,7 @@ export function useNativeFeatures(backend: BackendConnection): void {
       })
     }
     prevFreeCount.current = free
-  }, [user, occupancy.data, sendNotification])
+  }, [user, occupancy.data, occupancy.snapshotExpired, occupancy.isError, sendNotification])
 
   // In-app keyboard shortcuts (safe inside inputs and RBAC-guarded)
   useEffect(() => {

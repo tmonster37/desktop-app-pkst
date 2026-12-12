@@ -30,3 +30,11 @@
 | 006 | Đã áp dụng | Day 05 dùng `Session.fetch` trong Main với partition trong bộ nhớ, danh sách thao tác GET và xác minh sender. Probe qua `GET /api/v1/auth/csrf`. | Fetch/Axios trong Renderer cần xử lý origin file, CSP, CORS và cookie. Actuator chỉ ở loopback quản trị. | Tái sử dụng Chromium cookie jar và giữ nguyên cấu hình bảo mật Renderer/Spring. IPC nhận tên thao tác, không nhận URL. Chuẩn bị CSRF cho request ghi của Day 06. |
 | 007 | Đã áp dụng | Day 06 thực hiện CSRF → login → `/me` trong Main, tách partition probe khỏi cookie xác thực. AuthProvider giữ thông tin đã xác minh trong lần chạy document. | Gọi login trực tiếp từ Renderer hoặc chỉ dựa vào HTTP 200. | Khẳng định cookie hoạt động trước khi mở workspace, giữ CSRF/HttpOnly trong Main và bảo toàn CSP. Khôi phục phiên và role guard thuộc Day 07. |
 | 008 | Đang kiểm chứng | Day 07 giữ cookie trong partition bộ nhớ, xác minh `/me` sau reload, dùng logout server với CSRF và lọc route/menu bằng `ADMIN`/`USER`. | Persist cookie hoặc tạo refresh token không được backend hỗ trợ. | Không lưu bí mật trong Renderer; mở app mới yêu cầu đăng nhập. Cần kiểm tra Spring Boot thật và bản đóng gói trước khi xác nhận hoàn tất. |
+
+## Day 23 — Lịch đặt theo vị trí
+
+Giữ khoảng nửa mở [start,end) bằng khóa slot PostgreSQL. Độc lập trạng thái cảm biến và chưa liên kết quyết định cổng. [Booking architecture](day-23/booking-architecture.md).
+
+## Day 25–26 — Snapshot phí và realtime sau commit
+
+Phí được tính từ biểu giá có hiệu lực tại giờ vào và lưu snapshot, thu tiền mặt qua phiếu thu unique theo phiên. Operations socket gộp invalidation theo quyền sau commit. [Phí gửi xe](day-25/pricing-engine.md) · [Realtime server](day-26/realtime-server-architecture.md).

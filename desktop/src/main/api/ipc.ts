@@ -1,4 +1,4 @@
-import { session, type IpcMainEvent, type IpcMainInvokeEvent, type WebContents } from 'electron'
+import { app, session, type IpcMainEvent, type IpcMainInvokeEvent, type WebContents } from 'electron'
 import { z } from 'zod'
 import { backendSchemas, csrfResponse } from '../../shared/apiContracts'
 import {
@@ -15,10 +15,26 @@ import {
 } from '../../shared/apiTypes'
 import { createBackend } from './backend'
 import { createHttpClient } from './client'
-import { readApiConfig } from './config'
+import { join } from 'node:path'
+import { readServerSettings, writeServerSettings } from './serverSettings'
 import { createLogin } from './login'
+import { connectParkingRealtime } from './realtime'
+
+const bookingPage = z.object({ items: z.array(z.object({
+  id: z.guid(), startAt: z.string(), endAt: z.string(),
+  status: z.enum(['PENDING', 'CONFIRMED', 'CANCELLED', 'EXPIRED', 'CHECKED_IN', 'COMPLETED'])
+})) })
+const cashReport = z.object({ days: z.array(z.object({
+  date: z.string(), entries: z.number().int().nonnegative(), exits: z.number().int().nonnegative(),
+  cashRevenueVnd: z.string().regex(/^\d+$/)
+})) })
+const parkingFee = z.object({
+  amountVnd: z.string().regex(/^\d+$/), receiptId: z.guid().nullable()
+})
 
 const resourcePaths = {
+  bookings: '/admin/bookings',
+  parkingReport: '/admin/reports/parking',
   sessions: '/parking/sessions',
   scans: '/admin/access-events',
   cards: '/cards',
@@ -28,6 +44,8 @@ const resourcePaths = {
   receipts: '/admin/payment-receipts'
 } as const
 const resourceSchemas = {
+  bookings: bookingPage,
+  parkingReport: cashReport,
   sessions: backendSchemas.parkingSessions,
   scans: backendSchemas.scanLogs,
   cards: backendSchemas.cards,
@@ -37,6 +55,8 @@ const resourceSchemas = {
   receipts: backendSchemas.paymentReceipts
 } as const
 const queryKeys = {
+  bookings: ['page', 'size'],
+  parkingReport: ['from', 'to'],
   sessions: ['page', 'size', 'cardId', 'status', 'from', 'to', 'sort'],
   scans: ['page', 'size', 'uid', 'gate', 'decision', 'from', 'to', 'sort'],
   cards: ['page', 'size', 'ownerId', 'search', 'effectiveStatus', 'sort'],
@@ -116,6 +136,8 @@ const writeSchemas: Record<ManagementAction, z.ZodType> = {
   reconcileOrder,
   simulatePayment,
   correctSession,
+  parkingAssess: z.strictObject({ id: identifier, vehicleType: z.enum(['CAR', 'MOTORCYCLE']) }),
+  parkingCash: z.strictObject({ id: identifier, reason: z.string().trim().min(1).max(255) }),
   updateProfile,
   changePassword
 }
@@ -187,6 +209,16 @@ function buildWriteRequest(
         body: { scenario: value.scenario },
         responseSchema: backendSchemas.transactions.shape.items.element
       }
+    case 'parkingAssess':
+      return {
+        path: `/admin/parking/sessions/${value.id}/fee`,
+        method: 'POST', body: { vehicleType: value.vehicleType }, responseSchema: parkingFee
+      }
+    case 'parkingCash':
+      return {
+        path: `/admin/parking/sessions/${value.id}/cash`,
+        method: 'POST', body: { reason: value.reason }, responseSchema: parkingFee
+      }
     case 'correctSession':
       return {
         path: `/admin/parking/sessions/${value.id}/corrections`,
@@ -224,11 +256,13 @@ export function attachBackendIpc(
   contents: WebContents,
   assertTrustedSender: (event: IpcMainEvent | IpcMainInvokeEvent) => void
 ): void {
-  const config = readApiConfig(
-    process.env.PARKING_API_BASE_URL ?? import.meta.env.MAIN_VITE_API_BASE_URL ?? '',
-    process.env.PARKING_API_TIMEOUT ?? import.meta.env.MAIN_VITE_API_TIMEOUT ?? '',
-    import.meta.env.DEV
-  )
+  const settingsPath = join(app.getPath('userData'), 'server-settings.json')
+  const config = readServerSettings(settingsPath, {
+    url: process.env.PARKING_API_BASE_URL ??
+      (import.meta.env.DEV ? import.meta.env.MAIN_VITE_API_BASE_URL : undefined),
+    timeout: process.env.PARKING_API_TIMEOUT ??
+      (import.meta.env.DEV ? import.meta.env.MAIN_VITE_API_TIMEOUT : undefined)
+  }, import.meta.env.DEV)
   const backendSession = session.fromPartition('parking-api')
   const probeSession = session.fromPartition('parking-probe')
   const send = createHttpClient(config, (input, init) => backendSession.fetch(input, init))
@@ -242,6 +276,19 @@ export function attachBackendIpc(
   let logoutPending = false
   let authenticated = false
   let generation = 0
+  let stopRealtime: (() => void) | undefined
+  let stopOperations: (() => void) | undefined
+
+  function startRealtime(): void {
+    if (stopRealtime || config.state !== 'configured') return
+    stopRealtime = connectParkingRealtime(config.baseUrl, backendSession, (message) => {
+      if (!contents.isDestroyed()) contents.send('backend:realtime', message)
+    })
+    stopOperations = connectParkingRealtime(config.baseUrl, backendSession, (message) => {
+      if (message === 'invalidate' && !contents.isDestroyed())
+        contents.send('backend:realtime', 'operations-invalidate')
+    }, true)
+  }
 
   async function run<T>(
     id: string,
@@ -261,6 +308,27 @@ export function attachBackendIpc(
     assertTrustedSender(event)
     if (args.length !== 0) throw new Error('Unexpected arguments')
     return config
+  })
+
+  contents.ipc.handle('backend:save-server-config', async (event, ...args: unknown[]) => {
+    assertTrustedSender(event)
+    const [url, timeout] = args
+    if (args.length !== 2 || typeof url !== 'string' || url.length > 2048 ||
+        typeof timeout !== 'string' || timeout.length > 6 || config.managedByEnvironment ||
+        authenticated || loginPending || logoutPending) return false
+    try {
+      if (!writeServerSettings(settingsPath, url, timeout)) return false
+      logoutPending = true
+      resetAuthentication()
+      await Promise.allSettled([
+        backendSession.clearStorageData({ storages: ['cookies'] }),
+        probeSession.clearStorageData({ storages: ['cookies'] })
+      ])
+      setTimeout(() => app.quit(), 300)
+      return true
+    } catch {
+      return false
+    }
   })
 
   contents.ipc.handle('backend:read', async (event, ...args: unknown[]) => {
@@ -378,7 +446,10 @@ export function attachBackendIpc(
     if (result.ok && result.data.status !== 'ACTIVE') {
       return { ok: false, error: { kind: 'unauthorized' } }
     }
-    if (result.ok) authenticated = true
+    if (result.ok) {
+      authenticated = true
+      startRealtime()
+    }
     return result
   })
 
@@ -434,6 +505,7 @@ export function attachBackendIpc(
           return { ok: false, error: { kind: 'cancelled' } }
         }
         authenticated = result.ok
+        if (authenticated) startRealtime()
         return result
       })
     } finally {
@@ -491,6 +563,10 @@ export function attachBackendIpc(
 
   function resetAuthentication(): void {
     generation++
+    stopRealtime?.()
+    stopRealtime = undefined
+    stopOperations?.()
+    stopOperations = undefined
     authenticated = false
     for (const controller of pending.values()) controller.abort()
   }

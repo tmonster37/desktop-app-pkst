@@ -6,7 +6,9 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.*;
 import java.util.*;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
+import vn.parking.realtime.OperationsChange;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,25 +25,22 @@ public class DeviceService {
   private final ObjectMapper json;
   private final RateLimiter rates;
   private final long staleSeconds;
+  private final ApplicationEventPublisher events;
 
-  public DeviceService(
-      Store db, Clock clock, ParkingService parking, ObjectMapper json, RateLimiter rates) {
-    this(db, clock, parking, json, rates, 15L);
-  }
-
-  @Autowired
   public DeviceService(
       Store db,
       Clock clock,
       ParkingService parking,
       ObjectMapper json,
       RateLimiter rates,
+      ApplicationEventPublisher events,
       @Value("${parking.device-stale-seconds:15}") long staleSeconds) {
     this.db = db;
     this.clock = clock;
     this.parking = parking;
     this.json = json;
     this.rates = rates;
+    this.events = events;
     this.staleSeconds = Math.max(5L, staleSeconds);
   }
 
@@ -52,7 +51,7 @@ public class DeviceService {
 
   public record Scan(UUID eventId, UUID bootId, String gate, String cardUid) {}
 
-  private Device authenticate(String code, String key, String ip) {
+  Device authenticate(String code, String key, String ip) {
     String bucket = "device:" + ip;
     if (rates.remaining(bucket, 10, 300) > 0)
       throw new Problem(429, "DEVICE_RATE_LIMITED", "Quá nhiều lần xác thực sai");
@@ -162,6 +161,7 @@ public class DeviceService {
         session.status = "CLOSED";
         session.exitAt = now;
         session.closureType = "SCAN";
+        parking.completeBooking(session, now);
       }
     } else {
       if (c.status.equals("BLOCKED")) reason = "CARD_BLOCKED";
@@ -170,6 +170,7 @@ public class DeviceService {
       else if (db.count(
               ParkingSession.class, "where e.ownerIdSnapshot=?1 and e.status='OPEN'", c.ownerId)
           > 0) reason = "ALREADY_INSIDE";
+      else if (parking.hasBookingEntryHold(c.ownerId, now)) reason = "BOOKING_ENTRY_ALREADY_PENDING";
       else {
         var occupancy = parking.occupancy();
         if ((int) occupancy.get("unknownCount") > 0) reason = "OCCUPANCY_UNKNOWN";
@@ -187,6 +188,10 @@ public class DeviceService {
       }
     }
     boolean allow = reason == null;
+    if (allow && session != null) {
+      events.publishEvent(new OperationsChange(r.gate.equals("IN") ? OperationsChange.Kind.SESSION_CREATED
+          : OperationsChange.Kind.SESSION_COMPLETED, session.ownerIdSnapshot));
+    }
     if (allow) reason = r.gate.equals("IN") ? "ENTRY_ALLOWED" : "EXIT_ALLOWED";
     var response =
         Util.map(

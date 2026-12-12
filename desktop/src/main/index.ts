@@ -65,7 +65,8 @@ function createWindow(
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: true
+      sandbox: true,
+      devTools: !app.isPackaged
     }
   })
 
@@ -79,6 +80,22 @@ function createWindow(
   contents.on('will-redirect', (event) => event.preventDefault())
 
   const expectedRendererUrl = normalizeRendererUrl(rendererUrl)
+  const allowRendererPermission = (
+    sender: typeof contents | null,
+    permission: string,
+    isMainFrame: boolean
+  ): boolean =>
+    sender === contents &&
+    isMainFrame &&
+    permission === 'clipboard-sanitized-write' &&
+    normalizeRendererUrl(sender.getURL()) === expectedRendererUrl
+  contents.session.setPermissionCheckHandler((sender, permission, _origin, details) =>
+    allowRendererPermission(sender, permission, details.isMainFrame)
+  )
+  contents.session.setPermissionRequestHandler((sender, permission, callback, details) =>
+    callback(allowRendererPermission(sender, permission, details.isMainFrame))
+  )
+
   const assertTrustedSender = (event: IpcMainEvent | IpcMainInvokeEvent): void => {
     const frame = event.senderFrame
     if (

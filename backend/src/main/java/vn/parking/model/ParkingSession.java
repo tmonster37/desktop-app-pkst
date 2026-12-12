@@ -16,6 +16,12 @@ public class ParkingSession extends BaseEntity {
   @Column(name = "owner_id_snapshot", nullable = false)
   public UUID ownerIdSnapshot;
 
+  @Column(name = "booking_id")
+  public UUID bookingId;
+
+  @Column(name = "slot_id")
+  public UUID slotId;
+
   @Column(name = "status", nullable = false)
   public String status;
 

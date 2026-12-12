@@ -1,3 +1,4 @@
+import { CashConsole } from './CloseoutPanels'
 import { useEffect, useState } from 'react'
 import { useQuery, type UseQueryResult } from '@tanstack/react-query'
 import {
@@ -11,8 +12,9 @@ import {
 } from 'recharts'
 import { Cpu, Download, LayoutGrid, List } from 'lucide-react'
 import { useAuth } from '../auth/authStore'
-import { computeAdaptiveInterval, deriveMonitoringState } from '../api/pollingPolicy'
-import { deviceService, managementRead } from '../api/services'
+import { computeAdaptiveInterval, deriveMonitoringState, isAuthOrPermissionError } from '../api/pollingPolicy'
+import { deviceService } from '../api/services'
+import { useManagementPage } from '../api/useManagementPage'
 import { useParkingOccupancy } from '../api/useParkingOccupancy'
 import { useMonitoringStore } from '../stores/monitoringStore'
 import { useNativeStore } from '../stores/nativeStore'
@@ -20,7 +22,7 @@ import { exportRowsToCsv } from '../utils/exportCsv'
 import { LastUpdatedText, LiveStatusBadge } from '../components/MonitoringStatus'
 import { OrderPaymentPanel } from '../components/OrderPaymentPanel'
 import type { BackendData } from '../../../shared/apiContracts'
-import type { ManagementQuery, ManagementResource } from '../../../shared/apiTypes'
+import type { ManagementQuery } from '../../../shared/apiTypes'
 import { Button, Input, Select } from '../components/ui/Controls'
 import { Badge, Card, EmptyState, ErrorState, StatCard } from '../components/ui/Display'
 import { DataTable, type TableState } from '../components/ui/DataTable'
@@ -31,7 +33,6 @@ import type { LayoutContext } from '../layout/layoutPreferences'
 import { occupancyMetrics, occupancySnapshot } from './dashboardMetrics'
 import '../styles/operations.css'
 
-type Page<T> = { items: T[]; page: number; totalPages: number; totalElements: number }
 type Device = BackendData['devices'][number]
 type Order = BackendData['transactions']['items'][number]
 type Receipt = BackendData['paymentReceipts']['items'][number]
@@ -56,18 +57,6 @@ function state<T>(query: UseQueryResult<T, Error>): TableState {
     : query.isError
       ? { kind: 'error', message: failed, retry: () => void query.refetch() }
       : { kind: 'ready' }
-}
-function usePage<T>(
-  resource: ManagementResource,
-  query: ManagementQuery,
-  enabled = true
-): UseQueryResult<Page<T>, Error> {
-  return useQuery({
-    queryKey: ['management', resource, query],
-    queryFn: ({ signal }) => managementRead<Page<T>>(resource, query, signal),
-    enabled,
-    retry: false
-  })
 }
 function DateRange({
   from,
@@ -421,24 +410,27 @@ export function ReportsPage(): React.JSX.Element {
   const { session } = useAuth()
   const admin = session.status === 'authenticated' && session.user.role === 'ADMIN'
   const filters = range(from, to)
-  const sessions = usePage<BackendData['parkingSessions']['items'][number]>('sessions', {
+  const sessions = useManagementPage<BackendData['parkingSessions']['items'][number]>('sessions', {
     page: 0,
     size: 1,
     ...filters
   })
-  const entryScans = usePage<Scan>(
+  const entryScans = useManagementPage<Scan>(
     'scans',
     { page: 0, size: 1, gate: 'IN', decision: 'ALLOW', ...filters },
     admin
   )
-  const exitScans = usePage<Scan>(
+  const exitScans = useManagementPage<Scan>(
     'scans',
     { page: 0, size: 1, gate: 'OUT', decision: 'ALLOW', ...filters },
     admin
   )
-  const denied = usePage<Scan>('scans', { page: 0, size: 1, decision: 'DENY', ...filters }, admin)
+  const denied = useManagementPage<Scan>('scans', { page: 0, size: 1, decision: 'DENY', ...filters }, admin)
   const occupancy = useParkingOccupancy(layout.backend.config?.baseUrl)
-  const snapshot = occupancy.data && occupancySnapshot(occupancy.data, occupancy.isStale)
+  const snapshot =
+    occupancy.data && !isAuthOrPermissionError(occupancy.error)
+      ? occupancySnapshot(occupancy.data, occupancy.isError || occupancy.snapshotExpired)
+      : undefined
   const metrics = snapshot && occupancyMetrics(snapshot)
   const refresh = (): void => {
     void sessions.refetch()
@@ -513,6 +505,7 @@ export function ReportsPage(): React.JSX.Element {
         }
       />
       <Toast message={toast} onDismiss={() => setToast('')} />
+      {admin && <CashConsole />}
       <Card
         title="Khoảng thời gian"
         description="Theo ngày Việt Nam. Số phiên được nhóm theo thời điểm vào, lượt quét theo thời điểm nhận."
@@ -645,8 +638,8 @@ export function TransactionsPage(): React.JSX.Element {
     ...range(from, to),
     ...(status ? (resource === 'orders' ? { status } : { processingStatus: status }) : {})
   }
-  const orders = usePage<Order>('orders', filters, resource === 'orders')
-  const receipts = usePage<Receipt>('receipts', filters, resource === 'receipts')
+  const orders = useManagementPage<Order>('orders', filters, resource === 'orders')
+  const receipts = useManagementPage<Receipt>('receipts', filters, resource === 'receipts')
   const active = resource === 'orders' ? orders : receipts
   const [toast, setToast] = useState('')
   const exportTransactions = async (): Promise<void> => {
@@ -899,8 +892,8 @@ export function LogsPage(): React.JSX.Element {
     ...range(from, to),
     ...(tab === 'audit' ? (entityType ? { entityType } : {}) : decision ? { decision } : {})
   }
-  const audit = usePage<Audit>('audit', filters, tab === 'audit')
-  const scans = usePage<Scan>('scans', filters, tab === 'scans')
+  const audit = useManagementPage<Audit>('audit', filters, tab === 'audit')
+  const scans = useManagementPage<Scan>('scans', filters, tab === 'scans')
   const active = tab === 'audit' ? audit : scans
   const [toast, setToast] = useState('')
   const exportLogs = async (): Promise<void> => {

@@ -1,5 +1,7 @@
 package vn.parking.payments;
 
+import org.springframework.context.ApplicationEventPublisher;
+import vn.parking.realtime.OperationsChange;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.math.BigDecimal;
 import java.time.*;
@@ -22,6 +24,7 @@ public class PaymentService {
   private final TransactionTemplate tx;
   private final RateLimiter rates;
   private final String mode;
+  private final ApplicationEventPublisher events;
 
   public PaymentService(
       Store db,
@@ -30,6 +33,7 @@ public class PaymentService {
       AuditService audit,
       PlatformTransactionManager tm,
       RateLimiter rates,
+      ApplicationEventPublisher events,
       @Value("${parking.payment-mode}") String mode) {
     this.db = db;
     this.clock = clock;
@@ -38,6 +42,7 @@ public class PaymentService {
     this.tx = new TransactionTemplate(Objects.requireNonNull(tm));
     this.rates = rates;
     this.mode = mode;
+    this.events = events;
   }
 
   public record Creation(Map<String, Object> order, boolean fresh) {}
@@ -308,6 +313,7 @@ public class PaymentService {
           o.paidAt = p.paidAt();
           o.providerPaymentId = p.paymentId();
           receipt.processingStatus = "APPLIED";
+          events.publishEvent(new OperationsChange(OperationsChange.Kind.PAYMENT_COMPLETED, o.ownerIdSnapshot));
           audit.record(
               actor,
               "CARD_RENEWED",

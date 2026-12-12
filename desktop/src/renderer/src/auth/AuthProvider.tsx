@@ -51,6 +51,28 @@ export function AuthProvider({ children }: { children: ReactNode }): React.JSX.E
     return () => window.removeEventListener('parking:session-expired', expire)
   }, [queryClient])
 
+  useEffect(() => {
+    return window.parkingDesktop?.backend.onRealtime?.((message) => {
+      const monitoring = useMonitoringStore.getState()
+      if (message === 'operations-invalidate') {
+        if (monitoring.autoRefresh)
+          void queryClient.invalidateQueries({
+            predicate: ({ queryKey }) => queryKey[0] === 'management' &&
+              ['bookings', 'parkingReport', 'sessions', 'orders'].includes(String(queryKey[1]))
+          }, { cancelRefetch: false })
+      } else if (message !== 'invalidate') {
+        monitoring.setRealtimeConnected(message === 'connected')
+      } else if (monitoring.autoRefresh) {
+        const affected = {
+          predicate: ({ queryKey }: { queryKey: readonly unknown[] }) =>
+            queryKey[0] === 'api' &&
+            (queryKey[2] === 'occupancy' || queryKey[2] === 'deviceSummary' || queryKey[2] === 'devices')
+        }
+        void queryClient.cancelQueries(affected).then(() => queryClient.invalidateQueries(affected))
+      }
+    })
+  }, [queryClient])
+
   async function logout(): Promise<void> {
     setSession({ status: 'unauthenticated' })
     useMonitoringStore.getState().resetSessionState()

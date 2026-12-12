@@ -2,7 +2,9 @@ package vn.parking.parking;
 
 import java.time.*;
 import java.util.*;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.jdbc.core.JdbcTemplate;
+import vn.parking.realtime.OperationsChange;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,19 +21,21 @@ public class ParkingService {
   private final AuditService audit;
   private final long staleSeconds;
 
-  public ParkingService(Store db, Clock clock, AuditService audit) {
-    this(db, clock, audit, 15L);
-  }
+  private final JdbcTemplate jdbc;
+  private final ApplicationEventPublisher events;
 
-  @Autowired
   public ParkingService(
       Store db,
       Clock clock,
       AuditService audit,
+      JdbcTemplate jdbc,
+      ApplicationEventPublisher events,
       @Value("${parking.device-stale-seconds:15}") long staleSeconds) {
     this.db = db;
     this.clock = clock;
     this.audit = audit;
+    this.jdbc = jdbc;
+    this.events = events;
     this.staleSeconds = Math.max(5L, staleSeconds);
   }
 
@@ -64,6 +68,9 @@ public class ParkingService {
               s.reportedAt));
     }
     long open = db.count(ParkingSession.class, "where e.status='OPEN'");
+    long held = jdbc.queryForObject("select count(*) from booking_entry_intents i join parking_bookings b on b.id=i.booking_id"
+        + " where i.session_id is null and i.expires_at>? and b.status='CONFIRMED'",
+        Long.class, java.sql.Timestamp.from(now));
     return Util.map(
         "capacity",
         3,
@@ -76,7 +83,7 @@ public class ParkingService {
         "openSessionCount",
         open,
         "admissionAvailable",
-        unknown > 0 ? null : Math.max(0, 3 - Math.max(occupied, open)),
+        unknown > 0 ? null : Math.max(0, 3 - Math.max(occupied, open) - held),
         "stale",
         stale,
         "updatedAt",
@@ -109,6 +116,22 @@ public class ParkingService {
         s.closureType);
   }
 
+  public boolean hasBookingEntryHold(UUID owner, Instant now) {
+    return Boolean.TRUE.equals(jdbc.queryForObject("""
+        select exists(select 1 from booking_entry_intents i join parking_bookings b on b.id=i.booking_id
+          where b.owner_id=? and b.status='CONFIRMED' and i.session_id is null and i.expires_at>?)
+        """, Boolean.class, owner, java.sql.Timestamp.from(now)));
+  }
+
+  public void completeBooking(ParkingSession session, Instant now) {
+    if (session.bookingId == null) return;
+    if (jdbc.update("update parking_bookings set status='COMPLETED',updated_at=? where id=? and status='CHECKED_IN'",
+        java.sql.Timestamp.from(now), session.bookingId) != 1)
+      throw Problem.conflict("BOOKING_STATE_CONFLICT");
+    events.publishEvent(new OperationsChange(OperationsChange.Kind.BOOKING_COMPLETED,
+        session.ownerIdSnapshot));
+  }
+
   @Transactional
   public Map<String, Object> correct(UUID id, String action, String reason, Actor actor) {
     Util.reason(reason);
@@ -119,7 +142,12 @@ public class ParkingService {
     db.lock(Card.class, found.cardId);
     ParkingSession s = db.lock(ParkingSession.class, id);
     var before = sessionView(s);
+    if (s.bookingId != null && !action.equals("CLOSE"))
+      throw Problem.conflict("BOOKING_SESSION_REQUIRES_RECONCILIATION");
     if (action.equals("REOPEN")) {
+      if (Boolean.TRUE.equals(jdbc.queryForObject(
+          "select exists(select 1 from parking_fees where session_id=?)", Boolean.class, id)))
+        throw Problem.conflict("PARKING_FEE_ALREADY_ASSESSED");
       if (!s.status.equals("CLOSED")) throw Problem.conflict("INVALID_SESSION_STATE");
       if (db.count(
                   ParkingSession.class,
@@ -137,9 +165,13 @@ public class ParkingService {
       s.status = action.equals("CLOSE") ? "CLOSED" : "VOIDED";
       s.exitAt = action.equals("CLOSE") ? clock.instant() : null;
       s.closureType = "ADMIN";
+      if (s.exitAt != null) completeBooking(s, s.exitAt);
     }
     audit.record(
         actor.id(), "SESSION_" + action, "PARKING_SESSION", id, before, sessionView(s), reason);
+    events.publishEvent(new OperationsChange(action.equals("CLOSE")
+        ? OperationsChange.Kind.SESSION_COMPLETED : OperationsChange.Kind.SESSION_UPDATED,
+        s.ownerIdSnapshot));
     return sessionView(s);
   }
 }

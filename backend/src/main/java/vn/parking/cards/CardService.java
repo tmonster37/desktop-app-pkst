@@ -21,6 +21,13 @@ public class CardService {
     this.audit = audit;
   }
 
+  @Transactional(readOnly = true)
+  public Map<String, Object> details(UUID id, Actor actor) {
+    Card card = db.get(Card.class, id);
+    actor.owner(card.ownerId);
+    return view(card);
+  }
+
   public Map<String, Object> view(Card c) {
     String effective =
         c.status.equals("BLOCKED")

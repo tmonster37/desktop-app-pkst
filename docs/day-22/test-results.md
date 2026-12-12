@@ -1,0 +1,3 @@
+# Kiểm thử PostgreSQL/Flyway
+
+Xem [bảng lệnh hồi quy](../day-21/test-results.md). Trên PostgreSQL 14.19, V1 chấp nhận CLOSED thiếu exit_at trong phép thử đỏ; V2 từ chối ghi mới CLOSED thiếu exit_at và VOIDED thiếu closure_type, chấp nhận CLOSED hợp lệ. Upgrade test tạo schema riêng, migrate V1, lưu hàng legacy sai, migrate V2, Flyway validate và đối chiếu hàng cũ. Hàng còn nguyên; ghi lại hàng vi phạm bị từ chối. Constraint V2 giữ trạng thái chưa validate toàn bảng. Test suite 33/33. Backup/restore và health smoke đạt trên PostgreSQL 16.15 Docker. Slot assignment không áp dụng vì chưa có liên kết slot với session.

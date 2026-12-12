@@ -258,7 +258,7 @@ export function DashboardPage(): React.JSX.Element {
   const snapshot =
     !occupancy.data || !canKeepOccupancy
       ? undefined
-      : occupancySnapshot(occupancy.data, occupancy.isError || occupancy.isStale)
+      : occupancySnapshot(occupancy.data, occupancy.isError || occupancy.snapshotExpired)
   const metrics = snapshot && occupancyMetrics(snapshot)
   const loadingOccupancy = enabled && occupancy.isPending
   const occupancyState = deriveMonitoringState({

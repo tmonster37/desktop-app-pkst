@@ -1,14 +1,20 @@
+import { BookingConsole } from './CloseoutPanels'
 import { useState } from 'react'
-import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Download } from 'lucide-react'
 import { useAuth } from '../auth/authStore'
-import { ApiRequestError, managementRead, managementWrite, transactionService } from '../api/services'
+import {
+  ApiRequestError,
+  managementWrite,
+  transactionService,
+  unconfirmedWriteMessage
+} from '../api/services'
 import { OrderPaymentPanel, type RenewalOrder } from '../components/OrderPaymentPanel'
-import { computeAdaptiveInterval } from '../api/pollingPolicy'
+import { useManagementPage } from '../api/useManagementPage'
 import { useMonitoringStore } from '../stores/monitoringStore'
 import { useNativeStore } from '../stores/nativeStore'
 import { exportRowsToCsv } from '../utils/exportCsv'
-import type { ManagementQuery, ManagementResource } from '../../../shared/apiTypes'
+import type { ManagementQuery } from '../../../shared/apiTypes'
 import type { BackendData } from '../../../shared/apiContracts'
 import { Button, Input, Select } from '../components/ui/Controls'
 import { Badge, Card } from '../components/ui/Display'
@@ -17,7 +23,6 @@ import { Modal } from '../components/ui/Modal'
 import { PageHeader, Pagination, Toast } from '../components/ui/Extras'
 import '../styles/management.css'
 
-type Page<T> = { items: T[]; page: number; totalPages: number; totalElements: number }
 type Session = BackendData['parkingSessions']['items'][number]
 type Scan = BackendData['scanLogs']['items'][number]
 type ParkingCard = BackendData['cards']['items'][number]
@@ -31,33 +36,6 @@ const date = (value: string | null): string =>
       }).format(new Date(value))
     : '—'
 const friendlyError = 'Không tải được dữ liệu. Kiểm tra kết nối hoặc quyền truy cập.'
-type ActivityPolling = Omit<
-  Parameters<typeof computeAdaptiveInterval>[0],
-  'enabled' | 'error' | 'failureCount'
->
-function useManagement<T>(
-  resource: ManagementResource,
-  query: ManagementQuery,
-  enabled = true,
-  polling?: ActivityPolling
-): UseQueryResult<Page<T>, Error> {
-  return useQuery({
-    queryKey: ['management', resource, query],
-    queryFn: ({ signal }) => managementRead<Page<T>>(resource, query, signal),
-    retry: false,
-    enabled,
-    refetchInterval: polling
-      ? ({ state }) =>
-          computeAdaptiveInterval({
-            ...polling,
-            enabled,
-            error: state.error,
-            failureCount: state.errorUpdateCount
-          })
-      : false,
-    refetchIntervalInBackground: polling?.backgroundMonitoring
-  })
-}
 function useFeedback(): {
   message: string
   setMessage: (message: string) => void
@@ -136,19 +114,19 @@ export function EntryExitPage(): React.JSX.Element {
       ? { ...(status ? { status } : {}), ...(cardId ? { cardId } : {}) }
       : { ...(gate ? { gate } : {}), ...(uid ? { uid } : {}), ...(decision ? { decision } : {}) })
   }
-  const polling: ActivityPolling = {
+  const polling = {
     autoRefresh: useMonitoringStore((state) => state.autoRefresh),
     baseIntervalMs: useMonitoringStore((state) => state.activityIntervalMs),
     backgroundMonitoring: useNativeStore((state) => state.prefs.backgroundMonitoring),
     windowHidden: useNativeStore((state) => state.windowHidden)
   }
-  const sessions = useManagement<Session>(
+  const sessions = useManagementPage<Session>(
     'sessions',
     query,
     resource === 'sessions' && !invalidCardId,
     polling
   )
-  const scans = useManagement<Scan>('scans', query, resource === 'scans', polling)
+  const scans = useManagementPage<Scan>('scans', query, resource === 'scans', polling)
   const active = resource === 'sessions' ? sessions : scans
   const feedback = useFeedback()
   const handleExportResult = (result: Awaited<ReturnType<typeof exportRowsToCsv>>): void => {
@@ -201,7 +179,12 @@ export function EntryExitPage(): React.JSX.Element {
         error instanceof ApiRequestError && error.details.code === 'SESSION_CAPACITY_CONFLICT'
           ? 'Không thể mở lại vì chủ thẻ/thẻ đang có phiên mở khác hoặc bãi đã đầy.'
           : 'Không hiệu chỉnh được phiên. Kiểm tra trạng thái phiên, lý do (≥ 10 ký tự) hoặc quyền.'
-      feedback.setMessage(msg)
+      const unconfirmed = unconfirmedWriteMessage(error)
+      if (unconfirmed) {
+        setSelectedSession(null)
+        void client.invalidateQueries({ queryKey: ['management', 'sessions'] })
+      }
+      feedback.setMessage(unconfirmed ?? msg)
     } finally {
       setSessionBusy(false)
     }
@@ -241,6 +224,7 @@ export function EntryExitPage(): React.JSX.Element {
         }
       />
       {feedback.toast}
+      {admin && <BookingConsole />}
       <Card>
         <div className="management-toolbar">
           <div className="management-tabs" role="group" aria-label="Loại dữ liệu">
@@ -498,7 +482,7 @@ export function RfidPage(): React.JSX.Element {
     client = useQueryClient()
   const { session } = useAuth()
   const admin = session.status === 'authenticated' && session.user.role === 'ADMIN'
-  const cards = useManagement<ParkingCard>('cards', {
+  const cards = useManagementPage<ParkingCard>('cards', {
     page,
     size: 20,
     ...(search ? { search } : {}),
@@ -539,7 +523,14 @@ export function RfidPage(): React.JSX.Element {
           : code === 'CARD_BLOCKED'
             ? 'Thẻ đang bị khóa, không thể gia hạn.'
             : 'Không tạo được đơn gia hạn.'
-      feedback.setMessage(msg)
+      const unconfirmed = unconfirmedWriteMessage(error)
+      if (unconfirmed) {
+        setRenewCard(null)
+        void client.invalidateQueries({ queryKey: ['management', 'orders'] })
+      }
+      feedback.setMessage(
+        unconfirmed ? `${unconfirmed} Mở mục Giao dịch để kiểm tra đơn gia hạn.` : msg
+      )
     } finally {
       setRenewBusy(false)
     }
@@ -566,8 +557,10 @@ export function RfidPage(): React.JSX.Element {
       setOwnerId('')
       setReason('')
       feedback.setMessage('Đã lưu thay đổi từ máy chủ.')
-    } catch {
-      feedback.setMessage('Không lưu được. Kiểm tra dữ liệu, quyền hoặc kết nối.')
+    } catch (error) {
+      feedback.setMessage(
+        unconfirmedWriteMessage(error) ?? 'Không lưu được. Kiểm tra dữ liệu, quyền hoặc kết nối.'
+      )
     } finally {
       setBusy(false)
     }
@@ -855,7 +848,7 @@ export function UsersPage(): React.JSX.Element {
   const passwordBytes = new TextEncoder().encode(password).length
   const validPassword = passwordBytes >= 10 && passwordBytes <= 72
   const validProfile = name.trim().length > 0 && name.length <= 100 && phone.length <= 20
-  const users = useManagement<User>('users', {
+  const users = useManagementPage<User>('users', {
     page,
     size: 20,
     ...(search ? { search } : {}),
@@ -890,8 +883,10 @@ export function UsersPage(): React.JSX.Element {
       setSelected(null)
       setPassword('')
       feedback.setMessage('Đã lưu thay đổi từ máy chủ.')
-    } catch {
-      feedback.setMessage('Không lưu được. Kiểm tra dữ liệu, quyền hoặc kết nối.')
+    } catch (error) {
+      feedback.setMessage(
+        unconfirmedWriteMessage(error) ?? 'Không lưu được. Kiểm tra dữ liệu, quyền hoặc kết nối.'
+      )
     } finally {
       setBusy(false)
     }

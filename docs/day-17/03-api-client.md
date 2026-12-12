@@ -1,0 +1,5 @@
+# Desktop API client
+
+Main dùng `readApiConfig` và `createHttpClient` cho URL, timeout, abort, manual redirect, no-store, credentials include và response parsing. Config `PARKING_API_BASE_URL` hỗ trợ HTTPS và HTTP loopback theo bộ kiểm tra. CSRF nằm trong Main, attach trước mutation. Bridge chỉ expose operation/resource/action allowlist có validation, DTO qua Zod. Renderer không cần Bearer token. Default page, filter và sort bám API.
+
+400/422 là invalid request, 401 unauthorized, 403 forbidden, 404 missing, 409 conflict, 429 rate limited. 500 là server error. 502/503/504 là temporarily unavailable, giữ HTTP status và Retry-After. Phản hồi non-JSON hoặc lệch schema là invalid response. 204 hợp lệ theo operation. Lỗi socket/timeout/cancel phân biệt. GET an toàn có một lần retry khi transient theo Query defaults. Mutation dùng quy tắc Backend và không retry tự động. Nếu phản hồi ghi không xác định, giao diện hướng dẫn kiểm trạng thái mới trước khi thực hiện lại. [Kết quả](09-test-results.md).

@@ -1,0 +1,42 @@
+name: Desktop Windows Candidate
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  candidate:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
+        shell: pwsh
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - name: Block unresolved high-severity packaging advisories
+        run: npm audit --audit-level=high
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint -- --quiet
+      - run: npm run test:api
+      - run: npm run test:unit
+      - run: npm run build:win
+      - run: ./scripts/verify-windows-release.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: main-smart-parking-windows-x64-unsigned
+          path: |
+            desktop/release/MAIN-Smart-Parking-Setup-*-x64.exe
+            desktop/release/MAIN-Smart-Parking-Portable-*-x64.exe
+            desktop/release/SHA256SUMS.txt
+            desktop/release/BUILD-INFO.json
+            desktop/release/RELEASE-NOTES.md
+          if-no-files-found: error
