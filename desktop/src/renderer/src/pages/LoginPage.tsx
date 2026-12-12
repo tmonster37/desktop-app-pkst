@@ -1,11 +1,48 @@
+import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router'
 import { canSendLogin } from '../../../shared/authContract'
 import { useBackendConnection } from '../api/useBackendConnection'
 import { useAuth } from '../auth/authStore'
 import { LoginForm } from '../auth/LoginForm'
 import { BackendStatus } from '../components/BackendStatus'
-import { Button } from '../components/ui/Controls'
+import { Button, Input } from '../components/ui/Controls'
 import { routes } from '../routes/routeConfig'
+
+function ServerEditor({ url, timeout }: { url: string; timeout: number }): React.JSX.Element {
+  const [address, setAddress] = useState(url)
+  const [timeoutMs, setTimeoutMs] = useState(String(timeout))
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+
+  async function save(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault()
+    setBusy(true)
+    setMessage('')
+    try {
+      const saved = await window.parkingDesktop.backend.saveServerConfig(address.trim(), timeoutMs)
+      setMessage(saved ? 'Đã lưu. Mở lại ứng dụng để kết nối.' : 'Không lưu được. Kiểm tra URL và thời gian chờ.')
+      if (saved) return
+    } catch {
+      setMessage('Không thể ghi cấu hình máy chủ.')
+    }
+    setBusy(false)
+  }
+
+  return (
+    <details>
+      <summary>Cấu hình máy chủ</summary>
+      <form className="auth-form" onSubmit={(event) => void save(event)}>
+        <Input label="URL máy chủ" value={address} onChange={(e) => setAddress(e.target.value)}
+          placeholder="https://parking.example" autoComplete="off" maxLength={2048} />
+        <Input label="Thời gian chờ (ms)" type="number" min={250} max={30000}
+          value={timeoutMs} onChange={(e) => setTimeoutMs(e.target.value)} />
+        <p>Dùng HTTPS khi kết nối từ xa. Để trống URL để đặt lại máy chủ đã lưu.</p>
+        <Button type="submit" loading={busy} disabled={busy}>Lưu và thoát</Button>
+        {message && <p role="status">{message}</p>}
+      </form>
+    </details>
+  )
+}
 
 export function LoginPage(): React.JSX.Element {
   const { session } = useAuth()
@@ -49,10 +86,9 @@ export function LoginPage(): React.JSX.Element {
           )}
         </div>
         {configured && <p className="auth-server-address">{config.baseUrl}</p>}
-        {!configured && config && (
-          <p>
-            Đặt địa chỉ máy chủ bằng <code>PARKING_API_BASE_URL</code> rồi mở lại ứng dụng.
-          </p>
+        {config?.managedByEnvironment && <p>Cấu hình kết nối do môi trường khởi chạy quản lý.</p>}
+        {config && !config.managedByEnvironment && (
+          <ServerEditor url={config.baseUrl ?? ''} timeout={config.timeoutMs} />
         )}
         {configured && !available && <p>Dùng địa chỉ HTTPS để đăng nhập vào máy chủ từ xa.</p>}
         {backend.message && <p>{backend.message}</p>}

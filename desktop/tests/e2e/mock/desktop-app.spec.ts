@@ -29,7 +29,7 @@ test.describe('MAIN Smart Parking Desktop — Mock E2E Suite', () => {
     delete env.ELECTRON_RUN_AS_NODE
 
     electronApp = await electron.launch({
-      args: [MAIN_ENTRY],
+      args: [MAIN_ENTRY, `--user-data-dir=${test.info().outputPath('electron-profile')}`],
       cwd: DESKTOP_ROOT,
       env
     })
@@ -49,6 +49,11 @@ test.describe('MAIN Smart Parking Desktop — Mock E2E Suite', () => {
     await expect(page.locator('.dashboard-donut')).toBeVisible()
     await expect(page.getByText('ESP32-01')).toBeVisible()
     await expect(page.getByText('Thao tác nhanh')).toBeVisible()
+    const permission = await page.evaluate(async () => {
+      const status = await navigator.permissions.query({ name: 'geolocation' })
+      return status.state
+    })
+    expect(permission).toBe('denied')
   })
 
   test('3 & 8. Parking Monitor & Reports share occupancy cache (1 request)', async () => {
@@ -62,11 +67,31 @@ test.describe('MAIN Smart Parking Desktop — Mock E2E Suite', () => {
 
     await page.getByRole('link', { name: 'Báo cáo' }).first().click()
     await expect(page.locator('h1')).toHaveText('Báo cáo')
-    await expect(page.getByText('Phiên vào trong kỳ')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Phiên vào trong kỳ', exact: true })).toBeVisible()
     expect(mockServer.occupancyHits - hitsBefore).toBeLessThanOrEqual(1)
 
     await page.getByRole('button', { name: /Tạm dừng/i }).click()
     await expect(page.getByRole('button', { name: /Live · 3s/i })).toBeVisible()
+  })
+
+  test('paused polling keeps fresh telemetry until the sensor snapshot expires', async () => {
+    await page.getByRole('link', { name: 'Bãi đỗ xe' }).first().click()
+    await page.getByRole('button', { name: /Live · 3s/i }).click()
+    try {
+      await page.getByRole('button', { name: 'Làm mới' }).click()
+      const snapshot = page.getByRole('button', { name: /S1.*Còn trống/i })
+      await expect(snapshot).toBeVisible()
+      const hits = mockServer.occupancyHits
+      await page.waitForTimeout(3_500)
+      await expect(snapshot).toBeVisible({ timeout: 500 })
+      expect(mockServer.occupancyHits).toBe(hits)
+      await expect(page.getByRole('button', { name: /S1.*Chưa xác định/i })).toBeVisible({
+        timeout: 14_000
+      })
+      expect(mockServer.occupancyHits).toBe(hits)
+    } finally {
+      await page.getByRole('button', { name: /Tạm dừng/i }).click()
+    }
   })
 
   test('4-7 & 9. Entry/Exit, RFID CRUD, Users, IoT Devices, and System Logs', async () => {
@@ -152,19 +177,28 @@ test.describe('MAIN Smart Parking Desktop — Mock E2E Suite', () => {
     expect(noOverflow).toBe(true)
   })
 
-  test('12. Backend disconnection keeps last Parking snapshot and recovers', async () => {
+  test('Parking Monitor polls fresh telemetry and reconnects without a manual refresh', async () => {
     await page.getByRole('link', { name: 'Bãi đỗ xe' }).first().click()
-    await expect(page.getByText('S1')).toBeVisible()
+    await expect(page.getByRole('button', { name: /S1.*Còn trống/i })).toBeVisible()
 
-    mockServer.setDisconnected(true)
-    await page.getByRole('button', { name: 'Làm mới' }).click()
-    await expect(page.getByText(/Không thể cập nhật/i)).toBeVisible()
-    await expect(page.getByText('S1')).toBeVisible()
-
-    mockServer.setDisconnected(false)
-    await page.getByRole('button', { name: 'Làm mới' }).click()
-    await expect(page.getByText(/Không thể cập nhật/i)).toBeHidden()
-    await expect(page.getByText(/Đã khôi phục kết nối/i).first()).toBeVisible()
+    mockServer.setFirstSlotOccupied(true)
+    try {
+      await expect(page.getByRole('button', { name: /S1.*Đang sử dụng/i })).toBeVisible({
+        timeout: 10_000
+      })
+      mockServer.setDisconnected(true)
+      await expect(page.getByText(/Không thể cập nhật/i)).toBeVisible({ timeout: 12_000 })
+      await expect(page.getByRole('button', { name: /S1.*Chưa xác định/i })).toBeVisible()
+      mockServer.setFirstSlotOccupied(false)
+      mockServer.setDisconnected(false)
+      await expect(page.getByRole('button', { name: /S1.*Còn trống/i })).toBeVisible({
+        timeout: 15_000
+      })
+      await expect(page.getByText(/Không thể cập nhật/i)).toBeHidden()
+    } finally {
+      mockServer.setFirstSlotOccupied(false)
+      mockServer.setDisconnected(false)
+    }
   })
 
   test('13. Cache isolation & RBAC when switching from ADMIN to USER', async () => {
@@ -176,6 +210,21 @@ test.describe('MAIN Smart Parking Desktop — Mock E2E Suite', () => {
     await expect(page.getByRole('link', { name: 'Thiết bị IoT' })).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'Nhật ký hệ thống' })).toHaveCount(0)
   })
+  test('login reports an unavailable backend and succeeds after recovery', async () => {
+    await page.getByRole('button', { name: 'Đăng xuất' }).first().click()
+    await expect(page.locator('h1')).toHaveText('Đăng nhập')
+    mockServer.setDisconnected(true)
+    try {
+      await page.getByLabel(/Tên đăng nhập/i).fill('e2e_user')
+      await page.getByLabel(/^Mật khẩu/i).fill('mock-pass')
+      await page.getByRole('button', { name: 'Đăng nhập' }).click()
+      await expect(page.getByText('Máy chủ đang gặp lỗi. Hãy thử lại sau.')).toBeVisible()
+    } finally {
+      mockServer.setDisconnected(false)
+    }
+    await loginAs('e2e_user', 'mock-pass')
+  })
+
   test('redesign fits the supported viewports in both themes', async () => {
     const testInfo = test.info()
     test.setTimeout(120_000)

@@ -54,7 +54,8 @@ obj('CardStatusRequest',fields('status:ENABLED|BLOCKED reason:string'))
 obj('CreateOrderRequest',fields('packageId:uuid'))
 obj('ReconcileRequest',fields('acceptLatePayment:boolean reason:string?'),('reason',))
 obj('CorrectionRequest',fields('action:VOID_ENTRY|CLOSE|REOPEN reason:string'))
-obj('SimulationRequest',fields('scenario:SUCCESS|AMOUNT_MISMATCH|LATE|DUPLICATE'))
+obj('SimulationRequest',fields('scenario:SUCCESS|FAILURE|AMOUNT_MISMATCH|LATE|DUPLICATE'))
+obj('OwnerSimulationRequest',fields('scenario:SUCCESS|FAILURE'))
 obj('SlotReport',fields('slotId:S1|S2|S3 state:FREE|OCCUPIED|UNKNOWN'))
 obj('HeartbeatRequest',fields('bootId:uuid seq:integer uptimeMs:integer firmwareVersion:string slots:[SlotReport]'))
 schemas['HeartbeatRequest']['properties']['slots'].update(minItems=3,maxItems=3)
@@ -118,5 +119,7 @@ route('post','/payments/webhooks/payos','WEBHOOK','Ack','PayosWebhook')
 paths['/payments/webhooks/payos']['post']['description']='payOS signed data object required. Session/CSRF cannot authorize payment. Route rejects in mock mode.'
 route('post','/admin/dev/renewal-orders/{id}/simulate-payment','ADMIN','OrderView','SimulationRequest')
 paths['/admin/dev/renewal-orders/{id}/simulate-payment']['post']['description']='Exists ONLY in dev profile with PAYMENT_MODE=mock.'
+route('post','/renewal-orders/{id}/simulate-payment','OWNER','OrderView','OwnerSimulationRequest')
+paths['/renewal-orders/{id}/simulate-payment']['post']['description']='Exists ONLY in dev profile with PAYMENT_MODE=mock.'
 api={'openapi':'3.0.3','info':{'title':'MAIN Smart Parking','version':'1.0.0','description':'SRS 2.3. ADMIN includes USER privileges; OWNER means resource ownership or ADMIN. Business ALLOW/DENY both return 200. Timestamps UTC; history ranges [from,to).'},'servers':[{'url':'/api/v1'}],'paths':paths,'components':{'schemas':schemas,'securitySchemes':{'Session':{'type':'apiKey','in':'cookie','name':'JSESSIONID'},'DeviceId':{'type':'apiKey','in':'header','name':'X-Device-Id'},'DeviceKey':{'type':'apiKey','in':'header','name':'X-Device-Key'}}}}
 (root/'docs/openapi.yaml').write_text(json.dumps(api,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')

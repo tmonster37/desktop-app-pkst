@@ -100,3 +100,7 @@ ESP32 và máy chạy backend cần cùng mạng LAN. Không điền `localhost`
 ## Trạng thái
 
 Website, backend và thanh toán mock phục vụ trình diễn. Thanh toán thật và phần cứng ESP32 cần được xác minh riêng trên tài khoản và thiết bị thực tế. Mô hình hiện tại không được xem là rào chắn an toàn cho xe thật.
+
+## Day 20 — Windows release candidate
+
+Bản Windows x64 1.0.0 được kiểm thử nội bộ. Xem kết quả đóng gói, kiểm thử và điều kiện phát hành trong [báo cáo Day 20](docs/day-20/day-20-summary.md).

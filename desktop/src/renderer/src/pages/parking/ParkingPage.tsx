@@ -53,6 +53,7 @@ export function ParkingPage(): React.JSX.Element {
   const origin = backend.config?.baseUrl
   const query = useParkingOccupancy(origin)
   const autoRefresh = useMonitoringStore((s) => s.autoRefresh)
+  const realtimeConnected = useMonitoringStore((s) => s.realtimeConnected)
   const parkingIntervalMs = useMonitoringStore((s) => s.parkingIntervalMs)
   const connectionRestoredAt = useMonitoringStore((s) => s.connectionRestoredAt)
   const [view, setView] = useState<'map' | 'list'>('map')
@@ -71,7 +72,7 @@ export function ParkingPage(): React.JSX.Element {
     errorKind === 'server'
   const data =
     query.data && canShowSnapshot
-      ? occupancySnapshot(query.data, query.isError || query.isStale)
+      ? occupancySnapshot(query.data, query.isError || query.snapshotExpired)
       : undefined
   const metrics = data && occupancyMetrics(data)
   const slots = metrics && data ? data.slots : []
@@ -118,7 +119,11 @@ export function ParkingPage(): React.JSX.Element {
       {query.dataUpdatedAt > 0 && (
         <p className="parking-meta" role="status">
           Lấy dữ liệu lần cuối: {time(query.dataUpdatedAt)} ·{' '}
-          {autoRefresh ? `Tự làm mới mỗi ${parkingIntervalMs / 1000}s` : 'Tự làm mới đang tạm dừng'}
+          {autoRefresh
+            ? realtimeConnected
+              ? 'Nhận cập nhật qua WebSocket'
+              : `REST polling mỗi ${parkingIntervalMs / 1000}s`
+            : 'Tự làm mới đang tạm dừng'}
           {query.isFetching ? ' · Đang cập nhật…' : ''}
         </p>
       )}

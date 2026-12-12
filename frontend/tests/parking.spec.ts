@@ -167,10 +167,11 @@ test("login rejects missing CSRF and device API rejects cookie-only authenticati
 });
 test("credential form cannot submit before JavaScript hydration", async ({
   browser,
+  baseURL,
 }) => {
-  const context = await browser.newContext({ javaScriptEnabled: false });
+  const context = await browser.newContext({ baseURL, javaScriptEnabled: false });
   const page = await context.newPage();
-  await page.goto("http://127.0.0.1:3000/login");
+  await page.goto("/login");
   await expect(
     page.getByRole("button", { name: "Đăng nhập", exact: true }),
   ).toBeDisabled();

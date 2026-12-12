@@ -15,6 +15,8 @@ export interface MonitoringPreferences {
 }
 
 interface MonitoringState extends MonitoringPreferences {
+  realtimeConnected: boolean
+  setRealtimeConnected(connected: boolean): void
   lastUpdatedAt: number | null
   connectionRestoredAt: number | null
   setAutoRefresh: (enabled: boolean) => void
@@ -99,6 +101,8 @@ const initial = loadPreferences()
 
 export const useMonitoringStore = create<MonitoringState>((set, get) => ({
   ...initial,
+  realtimeConnected: false,
+  setRealtimeConnected: (connected) => set({ realtimeConnected: connected }),
   lastUpdatedAt: null,
   connectionRestoredAt: null,
   setAutoRefresh: (autoRefresh) => {
@@ -165,7 +169,7 @@ export const useMonitoringStore = create<MonitoringState>((set, get) => ({
     }
   },
   resetSessionState: () => {
-    set({ lastUpdatedAt: null, connectionRestoredAt: null })
+    set({ lastUpdatedAt: null, connectionRestoredAt: null, realtimeConnected: false })
   },
   restoreDefaults: () => {
     savePreferences(DEFAULT_MONITORING)
