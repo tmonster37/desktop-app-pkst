@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQuery, type UseQueryResult } from '@tanstack/react-query'
 import type { BackendData } from '../../../shared/apiContracts'
 import { useAuth } from '../auth/authStore'
@@ -10,10 +10,11 @@ import { parkingService } from './services'
 
 export function useParkingOccupancy(
   origin: string | null | undefined
-): UseQueryResult<BackendData['occupancy']> {
+): UseQueryResult<BackendData['occupancy']> & { snapshotExpired: boolean } {
   const { session } = useAuth()
   const account = session.status === 'authenticated' ? session.user.id : undefined
   const autoRefresh = useMonitoringStore((state) => state.autoRefresh)
+  const realtimeConnected = useMonitoringStore((state) => state.realtimeConnected)
   const parkingIntervalMs = useMonitoringStore((state) => state.parkingIntervalMs)
   const backgroundMonitoring = useNativeStore((state) => state.prefs.backgroundMonitoring)
   const windowHidden = useNativeStore((state) => state.windowHidden)
@@ -32,7 +33,7 @@ export function useParkingOccupancy(
       computeAdaptiveInterval({
         enabled,
         autoRefresh,
-        baseIntervalMs: parkingIntervalMs,
+        baseIntervalMs: realtimeConnected ? Math.max(10_000, parkingIntervalMs) : parkingIntervalMs,
         error: current.state.error,
         failureCount: current.state.errorUpdateCount,
         backgroundMonitoring,
@@ -60,5 +61,21 @@ export function useParkingOccupancy(
     return () => window.clearTimeout(timer)
   }, [connectionRestoredAt, clearRecovered])
 
-  return query
+  // Query invalidation schedules a fetch. Sensor freshness expires on its own clock.
+  const freshFor = occupancyFreshFor(query.data)
+  const expiresAt = query.dataUpdatedAt + freshFor
+  const [observedAt, setObservedAt] = useState(() => Date.now())
+  useEffect(() => {
+    if (!query.dataUpdatedAt || freshFor === 0) return
+    const timer = window.setTimeout(
+      () => setObservedAt(expiresAt),
+      Math.max(0, expiresAt - Date.now())
+    )
+    return () => window.clearTimeout(timer)
+  }, [expiresAt, freshFor, query.dataUpdatedAt])
+
+  return {
+    ...query,
+    snapshotExpired: Boolean(query.data && (freshFor === 0 || observedAt >= expiresAt))
+  }
 }

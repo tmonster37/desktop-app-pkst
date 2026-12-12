@@ -45,16 +45,21 @@ export type ApiErrorInfo = {
 export type ApiResult<T> =
   { ok: true; data: T; httpStatus: number } | { ok: false; error: ApiErrorInfo }
 
-export type ApiConfig =
+export type ApiConfig = (
   | { state: 'configured'; baseUrl: string; timeoutMs: number }
   | { state: 'missing' | 'invalid'; baseUrl: null; timeoutMs: number }
+) & { managedByEnvironment?: true }
 
 export type BackendCheck =
   | { ok: true; httpStatus: number; checkedAt: number; durationMs: number }
   | { ok: false; error: ApiErrorInfo; checkedAt: number; durationMs: number }
 
+export type RealtimeMessage = 'connected' | 'disconnected' | 'invalidate'
+
 export type BackendBridge = {
+  onRealtime(handler: (message: RealtimeMessage) => void): () => void
   getConfig(): Promise<ApiConfig>
+  saveServerConfig(url: string, timeout: string): Promise<boolean>
   restore(requestId: string): Promise<ApiResult<AuthenticatedUser | null>>
   logout(): Promise<ApiResult<null>>
   read<K extends ApiOperation>(operation: K, requestId: string): Promise<ApiResult<BackendData[K]>>

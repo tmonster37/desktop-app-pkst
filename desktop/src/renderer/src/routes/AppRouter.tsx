@@ -10,12 +10,17 @@ import { LoginPage } from '../pages/LoginPage'
 import { RegisterPage } from '../pages/RegisterPage'
 import { ErrorPage } from '../pages/UtilityPages'
 import { FeaturePage } from '../pages/WorkspacePages'
-import { DashboardPage } from '../pages/DashboardPage'
-import { ParkingPage } from '../pages/parking/ParkingPage'
-import { EntryExitPage, RfidPage, UsersPage } from '../pages/ManagementPages'
-import { DevicesPage, ReportsPage, TransactionsPage, LogsPage } from '../pages/OperationsPages'
 import { canAccessRoute, featurePages, routes } from './routeConfig'
 
+const DashboardPage = lazy(() => import('../pages/DashboardPage').then((module) => ({ default: module.DashboardPage })))
+const ParkingPage = lazy(() => import('../pages/parking/ParkingPage').then((module) => ({ default: module.ParkingPage })))
+const EntryExitPage = lazy(() => import('../pages/ManagementPages').then((module) => ({ default: module.EntryExitPage })))
+const RfidPage = lazy(() => import('../pages/ManagementPages').then((module) => ({ default: module.RfidPage })))
+const UsersPage = lazy(() => import('../pages/ManagementPages').then((module) => ({ default: module.UsersPage })))
+const DevicesPage = lazy(() => import('../pages/OperationsPages').then((module) => ({ default: module.DevicesPage })))
+const ReportsPage = lazy(() => import('../pages/OperationsPages').then((module) => ({ default: module.ReportsPage })))
+const TransactionsPage = lazy(() => import('../pages/OperationsPages').then((module) => ({ default: module.TransactionsPage })))
+const LogsPage = lazy(() => import('../pages/OperationsPages').then((module) => ({ default: module.LogsPage })))
 const Showcase = import.meta.env.DEV ? lazy(() => import('../ComponentShowcase')) : null
 
 function RequireSession(): React.JSX.Element {

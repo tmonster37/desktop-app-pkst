@@ -1,0 +1,47 @@
+# Tiến độ Day 23–35
+
+| Milestone | Trạng thái | Mốc kiểm chứng hoặc phần còn lại |
+|---|---|---|
+| 23 · Booking | PARTIALLY COMPLETED | V3, API và Web. Chưa nối RFID check-in, Desktop và realtime |
+| 24 · Check-in/out | PARTIALLY COMPLETED | Hồi quy RFID đồng thời. Chưa có passage, booking check-in và slot assignment |
+| 25 · Pricing, Payment, Reporting | NOT STARTED | Chốt biểu giá kiểm thử và phân biệt phí session với gia hạn RFID |
+| 26 · Realtime | NOT STARTED | Mở rộng hợp đồng event có version sau commit, giữ socket invalidation v1 |
+| 27 · MQTT | NOT STARTED | Broker local, credential per-device, ACL và luồng ACK |
+| 28 · Server | NOT STARTED | Compose staging local và test cấu hình; VPS/domain/chứng chỉ cần quyền |
+| 29 · Hardware audit | NOT STARTED | So mã nguồn, wiring và bản simulator |
+| 30 · Modular firmware | NOT STARTED | Giữ pin và contract trước khi tách module |
+| 31 · Wi-Fi/MQTT ESP32 | NOT STARTED | TLS, reconnect, cấu hình secret riêng |
+| 32 · RFID/sensor/barrier | NOT STARTED | Simulate, xác nhận passage và fail-safe trước thiết bị thật |
+| 33 · Heartbeat/recovery | NOT STARTED | Kiểm stale, reboot, retry và resync |
+| 34 · Guidance | NOT STARTED | Hướng dẫn theo dữ liệu đã xác nhận |
+| 35 · System E2E | NOT STARTED | Xác minh các luồng đầy đủ, bao gồm thiết bị và mạng |
+
+Day 36 Mobile chưa bắt đầu. Giữ API session/role và Booking version hiện có; chờ chốt authentication dành cho Mobile trước khi triển khai lưu credential, refresh và thông báo. Không tính phần mô tả kế hoạch là nghiệm thu.
+
+## File mới và chỉnh sửa so với Day 22
+
+- Tạo hoặc chỉnh sửa `backend/src/main/java/vn/parking/booking/BookingController.java`
+- Tạo hoặc chỉnh sửa `backend/src/main/java/vn/parking/booking/BookingService.java`
+- Tạo hoặc chỉnh sửa `backend/src/main/resources/db/migration/V3__parking_reservations.sql`
+- Tạo hoặc chỉnh sửa `backend/src/test/java/vn/parking/IntegrationTest.java`
+- Tạo hoặc chỉnh sửa `docs/DECISIONS.md`
+- Tạo hoặc chỉnh sửa `docs/PROJECT_STATUS.md`
+- Tạo hoặc chỉnh sửa `docs/dashboard-desktop.png`
+- Tạo hoặc chỉnh sửa `docs/dashboard-mobile.png`
+- Tạo hoặc chỉnh sửa `docs/day-23/acceptance-report.md`
+- Tạo hoặc chỉnh sửa `docs/day-23/booking-api-contract.md`
+- Tạo hoặc chỉnh sửa `docs/day-23/booking-architecture.md`
+- Tạo hoặc chỉnh sửa `docs/day-23/day-23-summary.md`
+- Tạo hoặc chỉnh sửa `docs/day-23/day-23-to-35-progress.md`
+- Tạo hoặc chỉnh sửa `docs/day-23/preflight-report.md`
+- Tạo hoặc chỉnh sửa `docs/day-23/test-results.md`
+- Tạo hoặc chỉnh sửa `docs/day-24/acceptance-report.md`
+- Tạo hoặc chỉnh sửa `docs/day-24/check-in-sequence.md`
+- Tạo hoặc chỉnh sửa `docs/day-24/check-out-sequence.md`
+- Tạo hoặc chỉnh sửa `docs/day-24/day-24-summary.md`
+- Tạo hoặc chỉnh sửa `docs/day-24/operator-console.md`
+- Tạo hoặc chỉnh sửa `docs/day-24/parking-session-architecture.md`
+- Tạo hoặc chỉnh sửa `docs/day-24/test-results.md`
+- Tạo hoặc chỉnh sửa `frontend/src/components/ParkingApp.tsx`
+- Tạo hoặc chỉnh sửa `frontend/src/components/screens/Bookings.tsx`
+- Tạo hoặc chỉnh sửa `frontend/tests/parking.spec.ts`

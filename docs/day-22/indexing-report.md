@@ -1,0 +1,3 @@
+# Chỉ mục và hiệu năng
+
+V1 có partial unique OPEN theo owner/card, partial unique đơn còn hiệu lực theo card, index theo owner/card + entry_at, access event theo received_at và order theo status/next_reconcile_at. V2 không thêm index. EXPLAIN trên bản restore PostgreSQL 16.15: RFID dùng cards_uid_key, phiên OPEN dùng partial index rồi lọc card_id, job đối soát dùng ix_orders_reconcile. Device và danh sách slot dùng Seq Scan ở bảng rất nhỏ. EXPLAIN ANALYZE và P95 trên tập dữ liệu đại diện: NOT MEASURED. Trước khi thêm index, đo pagination hoặc truy vấn reconciliation với phân bố và cardinality thật đã ẩn danh. Tránh nhân đôi index tạo tự động bởi PK/unique.
