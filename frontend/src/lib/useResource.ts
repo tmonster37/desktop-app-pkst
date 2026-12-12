@@ -1,10 +1,13 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "./api";
+import { OPERATIONS_CHANGED } from "./useOperationsRealtime";
 export function useResource<T>(
   path: string | null,
   poll = false,
   continuePolling?: (value: T) => boolean,
+  realtimeTopics: readonly string[] = [],
+  pollDelayMs = 3000,
 ) {
   const [data, setData] = useState<T | null>(null),
     [error, setError] = useState<ApiError | null>(null),
@@ -12,6 +15,8 @@ export function useResource<T>(
     [version, setVersion] = useState(0);
   const predicate = useRef(continuePolling);
   predicate.current = continuePolling;
+  const topics = useRef(realtimeTopics);
+  topics.current = realtimeTopics;
   const refresh = useCallback(() => setVersion((v) => v + 1), []);
   useEffect(() => {
     if (!path) {
@@ -20,6 +25,7 @@ export function useResource<T>(
     }
     let stopped = false,
       busy = false,
+      queued = false,
       latest: T | null = null,
       timer: ReturnType<typeof setTimeout> | undefined;
     let controller: AbortController | null = null;
@@ -41,11 +47,18 @@ export function useResource<T>(
         busy = false;
         if (!stopped) {
           setLoading(false);
+          if (queued) {
+            queued = false;
+            if (!document.hidden) {
+              void run();
+              return;
+            }
+          }
           if (
             poll &&
             (!latest || !predicate.current || predicate.current(latest))
           )
-            timer = setTimeout(run, 3000);
+            timer = setTimeout(run, pollDelayMs);
         }
       }
     };
@@ -53,6 +66,16 @@ export function useResource<T>(
       if (timer) clearTimeout(timer);
       if (!document.hidden) void run();
     };
+    const changed = (event: Event) => {
+      const prefixes = topics.current;
+      const changes = (event as CustomEvent<string[] | null>).detail;
+      if (!prefixes.length || document.hidden || (changes && !changes.some((change) =>
+        prefixes.some((prefix) => change.startsWith(prefix))))) return;
+      if (timer) clearTimeout(timer);
+      if (busy) queued = true;
+      else void run();
+    };
+    window.addEventListener(OPERATIONS_CHANGED, changed);
     setLoading(true);
     void run();
     document.addEventListener("visibilitychange", visible);
@@ -61,7 +84,8 @@ export function useResource<T>(
       controller?.abort();
       if (timer) clearTimeout(timer);
       document.removeEventListener("visibilitychange", visible);
+      window.removeEventListener(OPERATIONS_CHANGED, changed);
     };
-  }, [path, poll, version]);
+  }, [path, poll, pollDelayMs, version]);
   return { data, error, loading, refresh };
 }

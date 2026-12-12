@@ -105,8 +105,8 @@ export function deriveMonitoringState(params: {
   if (isError && hasData) return 'failed'
   if (!enabled || isPending || !hasData) return isFetching ? 'refreshing' : 'waiting'
   if (isFetching) return 'refreshing'
-  if (recentlyRestored) return 'restored'
   if (isStaleData) return 'stale'
+  if (recentlyRestored) return 'restored'
   if (!autoRefresh) return 'paused'
   return 'live'
 }

@@ -1,9 +1,11 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import type { BackendBridge } from '../shared/apiTypes'
+import type { BackendBridge, RealtimeMessage } from '../shared/apiTypes'
 import type { NativeBridge } from '../shared/nativeTypes'
 
 const backend: BackendBridge = {
+  onRealtime: (handler) => subscribe<RealtimeMessage>('backend:realtime', handler),
   getConfig: () => ipcRenderer.invoke('backend:get-config'),
+  saveServerConfig: (url, timeout) => ipcRenderer.invoke('backend:save-server-config', url, timeout),
   restore: (requestId) => ipcRenderer.invoke('backend:restore', requestId),
   logout: () => ipcRenderer.invoke('backend:logout'),
   read: (operation, requestId) => ipcRenderer.invoke('backend:read', operation, requestId),

@@ -56,3 +56,7 @@ Health/probes của Actuator dùng cổng 8081 bind loopback theo [application.y
 Desktop dùng occupancy cho các slot và renewal orders/receipts cho giao dịch. Không có route tổng hợp báo cáo, route slot riêng hay refresh token trong controller hiện tại. Firmware tiếp tục dùng hai route device với header định danh. Web dùng Next rewrite `/api` hoặc gateway cùng origin.
 
 OpenAPI thiếu route mock của chủ đơn và giá trị FAILURE trong enum mock admin. Xem [kết quả kiểm tra](TESTING.md).
+
+## Phí gửi xe, báo cáo tiền mặt và realtime vận hành
+
+Phí theo phiên và phiếu thu tiền mặt được quản lý qua API admin. [Đường dẫn và phạm vi báo cáo](day-25/reporting-api.md). Web nhận invalidation tại `/api/v1/realtime/operations`. Desktop 1.0.0 tiếp tục dùng `/api/v1/realtime/parking`. [Hợp đồng realtime](day-26/event-contract.md).

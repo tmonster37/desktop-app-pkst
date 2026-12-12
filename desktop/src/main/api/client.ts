@@ -7,7 +7,9 @@ const statusKinds: Partial<Record<number, ApiErrorKind>> = {
   404: 'not-found',
   409: 'conflict',
   429: 'rate-limited',
-  503: 'unavailable'
+  502: 'unavailable',
+  503: 'unavailable',
+  504: 'unavailable'
 }
 
 const MIN_RETRY_AFTER_MS = 1_000

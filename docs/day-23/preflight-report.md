@@ -1,0 +1,3 @@
+# Day 23 — Preflight
+
+Worktree `feature/day-23-booking` ở HEAD `81d63a6`, sao chép các thay đổi làm việc của Day 20.1–22. Không stage hoặc chuyển nhánh worktree nguồn. Baseline `mvnw.cmd -o test` đạt 33/33. Stack Spring Boot 3.5.16, Maven Wrapper 3.9.11, Java target 21, Node 24.15.0, npm 11.12.1, PostgreSQL embedded 14 và Docker PostgreSQL 16; CLI Wokwi hiện diện. Day 20.1 đạt 9/9 fixture nhưng audit High vẫn mở. Day 22 đã xác minh Flyway V2 và phục hồi DB test. Nguồn điều kiện [Day 20.1](../day-20/stabilization-test-results.md) · [Day 21](../day-21/acceptance-report.md) · [Day 22](../day-22/acceptance-report.md).

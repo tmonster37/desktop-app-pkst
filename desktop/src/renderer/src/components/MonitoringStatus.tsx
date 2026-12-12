@@ -74,7 +74,7 @@ export function StaleDataWarning({
   recentlyRestored?: boolean
   hasSnapshot: boolean
 }): React.JSX.Element | null {
-  if (recentlyRestored && !isError) {
+  if (recentlyRestored && !isError && !isStale) {
     return (
       <p className="parking-notice" role="status">
         Đã khôi phục kết nối máy chủ. Tiếp tục đồng bộ theo chu kỳ đã cấu hình.

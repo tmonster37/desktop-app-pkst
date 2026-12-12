@@ -1,5 +1,7 @@
 "use client";
 
+import { ParkingFinance } from "./ParkingFinance";
+
 import { useState } from "react";
 import Link from "next/link";
 import {
@@ -33,7 +35,7 @@ import {
 } from "../ui/Primitives";
 
 export function Dashboard({ user }: { user: Row }) {
-  const occupancy = useResource<Row>("/parking/occupancy", true);
+  const occupancy = useResource<Row>("/parking/occupancy", true, undefined, ["parking.slot."]);
   const device = useResource<Row>("/devices/summary", true);
   const cards = useResource<Row>("/cards?size=4");
   const o = occupancy.data;
@@ -346,7 +348,7 @@ export function Dashboard({ user }: { user: Row }) {
 }
 
 export function ParkingMonitor() {
-  const occupancy = useResource<Row>("/parking/occupancy", true);
+  const occupancy = useResource<Row>("/parking/occupancy", true, undefined, ["parking.slot."]);
   const [view, setView] = useState<"map" | "list">("map");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
@@ -896,6 +898,7 @@ export function Reports({ admin }: { admin: boolean }) {
         }
       />
 
+      {admin && <ParkingFinance />}
       <div className="filter-bar">
         <label className="field">
           <span>Từ ngày</span>

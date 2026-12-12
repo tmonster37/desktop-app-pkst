@@ -167,10 +167,11 @@ test("login rejects missing CSRF and device API rejects cookie-only authenticati
 });
 test("credential form cannot submit before JavaScript hydration", async ({
   browser,
+  baseURL,
 }) => {
-  const context = await browser.newContext({ javaScriptEnabled: false });
+  const context = await browser.newContext({ baseURL, javaScriptEnabled: false });
   const page = await context.newPage();
-  await page.goto("http://127.0.0.1:3000/login");
+  await page.goto("/login");
   await expect(
     page.getByRole("button", { name: "Đăng nhập", exact: true }),
   ).toBeDisabled();
@@ -222,4 +223,60 @@ test("ten sensor changes reach the visible dashboard and stale heartbeat becomes
   await expect(
     page.getByRole("alert").filter({ hasText: "Không kết nối được hệ thống" }),
   ).toBeVisible({ timeout: 5000 });
+});
+
+test("customer checks availability, holds, confirms and cancels a parking reservation", async ({ page }) => {
+    const username = "booking" + Date.now();
+    const password = "Booking-test-123456";
+    await page.goto("/register");
+    await page.getByLabel("Tên đăng nhập", { exact: true }).fill(username);
+    await page.getByLabel("Họ và tên", { exact: true }).fill("Khách đặt chỗ");
+    await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
+    await page.getByLabel("Xác nhận mật khẩu").fill(password);
+    await page.getByRole("button", { name: "Tạo tài khoản" }).click();
+    await expect(page).toHaveURL(/\/login/);
+    await page.getByLabel("Tên đăng nhập", { exact: true }).fill(username);
+    await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
+    await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+    await expect(page).toHaveURL(/\/dashboard/);
+    await page.getByRole("link", { name: "Đặt chỗ đỗ xe" }).click();
+
+    const range = await page.evaluate(() => [60, 120].map((minutes) => {
+      const local = new Date(Date.now() + minutes * 60_000);
+      return new Date(local.getTime() - local.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+    }));
+    await page.getByLabel("Bắt đầu", { exact: true }).fill(range[0]);
+    await page.getByLabel("Kết thúc", { exact: true }).fill(range[1]);
+    await page.getByRole("button", { name: "Kiểm tra chỗ trống" }).click();
+    await expect(page.getByLabel("Vị trí", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Giữ chỗ" }).click();
+    await expect(page.getByText("Đã giữ chỗ. Xác nhận trước khi hết hạn.")).toBeVisible();
+    await page.getByRole("button", { name: "Xác nhận", exact: true }).click();
+    await expect(page.getByText("Đã xác nhận", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Hủy đặt chỗ" }).click();
+    await expect(page.getByText("Đã hủy", { exact: true })).toBeVisible();
+    await page.goto("/admin/bookings");
+    await expect(page.getByRole("heading", { name: "Không có quyền truy cập" })).toBeVisible();
+  });
+
+test("admin can export the cash-only parking report in CSV", async ({ page }) => {
+  const sockets: string[] = [];
+  page.on("websocket", (socket) => sockets.push(socket.url()));
+  await page.goto("/login");
+  await page.getByLabel("Tên đăng nhập", { exact: true }).fill(env.ADMIN_USERNAME);
+  await page.getByLabel("Mật khẩu", { exact: true }).fill(env.ADMIN_PASSWORD);
+  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+  await expect(page).toHaveURL(/\/dashboard/);
+  await page.getByRole("navigation", { name: "Phân tích & Nhật ký" })
+    .getByRole("link", { name: "Báo cáo", exact: true }).click();
+  const finance = page.getByRole("region", { name: "Phí gửi xe và báo cáo tiền mặt" });
+  await expect(finance.getByRole("columnheader", { name: "Tiền mặt đã ghi nhận (VND)" })).toBeVisible();
+  expect(sockets.some((url) => url.endsWith("/api/v1/realtime/operations"))).toBe(true);
+  const waitForDownload = page.waitForEvent("download");
+  await finance.getByRole("button", { name: "Xuất báo cáo tiền mặt CSV" }).click();
+  const download = await waitForDownload;
+  const csv = readFileSync((await download.path())!, "utf8");
+  expect(csv).toContain("Tiền mặt đã ghi nhận (VND)");
+  expect(csv).toContain("Thời lượng trung bình (giây)");
+  expect(csv.trim().split(/\r?\n/)).toHaveLength(2);
 });

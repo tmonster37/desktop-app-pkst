@@ -6,7 +6,9 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.*;
 import java.util.*;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
+import vn.parking.realtime.OperationsChange;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,25 +25,22 @@ public class DeviceService {
   private final ObjectMapper json;
   private final RateLimiter rates;
   private final long staleSeconds;
+  private final ApplicationEventPublisher events;
 
-  public DeviceService(
-      Store db, Clock clock, ParkingService parking, ObjectMapper json, RateLimiter rates) {
-    this(db, clock, parking, json, rates, 15L);
-  }
-
-  @Autowired
   public DeviceService(
       Store db,
       Clock clock,
       ParkingService parking,
       ObjectMapper json,
       RateLimiter rates,
+      ApplicationEventPublisher events,
       @Value("${parking.device-stale-seconds:15}") long staleSeconds) {
     this.db = db;
     this.clock = clock;
     this.parking = parking;
     this.json = json;
     this.rates = rates;
+    this.events = events;
     this.staleSeconds = Math.max(5L, staleSeconds);
   }
 
@@ -187,6 +186,10 @@ public class DeviceService {
       }
     }
     boolean allow = reason == null;
+    if (allow && session != null) {
+      events.publishEvent(new OperationsChange(r.gate.equals("IN") ? OperationsChange.Kind.SESSION_CREATED
+          : OperationsChange.Kind.SESSION_COMPLETED, session.ownerIdSnapshot));
+    }
     if (allow) reason = r.gate.equals("IN") ? "ENTRY_ALLOWED" : "EXIT_ALLOWED";
     var response =
         Util.map(

@@ -88,6 +88,69 @@ class IntegrationTest {
   }
 
   @Autowired MockMvc mvc;
+  @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
+  vn.parking.realtime.ParkingRealtime realtime;
+  @Autowired org.springframework.context.ApplicationEventPublisher events;
+
+  @Test
+  void realtimeListenerReceivesOnlyCommittedTransactions() {
+    var rolledBack = new vn.parking.realtime.OperationsChange(
+        vn.parking.realtime.OperationsChange.Kind.BOOKING_CREATED, UUID.randomUUID());
+    new TransactionTemplate(tm).executeWithoutResult(tx -> {
+      events.publishEvent(rolledBack);
+      tx.setRollbackOnly();
+    });
+    org.mockito.Mockito.verify(realtime, org.mockito.Mockito.never()).committed(rolledBack);
+
+    var committed = new vn.parking.realtime.OperationsChange(
+        vn.parking.realtime.OperationsChange.Kind.BOOKING_CREATED, UUID.randomUUID());
+    new TransactionTemplate(tm).executeWithoutResult(tx -> events.publishEvent(committed));
+    org.mockito.Mockito.verify(realtime).committed(committed);
+  }
+
+
+  @Autowired vn.parking.pricing.ParkingBilling billing;
+
+  @Test
+  void cashFeeIsImmutableAndIncludedExactlyOnceInVietnamDayReport() throws Exception {
+    clearParking();
+    UUID owner = user();
+    UUID card = card(owner);
+    UUID lot = jdbc.queryForObject("select id from parking_lots where code='MAIN'", UUID.class);
+    UUID session = UUID.randomUUID();
+    Instant entry = Instant.parse("2027-02-02T15:50:00Z");
+    Instant exit = Instant.parse("2027-02-02T17:01:00Z");
+    clock.now = exit.plusSeconds(1);
+    jdbc.update(
+        "insert into parking_sessions (id,lot_id,card_id,owner_id_snapshot,status,entry_at,exit_at,closure_type)"
+            + " values (?,?,?,?,'CLOSED',?,?,'SCAN')",
+        session, lot, card, owner, java.sql.Timestamp.from(entry), java.sql.Timestamp.from(exit));
+    var admin = admin();
+    Actor customer = new Actor(owner, "cash-customer", "USER", "");
+    assertThatThrownBy(() -> billing.assess(customer, session, "CAR")).isInstanceOf(Problem.class)
+        .extracting(e -> ((Problem) e).status).isEqualTo(403);
+    assertThatThrownBy(() -> billing.assess(admin, session, "CAR")).isInstanceOf(Problem.class)
+        .extracting(e -> ((Problem) e).code).isEqualTo("PARKING_TARIFF_NOT_CONFIGURED");
+    var policy = billing.addTariff(admin, lot, "CAR", entry.minusSeconds(1), 15000, 60, 10, 25000,
+        "Integration test tariff");
+    assertThat(billing.assess(admin, session, "CAR").amountVnd()).isEqualTo(25000);
+    billing.addTariff(admin, lot, "CAR", entry, 5, 60, 0, 0, "New integration test tariff");
+    assertThat(billing.assess(admin, session, "CAR").tariffId()).isEqualTo(policy.id());
+    var receipts = parallel(4, () -> billing.recordCash(admin, session, "Received in integration test"));
+    assertThat(receipts).extracting(x -> x.receiptId()).containsOnly(receipts.getFirst().receiptId());
+    assertThat(receipts.getFirst().receiptId()).isNotNull();
+    assertThatThrownBy(() -> parking.correct(session, "REOPEN", "Integration test", admin))
+        .isInstanceOf(Problem.class).extracting(e -> ((Problem) e).code).isEqualTo("PARKING_FEE_ALREADY_ASSESSED");
+    var days = billing.report(admin, LocalDate.parse("2027-02-02"), LocalDate.parse("2027-02-03")).days();
+    assertThat(days.getFirst().entries()).isEqualTo(1);
+    assertThat(days.getFirst().cashRevenueVnd()).isEqualByComparingTo("0");
+    assertThat(days.getLast().exits()).isEqualTo(1);
+    assertThat(days.getLast().cashPayments()).isEqualTo(1);
+    assertThat(days.getLast().cashRevenueVnd()).isEqualByComparingTo("25000");
+    assertThat(days.getLast().averageStaySeconds()).isEqualByComparingTo("4260");
+  }
+
+
   @Autowired ObjectMapper json;
   @Autowired Store db;
   @Autowired UserService users;
@@ -263,6 +326,144 @@ class IntegrationTest {
         .andExpect(jsonPath("$.items").isEmpty());
     jdbc.update("update users set status='DISABLED' where id=?", owner);
     mvc.perform(get("/api/v1/me").session(session)).andExpect(status().isUnauthorized());
+  }
+
+  @Autowired vn.parking.booking.BookingService bookings;
+
+  @Test
+  void bookingSerializesSlotConflictsAndReleasesExpiredHolds() throws Exception {
+    var owner = new Actor(user(), "booking-owner", "USER", "");
+    var other = new Actor(user(), "booking-other", "USER", "");
+    UUID slot = jdbc.queryForObject("select id from parking_slots where code='S1'", UUID.class);
+    Instant start = clock.instant().plusSeconds(3600);
+    Instant end = start.plusSeconds(3600);
+    var contenders = new java.util.concurrent.atomic.AtomicInteger();
+    var results = parallel(2, () -> {
+      Actor actor = contenders.getAndIncrement() == 0 ? owner : other;
+      try {
+        UUID key = UUID.randomUUID();
+        var created = bookings.create(actor, slot, "CAR", start, end, key);
+        assertThat(bookings.create(actor, slot, "CAR", start, end, key).id()).isEqualTo(created.id());
+        return created.id();
+      } catch (Problem p) {
+        assertThat(p.code).isEqualTo("BOOKING_WINDOW_TAKEN");
+        return null;
+      }
+    });
+    var id = results.stream().filter(Objects::nonNull).findFirst().orElseThrow();
+    assertThat(results.stream().filter(Objects::nonNull).count()).isEqualTo(1);
+    var record = bookings.detail(admin(), id);
+    Actor winner = record.ownerId().equals(owner.id()) ? owner : other;
+    Actor loser = winner == owner ? other : owner;
+    assertThatThrownBy(() -> bookings.detail(loser, id)).isInstanceOf(Problem.class)
+        .extracting(p -> ((Problem) p).status).isEqualTo(404);
+    assertThat(bookings.setState(winner, id, true).status()).isEqualTo("CONFIRMED");
+    assertThat(bookings.setState(winner, id, false).status()).isEqualTo("CANCELLED");
+    var hold = bookings.create(loser, slot, "MOTORCYCLE", start, end, UUID.randomUUID());
+    clock.now = hold.expiresAt();
+    bookings.expire();
+    assertThat(bookings.detail(loser, hold.id()).status()).isEqualTo("EXPIRED");
+    assertThat(bookings.availability("MAIN", start, end)).anyMatch(s -> s.id().equals(slot) && s.available());
+  }
+
+  @Test
+  void bookingRejectsDisabledSlotsAndUnauthenticatedClients() throws Exception {
+    mvc.perform(get("/api/v1/bookings/me")).andExpect(status().isUnauthorized());
+    UUID slot = jdbc.queryForObject("select id from parking_slots where code='S2'", UUID.class);
+    Actor actor = new Actor(user(), "booking-maintenance", "USER", "");
+    Instant start = clock.instant().plusSeconds(7200);
+    jdbc.update("update parking_slots set booking_enabled=false where id=?", slot);
+    try {
+      assertThatThrownBy(() -> bookings.create(actor, slot, "CAR", start, start.plusSeconds(3600), UUID.randomUUID()))
+          .isInstanceOf(Problem.class).extracting(p -> ((Problem) p).code).isEqualTo("BOOKING_SLOT_UNAVAILABLE");
+    } finally {
+      jdbc.update("update parking_slots set booking_enabled=true where id=?", slot);
+    }
+  }
+
+  @Test
+  void flywayUpgradesV1ThroughV3WithoutRewritingExistingRows() {
+    var config = org.flywaydb.core.Flyway.configure()
+        .dataSource(pg.getJdbcUrl("postgres", "postgres"), "postgres", "")
+        .schemas("upgrade_v1");
+    config.target("1").load().migrate();
+
+    UUID owner = UUID.randomUUID(), card = UUID.randomUUID(), session = UUID.randomUUID();
+    jdbc.update(
+        "insert into upgrade_v1.users (id,username,password_hash,full_name,role,status)"
+            + " values (?,?,'unused','Test','USER','ACTIVE')",
+        owner, "upgrade_test_user");
+    jdbc.update(
+        "insert into upgrade_v1.cards (id,uid,owner_id,status) values (?,'AA112233',?,'ENABLED')",
+        card, owner);
+    jdbc.update(
+        "insert into upgrade_v1.parking_sessions"
+            + " (id,lot_id,card_id,owner_id_snapshot,status,entry_at,closure_type)"
+            + " select ?,id,?,?,'CLOSED',now(),'SCAN' from upgrade_v1.parking_lots",
+        session, card, owner);
+
+    var upgraded = config.target("2").load();
+    upgraded.migrate();
+    upgraded.validate();
+
+    assertThat(jdbc.queryForObject(
+        "select count(*) from upgrade_v1.parking_sessions where id=? and exit_at is null",
+        Integer.class, session)).isEqualTo(1);
+    assertThatThrownBy(() -> jdbc.update(
+        "update upgrade_v1.parking_sessions set updated_at=now() where id=?", session))
+        .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+
+    var withBookings = config.target("3").load();
+    withBookings.migrate();
+    withBookings.validate();
+    assertThat(jdbc.queryForObject(
+        "select count(*) from upgrade_v1.parking_slots where booking_enabled",
+        Integer.class)).isEqualTo(3);
+    assertThat(jdbc.queryForObject(
+        "select count(*) from upgrade_v1.parking_sessions where id=? and exit_at is null",
+        Integer.class, session)).isEqualTo(1);
+
+    var withBilling = config.target("4").load();
+    withBilling.migrate();
+    withBilling.validate();
+    assertThat(jdbc.queryForObject("select count(*) from upgrade_v1.parking_fees", Integer.class))
+        .isZero();
+    assertThat(jdbc.queryForObject(
+        "select count(*) from upgrade_v1.parking_sessions where id=? and exit_at is null",
+        Integer.class, session)).isEqualTo(1);
+  }
+
+  @Test
+  void postgresRejectsIncompleteParkingSessionClosures() {
+    UUID owner = user(), card = card(owner);
+    UUID lot = jdbc.queryForObject("select id from parking_lots limit 1", UUID.class);
+    String insert =
+        "insert into parking_sessions (id,lot_id,card_id,owner_id_snapshot,status,entry_at,exit_at,closure_type)"
+            + " values (?,?,?,?,?,now(),?,?)";
+    assertThatThrownBy(() -> jdbc.update(insert, UUID.randomUUID(), lot, card, owner, "CLOSED", null, "SCAN"))
+        .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+    assertThatThrownBy(() -> jdbc.update(insert, UUID.randomUUID(), lot, card, owner, "VOIDED", null, null))
+        .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+    jdbc.update(
+        "insert into parking_sessions (id,lot_id,card_id,owner_id_snapshot,status,entry_at,exit_at,closure_type)"
+            + " values (?,?,?,?,'CLOSED',now(),now(),'SCAN')",
+        UUID.randomUUID(), lot, card, owner);
+  }
+
+  @Test
+  void concurrentDistinctExitScansCloseTheSessionOnlyOnce() throws Exception {
+    clearParking();
+    UUID card = card(user()), boot = heartbeat();
+    jdbc.update("update cards set expires_at=now()+interval '30 day' where id=?", card);
+    assertThat(scan(card, boot, "IN", UUID.randomUUID()).get("reason")).isEqualTo("ENTRY_ALLOWED");
+
+    var exits = parallel(6, () -> scan(card, boot, "OUT", UUID.randomUUID()).get("reason"));
+    assertThat(exits.stream().filter("EXIT_ALLOWED"::equals).count()).isEqualTo(1);
+    assertThat(exits.stream().filter("NO_ACTIVE_SESSION"::equals).count()).isEqualTo(5);
+    assertThat(db.count(ParkingSession.class, "where e.cardId=?1 and e.status='CLOSED'", card))
+        .isEqualTo(1);
+    assertThat(db.count(ParkingSession.class, "where e.cardId=?1 and e.status='OPEN'", card))
+        .isZero();
   }
 
   @Test
@@ -537,9 +738,7 @@ class IntegrationTest {
     assertThat(((Map<?, ?>) devices.summary(false)).get("status")).isEqualTo("OFFLINE");
     assertThat(scan(c, boot, "OUT", UUID.randomUUID()).get("decision")).isEqualTo("ALLOW");
     assertThat(scan(c, boot, "IN", UUID.randomUUID()).get("reason")).isEqualTo("OCCUPANCY_UNKNOWN");
-    var p =
-        new vn.parking.parking.ParkingService(db, clock, new vn.parking.audit.AuditService(db))
-            .occupancy();
+    var p = parking.occupancy();
     assertThat(p.get("unknownCount")).isEqualTo(3);
     assertThat(p.get("freeCount")).isEqualTo(0);
   }

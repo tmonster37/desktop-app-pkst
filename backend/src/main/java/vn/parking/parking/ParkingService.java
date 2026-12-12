@@ -2,7 +2,9 @@ package vn.parking.parking;
 
 import java.time.*;
 import java.util.*;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.jdbc.core.JdbcTemplate;
+import vn.parking.realtime.OperationsChange;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,19 +21,21 @@ public class ParkingService {
   private final AuditService audit;
   private final long staleSeconds;
 
-  public ParkingService(Store db, Clock clock, AuditService audit) {
-    this(db, clock, audit, 15L);
-  }
+  private final JdbcTemplate jdbc;
+  private final ApplicationEventPublisher events;
 
-  @Autowired
   public ParkingService(
       Store db,
       Clock clock,
       AuditService audit,
+      JdbcTemplate jdbc,
+      ApplicationEventPublisher events,
       @Value("${parking.device-stale-seconds:15}") long staleSeconds) {
     this.db = db;
     this.clock = clock;
     this.audit = audit;
+    this.jdbc = jdbc;
+    this.events = events;
     this.staleSeconds = Math.max(5L, staleSeconds);
   }
 
@@ -120,6 +124,9 @@ public class ParkingService {
     ParkingSession s = db.lock(ParkingSession.class, id);
     var before = sessionView(s);
     if (action.equals("REOPEN")) {
+      if (Boolean.TRUE.equals(jdbc.queryForObject(
+          "select exists(select 1 from parking_fees where session_id=?)", Boolean.class, id)))
+        throw Problem.conflict("PARKING_FEE_ALREADY_ASSESSED");
       if (!s.status.equals("CLOSED")) throw Problem.conflict("INVALID_SESSION_STATE");
       if (db.count(
                   ParkingSession.class,
@@ -140,6 +147,9 @@ public class ParkingService {
     }
     audit.record(
         actor.id(), "SESSION_" + action, "PARKING_SESSION", id, before, sessionView(s), reason);
+    events.publishEvent(new OperationsChange(action.equals("CLOSE")
+        ? OperationsChange.Kind.SESSION_COMPLETED : OperationsChange.Kind.SESSION_UPDATED,
+        s.ownerIdSnapshot));
     return sessionView(s);
   }
 }

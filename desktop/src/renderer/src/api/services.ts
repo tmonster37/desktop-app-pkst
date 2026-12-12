@@ -24,6 +24,18 @@ export class ApiRequestError extends Error {
   }
 }
 
+export function unconfirmedWriteMessage(error: unknown): string | undefined {
+  if (
+    error instanceof ApiRequestError &&
+    ['network', 'timeout', 'unavailable', 'server', 'invalid-response', 'unknown'].includes(
+      error.details.kind
+    )
+  ) {
+    return 'Chưa xác định kết quả trên máy chủ. Kiểm tra dữ liệu mới nhất trước khi gửi lại.'
+  }
+  return undefined
+}
+
 async function invoke<T>(
   run: (requestId: string) => Promise<ApiResult<T>>,
   signal?: AbortSignal

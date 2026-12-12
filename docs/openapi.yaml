@@ -4362,6 +4362,151 @@
         },
         "description": "Exists ONLY in dev profile with PAYMENT_MODE=mock."
       }
+    },
+    "/renewal-orders/{id}/simulate-payment": {
+      "post": {
+        "operationId": "post__renewal-orders_id_simulate-payment",
+        "tags": [
+          "OWNER"
+        ],
+        "summary": "POST /renewal-orders/{id}/simulate-payment",
+        "security": [
+          {
+            "Session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation / signature error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role / CSRF denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Missing or not owned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Business or idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Registration/login rate limit retry delay, seconds."
+              }
+            }
+          },
+          "503": {
+            "description": "Retryable infrastructure failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-TOKEN",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Obtain fresh context after login/logout via /auth/csrf."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnerSimulationRequest"
+              }
+            }
+          }
+        },
+        "description": "Exists ONLY in dev profile with PAYMENT_MODE=mock."
+      }
     }
   },
   "components": {
@@ -4416,6 +4561,7 @@
               "LOGIN_RATE_LIMITED",
               "NOT_FOUND",
               "ORDER_IN_PROGRESS",
+              "ORDER_NOT_PENDING",
               "PACKAGE_DISABLED",
               "PAYMENT_CONSISTENCY_ERROR",
               "PAYMENT_MODE_MISMATCH",
@@ -5364,9 +5510,26 @@
             "type": "string",
             "enum": [
               "SUCCESS",
+              "FAILURE",
               "AMOUNT_MISMATCH",
               "LATE",
               "DUPLICATE"
+            ]
+          }
+        }
+      },
+      "OwnerSimulationRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "scenario"
+        ],
+        "properties": {
+          "scenario": {
+            "type": "string",
+            "enum": [
+              "SUCCESS",
+              "FAILURE"
             ]
           }
         }

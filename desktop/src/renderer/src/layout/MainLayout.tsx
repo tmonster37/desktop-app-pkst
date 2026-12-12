@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react'
+import { LoadingSpinner } from '../components/ui/Controls'
+import { Suspense, useEffect, useRef } from 'react'
 import { Outlet, useLocation } from 'react-router'
 import { useBackendConnection } from '../api/useBackendConnection'
 import type { useTheme } from '../components/ui/useTheme'
@@ -32,7 +33,9 @@ export function MainLayout({ theme }: { theme: ReturnType<typeof useTheme> }): R
       <div className="shell-workspace">
         <Header current={route.title} layout={layout} />
         <main className="shell-content" id="page-content" ref={content} tabIndex={-1}>
-          <Outlet context={layout} />
+          <Suspense fallback={<LoadingSpinner label="Đang tải màn hình" />}>
+            <Outlet context={layout} />
+          </Suspense>
         </main>
         <StatusBar version={version} backend={backend.status} />
       </div>

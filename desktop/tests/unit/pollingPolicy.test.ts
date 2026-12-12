@@ -152,6 +152,7 @@ describe('pollingPolicy', () => {
     expect(deriveMonitoringState({ ...base, autoRefresh: false })).toBe('paused')
     expect(deriveMonitoringState({ ...base, isStaleData: true })).toBe('stale')
     expect(deriveMonitoringState({ ...base, recentlyRestored: true })).toBe('restored')
+    expect(deriveMonitoringState({ ...base, recentlyRestored: true, isStaleData: true })).toBe('stale')
     expect(
       deriveMonitoringState({
         ...base,

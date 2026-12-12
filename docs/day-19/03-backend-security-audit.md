@@ -1,0 +1,3 @@
+# Backend REST Security Audit
+
+[SecurityConfig](../../backend/src/main/java/vn/parking/auth/SecurityConfig.java) giữ session, BCrypt, CSRF và route ADMIN. [RequestGuard](../../backend/src/main/java/vn/parking/auth/RequestGuard.java) kiểm user ACTIVE và fingerprint, rate limit registration và giới hạn request body. Controller/service giữ đầy đủ quyền owner. Backend Maven và Electron test 401/403, sai mật khẩu và scope CRUD. Flyway không đổi. Kiểm tra source và test phòng thủ, chưa quét staging hoặc đo abuse rate limits phân tán. Device auth và signed payment webhook vẫn là boundary riêng. HTTPS/WSS ingress và credential rotation cần nghiệm thu trước rollout.
