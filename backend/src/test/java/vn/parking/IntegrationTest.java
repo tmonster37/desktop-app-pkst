@@ -266,6 +266,56 @@ class IntegrationTest {
   }
 
   @Test
+  void flywayUpgradesV1WithoutRewritingExistingRows() {
+    var config = org.flywaydb.core.Flyway.configure()
+        .dataSource(pg.getJdbcUrl("postgres", "postgres"), "postgres", "")
+        .schemas("upgrade_v1");
+    config.target("1").load().migrate();
+
+    UUID owner = UUID.randomUUID(), card = UUID.randomUUID(), session = UUID.randomUUID();
+    jdbc.update(
+        "insert into upgrade_v1.users (id,username,password_hash,full_name,role,status)"
+            + " values (?,?,'unused','Test','USER','ACTIVE')",
+        owner, "upgrade_test_user");
+    jdbc.update(
+        "insert into upgrade_v1.cards (id,uid,owner_id,status) values (?,'AA112233',?,'ENABLED')",
+        card, owner);
+    jdbc.update(
+        "insert into upgrade_v1.parking_sessions"
+            + " (id,lot_id,card_id,owner_id_snapshot,status,entry_at,closure_type)"
+            + " select ?,id,?,?,'CLOSED',now(),'SCAN' from upgrade_v1.parking_lots",
+        session, card, owner);
+
+    var upgraded = config.target("2").load();
+    upgraded.migrate();
+    upgraded.validate();
+
+    assertThat(jdbc.queryForObject(
+        "select count(*) from upgrade_v1.parking_sessions where id=? and exit_at is null",
+        Integer.class, session)).isEqualTo(1);
+    assertThatThrownBy(() -> jdbc.update(
+        "update upgrade_v1.parking_sessions set updated_at=now() where id=?", session))
+        .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+  }
+
+  @Test
+  void postgresRejectsIncompleteParkingSessionClosures() {
+    UUID owner = user(), card = card(owner);
+    UUID lot = jdbc.queryForObject("select id from parking_lots limit 1", UUID.class);
+    String insert =
+        "insert into parking_sessions (id,lot_id,card_id,owner_id_snapshot,status,entry_at,exit_at,closure_type)"
+            + " values (?,?,?,?,?,now(),?,?)";
+    assertThatThrownBy(() -> jdbc.update(insert, UUID.randomUUID(), lot, card, owner, "CLOSED", null, "SCAN"))
+        .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+    assertThatThrownBy(() -> jdbc.update(insert, UUID.randomUUID(), lot, card, owner, "VOIDED", null, null))
+        .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+    jdbc.update(
+        "insert into parking_sessions (id,lot_id,card_id,owner_id_snapshot,status,entry_at,exit_at,closure_type)"
+            + " values (?,?,?,?,'CLOSED',now(),now(),'SCAN')",
+        UUID.randomUUID(), lot, card, owner);
+  }
+
+  @Test
   void AT05_07_09_10_11_parkingIdempotencyAndExit() throws Exception {
     clearParking();
     UUID card = card(user()), boot = heartbeat();

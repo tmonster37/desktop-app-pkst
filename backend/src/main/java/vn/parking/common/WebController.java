@@ -70,9 +70,7 @@ public class WebController {
 
   @GetMapping("/cards/{id}")
   Object card(@PathVariable UUID id) {
-    Card c = db.get(Card.class, id);
-    Actor.current().owner(c.ownerId);
-    return cards.view(c);
+    return cards.details(id, Actor.current());
   }
 
   @PostMapping("/admin/cards")

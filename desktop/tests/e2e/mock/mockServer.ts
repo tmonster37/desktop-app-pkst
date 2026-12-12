@@ -5,6 +5,7 @@ export interface MockServerController {
   baseUrl: string
   occupancyHits: number
   setDisconnected: (value: boolean) => void
+  setFirstSlotOccupied: (value: boolean) => void
   resetHits: () => void
   closeParkingSession: () => void
   close: () => Promise<void>
@@ -49,6 +50,7 @@ async function readBody(req: IncomingMessage): Promise<Record<string, unknown>> 
 
 export async function startMockBackend(): Promise<MockServerController> {
   let disconnected = false
+  let firstSlotOccupied = false
   let occupancyHits = 0
   let sessionClosed = false
   let currentUser: typeof ADMIN_USER | typeof REGULAR_USER | null = null
@@ -130,18 +132,20 @@ export async function startMockBackend(): Promise<MockServerController> {
     if (req.method === 'GET' && path === '/api/v1/parking/occupancy') {
       occupancyHits += 1
       const now = new Date().toISOString()
+      const firstSlot = firstSlotOccupied ? 'OCCUPIED' : 'FREE'
+      const freeSlots = firstSlotOccupied ? 1 : 2
       sendJson(res, 200, {
         capacity: 3,
-        freeCount: 2,
-        occupiedCount: 1,
+        freeCount: freeSlots,
+        occupiedCount: 3 - freeSlots,
         unknownCount: 0,
         openSessionCount: 1,
-        admissionAvailable: 2,
+        admissionAvailable: freeSlots,
         stale: false,
         updatedAt: now,
         serverTime: now,
         slots: [
-          { slotId: 'S1', state: 'FREE', reportedState: 'FREE', reportedAt: now },
+          { slotId: 'S1', state: firstSlot, reportedState: firstSlot, reportedAt: now },
           { slotId: 'S2', state: 'OCCUPIED', reportedState: 'OCCUPIED', reportedAt: now },
           { slotId: 'S3', state: 'FREE', reportedState: 'FREE', reportedAt: now }
         ]
@@ -396,6 +400,9 @@ export async function startMockBackend(): Promise<MockServerController> {
     },
     setDisconnected: (value: boolean) => {
       disconnected = value
+    },
+    setFirstSlotOccupied: (value: boolean) => {
+      firstSlotOccupied = value
     },
     closeParkingSession: () => {
       sessionClosed = true

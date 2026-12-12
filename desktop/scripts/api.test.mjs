@@ -142,7 +142,9 @@ test('HTTP fixture validates probe, status codes, 204, recovery and redirect blo
     [409, 'conflict'],
     [429, 'rate-limited'],
     [500, 'server'],
-    [503, 'unavailable']
+    [502, 'unavailable'],
+    [503, 'unavailable'],
+    [504, 'unavailable']
   ]) {
     mode = status
     const result = await backend('probe')
@@ -372,4 +374,39 @@ test('dashboard occupancy excludes unknown and inconsistent readings', () => {
     occupancyMetrics({ ...base, capacity: 0, freeCount: 0, occupiedCount: 0, slots: [] }),
     { total: 0, rate: null }
   )
+})
+
+test('mutation outcomes distinguish lost confirmation from a definitive conflict', async () => {
+  const { unconfirmedWriteMessage } = await import('../src/renderer/src/api/services.ts')
+  for (const kind of ['network', 'timeout', 'unavailable', 'server', 'invalid-response']) {
+    assert.match(unconfirmedWriteMessage(new ApiRequestError({ kind })), /chưa xác định/i)
+  }
+  for (const kind of ['conflict', 'forbidden', 'unauthorized']) {
+    assert.equal(unconfirmedWriteMessage(new ApiRequestError({ kind })), undefined)
+  }
+})
+
+test('saved connection settings are validated and runtime overrides take precedence', async () => {
+  const { readServerSettings, writeServerSettings } = await import('../src/main/api/serverSettings.ts')
+  const { existsSync, mkdtempSync, readFileSync, unlinkSync, rmdirSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const dir = mkdtempSync(join(tmpdir(), 'parking-config-'))
+  const file = join(dir, 'server.json')
+  try {
+    assert.equal(writeServerSettings(file, 'https://parking.example/', '5000'), true)
+    assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), {
+      url: 'https://parking.example', timeoutMs: 5000
+    })
+    assert.equal(writeServerSettings(file, 'http://remote.example', '5000'), false)
+    assert.equal(writeServerSettings(file, 'https://user:pass@remote.example', '5000'), false)
+    assert.equal(readServerSettings(file, {}, false).baseUrl, 'https://parking.example')
+    assert.equal(readServerSettings(file, { url: 'http://127.0.0.1:3030' }, false).baseUrl, 'http://127.0.0.1:3030')
+    assert.equal(readServerSettings(file, { url: 'file:///tmp' }, false).state, 'invalid')
+    assert.equal(writeServerSettings(file, '', ''), true)
+    assert.equal(readServerSettings(file, {}, false).state, 'missing')
+  } finally {
+    if (existsSync(file)) unlinkSync(file)
+    rmdirSync(dir)
+  }
 })

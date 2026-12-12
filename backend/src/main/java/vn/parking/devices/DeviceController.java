@@ -1,15 +1,20 @@
 package vn.parking.devices;
 
 import jakarta.servlet.http.HttpServletRequest;
+import java.util.Map;
 import org.springframework.web.bind.annotation.*;
+import vn.parking.realtime.ParkingRealtime;
 
 @RestController
 @RequestMapping("/api/v1/device")
 public class DeviceController {
   private final DeviceService service;
 
-  public DeviceController(DeviceService service) {
+  private final ParkingRealtime realtime;
+
+  public DeviceController(DeviceService service, ParkingRealtime realtime) {
     this.service = service;
+    this.realtime = realtime;
   }
 
   @PostMapping("/heartbeats")
@@ -18,7 +23,12 @@ public class DeviceController {
       @RequestHeader(value = "X-Device-Key", defaultValue = "") String key,
       @RequestBody DeviceService.Heartbeat h,
       HttpServletRequest req) {
-    return service.heartbeat(id, key, req.getRemoteAddr(), h);
+    Object result = service.heartbeat(id, key, req.getRemoteAddr(), h);
+    // The transactional service call has committed before returning.
+    if (result instanceof Map<?, ?> response && Boolean.TRUE.equals(response.get("accepted"))) {
+      realtime.occupancyChanged();
+    }
+    return result;
   }
 
   @PostMapping("/access-events")

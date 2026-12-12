@@ -1,10 +1,14 @@
+import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
-import { _electron as electron, expect, test, type Page } from '@playwright/test'
+import { _electron as electron, expect, request, test, type ElectronApplication, type Page } from '@playwright/test'
 
 const DESKTOP_ROOT = join(__dirname, '..', '..', '..')
+const PACKAGED_EXE = process.env.PARKING_TEST_PACKAGED_EXE
 const MAIN_ENTRY = join(DESKTOP_ROOT, 'out', 'main', 'index.js')
 
 const BACKEND_URL = process.env.PARKING_TEST_BACKEND_URL
+const DEVICE_KEY = process.env.PARKING_TEST_DEVICE_KEY
+const WEB_URL = process.env.PARKING_TEST_WEB_URL
 const ADMIN_USER = process.env.PARKING_TEST_ADMIN_USER
 const ADMIN_PASS = process.env.PARKING_TEST_ADMIN_PASS
 
@@ -25,11 +29,15 @@ test.describe('MAIN Smart Parking Desktop — Day 12 Real Backend Acceptance', (
     const env = { ...process.env, PARKING_API_BASE_URL: BACKEND_URL }
     delete env.ELECTRON_RUN_AS_NODE
 
-    const app = await electron.launch({
-      args: [MAIN_ENTRY],
-      cwd: DESKTOP_ROOT,
-      env
-    })
+    const profile = test.info().outputPath('electron-profile')
+    const launch = (): Promise<ElectronApplication> =>
+      electron.launch({
+        executablePath: PACKAGED_EXE,
+        args: [...(PACKAGED_EXE ? [] : [MAIN_ENTRY]), `--user-data-dir=${profile}`],
+        cwd: DESKTOP_ROOT,
+        env
+      })
+    let app = await launch()
 
     const uniqueSuffix = Date.now().toString()
     const testUsername = `d12u_${uniqueSuffix}`
@@ -44,12 +52,54 @@ test.describe('MAIN Smart Parking Desktop — Day 12 Real Backend Acceptance', (
       page.on('pageerror', (err) => pageErrors.push(err.message))
       await page.waitForLoadState('domcontentloaded')
 
-      // 1. Login as ADMIN & verify Dashboard, Parking Monitor, Reports
+      await page.getByLabel(/Tên đăng nhập/i).fill(ADMIN_USER!)
+      await page.getByLabel(/^Mật khẩu/i).fill(`${ADMIN_PASS!}-invalid`)
+      await page.getByRole('button', { name: 'Đăng nhập' }).click()
+      await expect(page.getByText('Tên đăng nhập hoặc mật khẩu không đúng.')).toBeVisible()
+      expect(await page.evaluate(() => ({
+        node: typeof (window as typeof window & { require?: unknown }).require,
+        cookieVisible: document.cookie.includes('JSESSIONID'),
+        rawIpc: 'ipcRenderer' in window
+      }))).toEqual({ node: 'undefined', cookieVisible: false, rawIpc: false })
+
       await loginOnDesktop(page, ADMIN_USER!, ADMIN_PASS!)
+      await page.reload()
+      await expect(page.locator('h1')).toHaveText('Tổng quan')
       await expect(page.locator('.dashboard-donut')).toBeVisible()
 
       await page.getByRole('link', { name: 'Bãi đỗ xe' }).first().click()
       await expect(page.locator('h1')).toHaveText('Bãi đỗ xe')
+
+      if (DEVICE_KEY) {
+        await expect(page.getByText('Nhận cập nhật qua WebSocket')).toBeVisible()
+        const bootId = randomUUID()
+        const sendHeartbeat = async (seq: number, s1: string): Promise<void> => {
+          const response = await fetch(new URL('/api/v1/device/heartbeats', BACKEND_URL!), {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Device-Id': 'ESP32-01',
+              'X-Device-Key': DEVICE_KEY
+            },
+            body: JSON.stringify({
+              bootId, seq, uptimeMs: 1000, firmwareVersion: 'day18-test',
+              slots: [
+                { slotId: 'S1', state: s1 },
+                { slotId: 'S2', state: 'FREE' },
+                { slotId: 'S3', state: 'FREE' }
+              ]
+            })
+          })
+          expect(response.ok).toBe(true)
+          expect(await response.json()).toMatchObject({ accepted: true })
+        }
+        await sendHeartbeat(1, 'FREE')
+        await expect(page.getByRole('button', { name: /S1.*Còn trống/i })).toBeVisible()
+        await sendHeartbeat(2, 'OCCUPIED')
+        await expect(page.getByRole('button', { name: /S1.*Đang sử dụng/i })).toBeVisible({
+          timeout: 4000
+        })
+      }
 
       await page.getByRole('link', { name: 'Báo cáo' }).first().click()
       await expect(page.locator('h1')).toHaveText('Báo cáo')
@@ -107,6 +157,28 @@ test.describe('MAIN Smart Parking Desktop — Day 12 Real Backend Acceptance', (
       await expect(cardDetailDialog).toHaveCount(0)
       await expect(cardRow).toContainText('BLOCKED')
 
+      if (WEB_URL) {
+        const web = await request.newContext({ baseURL: WEB_URL })
+        try {
+          const csrf = await web.get('/api/v1/auth/csrf')
+          expect(csrf.ok()).toBe(true)
+          const { headerName, token } = await csrf.json()
+          const login = await web.post('/api/v1/auth/login', {
+            headers: { [headerName]: token },
+            data: { username: ADMIN_USER, password: ADMIN_PASS }
+          })
+          expect(login.ok()).toBe(true)
+          const cards = await web.get('/api/v1/cards', { params: { search: testCardUid } })
+          expect(cards.ok()).toBe(true)
+          expect((await cards.json()).items).toEqual(
+            expect.arrayContaining([expect.objectContaining({ uid: testCardUid, status: 'BLOCKED' })])
+          )
+        } finally {
+          await web.dispose()
+        }
+      }
+
+
       // Unlock card
       await cardRow.getByRole('button', { name: 'Chi tiết' }).click()
       await cardDetailDialog
@@ -146,6 +218,13 @@ test.describe('MAIN Smart Parking Desktop — Day 12 Real Backend Acceptance', (
       await expect(page.getByRole('link', { name: 'Người dùng' })).toHaveCount(0)
       await expect(page.getByRole('link', { name: 'Thiết bị IoT' })).toHaveCount(0)
       await expect(page.getByRole('link', { name: 'Nhật ký hệ thống' })).toHaveCount(0)
+      const denied = await page.evaluate(() =>
+        window.parkingDesktop.backend.managementRead('users', { page: 0 }, crypto.randomUUID())
+      )
+      expect(denied).toMatchObject({ ok: false, error: { kind: 'forbidden', httpStatus: 403 } })
+      await page.evaluate(() => { window.location.hash = '#/users' })
+      await expect(page).toHaveURL(/#\/403$/)
+      await expect(page.getByRole('link', { name: 'Thẻ RFID' })).toBeVisible()
 
       await page.getByRole('link', { name: 'Thẻ RFID' }).first().click()
       await expect(page.locator('tbody tr', { hasText: testCardUid })).toBeVisible()
@@ -153,6 +232,18 @@ test.describe('MAIN Smart Parking Desktop — Day 12 Real Backend Acceptance', (
       await page.getByRole('button', { name: 'Đăng xuất' }).first().click()
       await expect(page.locator('h1')).toContainText('Đăng nhập')
 
+      await loginOnDesktop(page, testUsername, testUserPass)
+      await app.evaluate(async ({ session }) => {
+        await session.fromPartition('parking-api').clearStorageData({ storages: ['cookies'] })
+      })
+      await page.getByRole('link', { name: 'Bãi đỗ xe' }).first().click()
+      await page.getByRole('button', { name: 'Làm mới' }).click()
+      await expect(page.getByText('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.')).toBeVisible()
+      await loginOnDesktop(page, testUsername, testUserPass)
+      await app.close()
+      app = await launch()
+      const reopened = await app.firstWindow()
+      await expect(reopened.locator('h1')).toHaveText('Đăng nhập')
       expect(pageErrors).toEqual([])
       console.log(
         JSON.stringify({

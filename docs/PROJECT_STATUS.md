@@ -159,3 +159,23 @@ Day 05 phát triển từ commit Day 04 `2d1c365`. Commit triển khai `95df3ff`
 Day 06 bắt đầu từ commit Day 05 `f36cd9f`. Commit triển khai `35c3cba` có trong [PR #6](https://github.com/tmonster37/desktop-app-pkst/pull/6), đang mở vào `feature/desktop-day-05-api-integration`.
 
 Day 09 đã có màn Bãi đỗ xe với làm mới thủ công, chọn vị trí và chi tiết cảm biến. Sơ đồ dùng bố trí lưới minh họa theo mã vị trí vì backend chưa cung cấp mặt bằng. Day 10 có thể mở rộng query dùng chung để cập nhật định kỳ. Xem [Parking Monitor](../desktop/docs/PARKING_MONITOR.md).
+
+## Day 17 — Desktop API Integration và Synchronization (11-12-2026)
+
+Baseline 81d63a6. Chuẩn hóa lỗi gateway và phản hồi ghi chưa xác nhận, dùng chung query phân trang theo account, đồng bộ contract mock simulation và Web E2E baseURL. Kiểm thử Desktop thật cô lập gồm 11 màn, CRUD, RBAC, hết phiên và mở lại process. Vẫn cần Vehicle API và hợp đồng token để đạt AC07/AC16. Xem [chỉ mục](day-17/day-17-summary.md), [kết quả](day-17/09-test-results.md), [nghiệm thu](day-17/10-acceptance-report.md) và [Day 18](day-18/implementation-plan.md).
+
+## Day 18 — Parking Monitor REST polling (11-12-2026)
+
+Tách độ tươi snapshot khỏi staleTime cache, giữ UNKNOWN đúng khi hết hạn hoặc mất nguồn và phục hồi tự động bằng polling. Desktop lint/build, 32 unit, 11 API, 9 fixture E2E và 1 integration E2E qua. WebSocket đang chờ Backend. Xem [triển khai và bằng chứng Day 18](day-18/implementation-plan.md).
+
+## Day 18 mở rộng và Day 19 — 11-12-2026
+
+Day 18 raw WebSocket occupancy một bãi, 2/2 real E2E và 9/9 fixture. Day 19 chặn quyền renderer ngoài clipboard write, kiểm release DevTools config, lazy route và đo REST tải đọc. [Day 18](day-18/day-18-summary.md) và [Day 19](day-19/day-19-summary.md) đều PARTIALLY COMPLETED. Official Windows release chờ xử lý advisory High của packaging và kiểm cài đặt/ký số. [Day 20](day-20/implementation-plan.md).
+
+## Day 20 — Windows release candidate
+
+Bản Windows x64 1.0.0 được kiểm thử nội bộ. Xem kết quả đóng gói, kiểm thử và điều kiện phát hành trong [báo cáo Day 20](day-20/day-20-summary.md).
+
+## Day 20.1–22
+
+[Desktop stabilization](day-20/stabilization-report.md) · [Backend](day-21/day-21-summary.md) · [PostgreSQL](day-22/day-22-summary.md) · [Booking Day 23](day-23/implementation-plan.md).
