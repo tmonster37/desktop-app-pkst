@@ -45,5 +45,22 @@ int main() {
  assert(instantMs("2024-02-29T00:00:00Z") > 0);
  assert(instantMs("2025-02-29T00:00:00Z") == -1);
  assert(instantMs("2026-10-02T00:00:00.123456789Z") - instantMs("2026-10-02T00:00:00Z") == 123);
+
+ AccessReply intentReply;
+ const std::string intentOk = R"({"intentId":"11111111-2222-4333-8444-555555555555","status":"WAITING_FOR_PASSAGE","expiresAt":"2026-10-02T23:59:59Z","sessionId":null})";
+ assert(decodeBookingIntent(intentOk, intentReply, request));
+ assert(intentReply.allow && intentReply.durationMs == 3000);
+ assert(std::strcmp(intentReply.bookingIntentId, "11111111-2222-4333-8444-555555555555") == 0);
+ assert(!decodeBookingIntent(R"({"intentId":"bad","status":"WAITING_FOR_PASSAGE","expiresAt":"2026-10-02T23:59:59Z"})", intentReply, request));
+
+ PassageConfirmReply passageReply;
+ const std::string passageOk = R"({"intentId":"11111111-2222-4333-8444-555555555555","status":"CHECKED_IN","expiresAt":"2026-10-02T23:59:59Z","sessionId":"aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"})";
+ assert(decodeBookingPassage(passageOk, "11111111-2222-4333-8444-555555555555", passageReply));
+ assert(passageReply.confirmed && std::strcmp(passageReply.sessionId, "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee") == 0);
+ assert(!decodeBookingPassage(passageOk, "99999999-2222-4333-8444-555555555555", passageReply));
+
+ assert(isBookingNotReadyError(R"({"code":"BOOKING_NOT_READY","message":"Chua co dat cho"})"));
+ assert(!isBookingNotReadyError(R"({"code":"BOOKING_ENTRY_ALREADY_PENDING"})"));
+
  std::cout << "HTTP framing and device decision contract tests passed\n";
 }

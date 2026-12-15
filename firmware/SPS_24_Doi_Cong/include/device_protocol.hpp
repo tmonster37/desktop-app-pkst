@@ -17,6 +17,17 @@ struct AccessReply {
     bool allow = false;
     uint32_t durationMs = 0;
     char reason[48]{};
+    char bookingIntentId[37]{};
+};
+struct PassageConfirmRequest {
+    char intentId[37]{};
+    uint32_t started = 0;
+};
+struct PassageConfirmReply {
+    char intentId[37]{};
+    char status[32]{};
+    char sessionId[37]{};
+    bool confirmed = false;
 };
 inline const char* gateCode(Gate gate) { return gate == Gate::In ? "IN" : "OUT"; }
 
@@ -76,6 +87,50 @@ inline bool decodeDecision(const std::string& body, const AccessRequest& request
     std::snprintf(reply.eventId, sizeof(reply.eventId), "%s", request.eventId);
     reply.gate = request.gate; reply.allow = allow; reply.durationMs = duration;
     std::snprintf(reply.reason, sizeof(reply.reason), "%s", reason);
+    reply.bookingIntentId[0] = '\0';
     return true;
+}
+
+inline bool decodeBookingIntent(const std::string& body, AccessReply& reply, const AccessRequest& request) {
+    JsonDocument json;
+    if (deserializeJson(json, body) || !json.is<JsonObject>()) return false;
+    if (!json["intentId"].is<const char*>() || !json["status"].is<const char*>() ||
+        !json["expiresAt"].is<const char*>()) return false;
+    const char* intentId = json["intentId"];
+    const char* status = json["status"];
+    const char* expiresAt = json["expiresAt"];
+    if (std::strlen(intentId) != 36 || std::strcmp(status, "WAITING_FOR_PASSAGE") != 0 ||
+        instantMs(expiresAt) <= 0) return false;
+    std::snprintf(reply.eventId, sizeof(reply.eventId), "%s", request.eventId);
+    reply.gate = Gate::In;
+    reply.allow = true;
+    reply.durationMs = 3000;
+    std::snprintf(reply.reason, sizeof(reply.reason), "BOOKING_INTENT_OK");
+    std::snprintf(reply.bookingIntentId, sizeof(reply.bookingIntentId), "%s", intentId);
+    return true;
+}
+
+inline bool decodeBookingPassage(const std::string& body, const char* expectedIntentId, PassageConfirmReply& reply) {
+    if (!expectedIntentId || std::strlen(expectedIntentId) != 36) return false;
+    JsonDocument json;
+    if (deserializeJson(json, body) || !json.is<JsonObject>()) return false;
+    if (!json["intentId"].is<const char*>() || !json["status"].is<const char*>() ||
+        !json["sessionId"].is<const char*>()) return false;
+    const char* intentId = json["intentId"];
+    const char* status = json["status"];
+    const char* sessionId = json["sessionId"];
+    if (std::strcmp(intentId, expectedIntentId) != 0 || std::strcmp(status, "CHECKED_IN") != 0 ||
+        std::strlen(sessionId) != 36) return false;
+    std::snprintf(reply.intentId, sizeof(reply.intentId), "%s", intentId);
+    std::snprintf(reply.status, sizeof(reply.status), "%s", status);
+    std::snprintf(reply.sessionId, sizeof(reply.sessionId), "%s", sessionId);
+    reply.confirmed = true;
+    return true;
+}
+
+inline bool isBookingNotReadyError(const std::string& body) {
+    JsonDocument json;
+    if (deserializeJson(json, body) || !json.is<JsonObject>()) return false;
+    return json["code"].is<const char*>() && std::strcmp(json["code"], "BOOKING_NOT_READY") == 0;
 }
 }

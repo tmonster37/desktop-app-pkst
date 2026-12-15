@@ -12,6 +12,11 @@ class Gate {
     pinMode(irPin_, INPUT);
     obstacleState_ = obstacleCandidate_ = digitalRead(irPin_) == irActive_;
     obstacleCandidateAt_ = millis();
+    if (confirmIrPin_ >= 0) {
+      pinMode(confirmIrPin_, INPUT);
+      confirmObstacleState_ = confirmObstacleCandidate_ = digitalRead(confirmIrPin_) == confirmIrActive_;
+      confirmCandidateAt_ = obstacleCandidateAt_;
+    }
     pinMode(buzzerPin_, OUTPUT);
     digitalWrite(buzzerPin_, !buzzerActive_);
     servo_.setPeriodHertz(50);
@@ -23,7 +28,25 @@ class Gate {
     if (!servo_.attached()) Serial.printf("[%s] ERROR: servo attach failed.\n", name_);
   }
 
+  void attachConfirmIr(int8_t pin, uint8_t activeLevel = LOW) {
+    confirmIrPin_ = pin;
+    confirmIrActive_ = activeLevel;
+    confirmExternal_ = false;
+    if (confirmIrPin_ >= 0) {
+      pinMode(confirmIrPin_, INPUT);
+      confirmObstacleState_ = confirmObstacleCandidate_ = digitalRead(confirmIrPin_) == confirmIrActive_;
+      confirmCandidateAt_ = millis();
+    } else {
+      confirmObstacleState_ = confirmObstacleCandidate_ = false;
+    }
+  }
+  void setExternalConfirmObstacle(bool blocked) {
+    confirmExternal_ = true;
+    confirmObstacleState_ = confirmObstacleCandidate_ = blocked;
+  }
+  bool hasConfirmIr() const { return confirmIrPin_ >= 0 || confirmExternal_; }
   bool obstacle() const { return obstacleState_; }
+  bool confirmObstacle() const { return confirmObstacleState_; }
   uint8_t state() const { return state_; }
 
   void scan() {
@@ -57,6 +80,7 @@ class Gate {
   void update() {
     const uint32_t now = millis();
     updateObstacle(now);
+    updateConfirmObstacle(now);
     if (beeping_ && uint32_t(now - beepAt_) >= BEEP_MS) {
       digitalWrite(buzzerPin_, !buzzerActive_);
       beeping_ = false;
@@ -97,6 +121,18 @@ class Gate {
     }
   }
 
+  void updateConfirmObstacle(uint32_t now) {
+    if (confirmIrPin_ < 0 || confirmExternal_) return;
+    const bool rawBlocked = digitalRead(confirmIrPin_) == confirmIrActive_;
+    if (rawBlocked != confirmObstacleCandidate_) {
+      confirmObstacleCandidate_ = rawBlocked;
+      confirmCandidateAt_ = now;
+    } else if (confirmObstacleState_ != confirmObstacleCandidate_ &&
+               uint32_t(now - confirmCandidateAt_) >= IR_DEBOUNCE_MS) {
+      confirmObstacleState_ = confirmObstacleCandidate_;
+    }
+  }
+
   void open(uint32_t now) {
     servo_.write(openAngle_);
     state_ = 1;
@@ -108,11 +144,14 @@ class Gate {
   MFRC522 reader_;
   Servo servo_;
   uint8_t servoPin_, irPin_, buzzerPin_, irActive_, buzzerActive_;
+  int8_t confirmIrPin_ = -1;
+  uint8_t confirmIrActive_ = LOW;
   int closedAngle_, openAngle_;
   uint8_t state_ = 0;
   bool clearTiming_ = false, beeping_ = false;
   bool obstacleState_ = false, obstacleCandidate_ = false;
-  uint32_t obstacleCandidateAt_ = 0;
+  bool confirmExternal_ = false, confirmObstacleState_ = false, confirmObstacleCandidate_ = false;
+  uint32_t obstacleCandidateAt_ = 0, confirmCandidateAt_ = 0;
   uint32_t openedAt_ = 0, clearAt_ = 0, closingAt_ = 0, beepAt_ = 0;
   uint32_t minimumOpenMs_ = MIN_OPEN_MS;
 };

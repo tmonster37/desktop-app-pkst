@@ -1,0 +1,73 @@
+name: Directional gate passage and booking RFID synchronization
+version: 1
+steps:
+  - wait-serial: 'READY: backend authorization required'
+  - wait-serial: 'Slots T/T/T'
+  - set-control:
+      part-id: rfidIn
+      control: card
+      value: 0
+  - set-control:
+      part-id: rfidIn
+      control: tagPresent
+      value: 1
+  - delay: 800ms
+  - set-control:
+      part-id: rfidIn
+      control: tagPresent
+      value: 0
+  - wait-serial: '[VAO] UID:'
+  - delay: 400ms
+  - set-control:
+      part-id: irIn
+      control: obstacle
+      value: 1
+  - delay: 400ms
+  - set-control:
+      part-id: irInConfirm
+      control: obstacle
+      value: 1
+  - delay: 400ms
+  - set-control:
+      part-id: irIn
+      control: obstacle
+      value: 0
+  - delay: 400ms
+  - set-control:
+      part-id: irInConfirm
+      control: obstacle
+      value: 0
+  - wait-serial: '[VAO] PASSAGE_CONFIRMED'
+  - set-control:
+      part-id: slot1
+      control: distance
+      value: 10
+  - wait-serial: 'Slots X/T/T'
+  - set-control:
+      part-id: slot1
+      control: distance
+      value: 100
+  - wait-serial: 'Slots T/T/T'
+  - set-control:
+      part-id: rfidOut
+      control: card
+      value: 0
+  - set-control:
+      part-id: rfidOut
+      control: tagPresent
+      value: 1
+  - delay: 800ms
+  - set-control:
+      part-id: rfidOut
+      control: tagPresent
+      value: 0
+  - wait-serial: '[RA] UID:'
+  - set-control:
+      part-id: irOut
+      control: obstacle
+      value: 1
+  - delay: 600ms
+  - set-control:
+      part-id: irOut
+      control: obstacle
+      value: 0

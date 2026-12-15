@@ -1,6 +1,6 @@
-import { _electron as electron, expect, test } from '@playwright/test'
+import { _electron as electron, expect, test, type ElectronApplication } from '@playwright/test'
 
-async function openPreview() {
+async function openPreview(): Promise<ElectronApplication> {
   const executablePath = process.env.PARKING_TEST_PACKAGED_EXE
   const username = process.env.PARKING_TEST_ADMIN_USER
   const password = process.env.PARKING_TEST_ADMIN_PASS

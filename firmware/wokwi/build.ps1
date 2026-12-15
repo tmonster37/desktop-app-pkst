@@ -22,6 +22,7 @@ if($LocalBackend){
 #define PARKING_DEVICE_KEY "$key"
 #define PARKING_OTA_USER "simulator"
 #define PARKING_OTA_PASSWORD "$([guid]::NewGuid().ToString('N'))"
+#define PARKING_ENTRY_CONFIRM_IR_PIN 2
 "@ | Set-Content "$target/parking_config.h" -Encoding ascii
 $local=Test-Path .runtime/arduino/cli/arduino-cli.exe
 if($local){

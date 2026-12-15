@@ -39,6 +39,7 @@ int candidates[3]={-1,-1,-1}, streaks[3]{}, TRIG_PINS[3]{}, ECHO_PINS[3]{};
 struct {int slots[3]={-1,-1,-1}; float distanceCm[3]; uint32_t updatedAtMs;} hardware;
 #include "../SPS_24_Doi_Cong/include/gate_reader.hpp"
 #include "../SPS_24_Doi_Cong/include/sonar.hpp"
+#include "../SPS_24_Doi_Cong/include/passage_tracker.hpp"
 
 int main(){
  Gate g("IN",5,16,4,34,15,0,0,0,90);
@@ -62,5 +63,39 @@ int main(){
  assert(hardware.slots[0]==OCCUPIED);
  duration=0; sampleSlot(0); assert(hardware.slots[0]==UNKNOWN);
  assert(classifyDistance(NAN)==UNKNOWN && classifyDistance(401)==UNKNOWN);
- puts("RFID, IR debounce, obstruction reopen and sonar simulation passed");
+
+ parking::PassageTracker tracker;
+ assert(!tracker.arm("01960000-0000-4000-8000-000000000001", 1000));
+ tracker.setDirectionalEnabled(true);
+ // 1. Forward passage: Armed -> SawA -> SawAB -> Clear (300ms)
+ assert(tracker.arm("01960000-0000-4000-8000-000000000001", 1000));
+ assert(tracker.hasIntent());
+ assert(tracker.update(true, false, 1100) == parking::PassageResult::None);
+ assert(tracker.state() == parking::PassageState::SawA);
+ assert(tracker.update(true, true, 1200) == parking::PassageResult::None);
+ assert(tracker.state() == parking::PassageState::SawAB);
+ assert(tracker.update(false, false, 1300) == parking::PassageResult::None);
+ assert(tracker.update(false, false, 1650) == parking::PassageResult::ForwardConfirmed);
+ assert(!tracker.active());
+
+ // 2. Backed-out / aborted: Armed -> SawA -> Clear (no B)
+ assert(tracker.arm("01960000-0000-4000-8000-000000000002", 2000));
+ assert(tracker.update(true, false, 2100) == parking::PassageResult::None);
+ assert(tracker.update(false, false, 2200) == parking::PassageResult::None);
+ assert(tracker.update(false, false, 2550) == parking::PassageResult::Aborted);
+ assert(!tracker.hasIntent());
+
+ // 3. Wrong-way: B arrives before A while armed
+ assert(tracker.arm("01960000-0000-4000-8000-000000000003", 3000));
+ assert(tracker.update(false, true, 3100) == parking::PassageResult::WrongWay);
+ assert(!tracker.hasIntent());
+ assert(tracker.update(false, false, 3200) == parking::PassageResult::None);
+ assert(tracker.state() == parking::PassageState::Idle);
+
+ // 4. Timeout after 30s
+ assert(tracker.arm("01960000-0000-4000-8000-000000000004", 4000, 30000));
+ assert(tracker.update(false, false, 34000) == parking::PassageResult::TimedOut);
+ assert(!tracker.active());
+
+ puts("RFID, IR debounce, obstruction reopen, sonar and directional passage passed");
 }

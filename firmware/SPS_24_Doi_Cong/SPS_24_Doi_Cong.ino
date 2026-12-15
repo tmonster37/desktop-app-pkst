@@ -49,6 +49,7 @@
 #include <esp_system.h>
 #include <esp_timer.h>
 #include "include/device_protocol.hpp"
+#include "include/passage_tracker.hpp"
 
 #if ELEGANTOTA_USE_ASYNC_WEBSERVER
 #error "Set ELEGANTOTA_USE_ASYNC_WEBSERVER to 0 in ElegantOTA library configuration."
@@ -59,12 +60,23 @@
 #else
 #include "include/parking_config.example.h"
 #endif
+#ifndef PARKING_ENTRY_CONFIRM_IR_PIN
+#define PARKING_ENTRY_CONFIRM_IR_PIN -1
+#endif
+#ifndef PARKING_EXIT_CONFIRM_IR_PIN
+#define PARKING_EXIT_CONFIRM_IR_PIN -1
+#endif
+#ifndef PARKING_PASSAGE_PCF8574_ADDR
+#define PARKING_PASSAGE_PCF8574_ADDR 0x20
+#endif
 #include "include/backend_http.hpp"
 
 constexpr const char* FIRMWARE_VERSION = "sps24-backend-1.0.0";
 char bootId[37] = {};
 QueueHandle_t scanRequests = nullptr, scanReplies = nullptr;
+QueueHandle_t passageRequests = nullptr, passageReplies = nullptr;
 std::atomic<bool> backendReady{false}, transportBusy{false}, otaRunning{false};
+std::atomic<bool> entryDirectionalEnabled{false}, exitDirectionalEnabled{false};
 std::atomic<int> guidance{-1};
 std::atomic<uint32_t> heartbeatAt{0};
 enum class BackendState { Starting, Ready, Offline, Unauthorized, Disabled, RateLimited, StaleBoot, BadResponse, ConfigError };
@@ -92,18 +104,24 @@ struct Snapshot {
   float distanceCm[3];
   uint8_t gates[2]; // 0=CLOSED, 1=OPEN, 2=CLOSING (estimated).
   bool obstacles[2];
+  bool confirmObstacles[2];
+  bool directionalEnabled[2];
   char lastUid[21]; // Full UID, including leading zeros, up to 10 bytes.
   char lastGate[4];
   uint32_t lastScanMs;
   uint32_t updatedAtMs;
   char lastResult[48];
   char lastEvent[37];
+  char entryPassageState[16];
+  char pendingIntentId[37];
 };
 
 // Explicit declarations keep Arduino's automatic prototype generation safe.
 void recordCard(const char* gate, const byte* uid, byte size);
 void cardAbsent(const char* gate, bool uncertain);
 void processAccess();
+void updatePassages();
+const char* passageStateName(parking::PassageState state);
 void backendTask(void* parameter);
 void makeUuid(char* output);
 void showResult(const char* result);
@@ -133,8 +151,10 @@ Gate exitGate("RA", 17, 33, 32, 35, 14, EXIT_IR_ACTIVE, EXIT_BUZZER_ACTIVE,
 LiquidCrystal_I2C lcd(LCD_ADDR, 16, 2);
 WebServer server(80);
 bool lcdReady = false;
+bool passageExpanderReady = false;
 Snapshot hardware = {{UNKNOWN, UNKNOWN, UNKNOWN}, {-1, -1, -1},
-                     {0, 0}, {false, false}, "", "", 0, 0, "BOOTING", ""};
+                     {0, 0}, {false, false}, {false, false}, {false, false},
+                     "", "", 0, 0, "BOOTING", "", "IDLE", ""};
 Snapshot sharedState = hardware;
 portMUX_TYPE snapshotMux = portMUX_INITIALIZER_UNLOCKED;
 int candidates[3] = {UNKNOWN, UNKNOWN, UNKNOWN};
@@ -151,6 +171,8 @@ class GateDriver : public parking::HardwareDriver {
 GateDriver gateDriver;
 parking::AccessController accessControl(gateDriver);
 parking::Presentations presentations;
+parking::PassageTracker entryPassage;
+parking::PassageTracker exitPassage;
 
 const char INDEX_HTML[] PROGMEM = R"html(
 <!doctype html><html lang="vi"><meta charset="utf-8">
@@ -227,12 +249,87 @@ void processAccess() {
   if (accessControl.tick(millis())) showResult("NEEDS_REVIEW");
   if (otaRunning.load() && accessControl.busy()) { accessControl.cancel(); showResult("NEEDS_REVIEW"); }
   parking::AccessReply reply;
-  if (xQueueReceive(scanReplies, &reply, 0) != pdTRUE || !accessControl.matches(reply.eventId, reply.gate)) return;
-  if (reply.allow && (WiFi.status() != WL_CONNECTED || otaRunning.load())) {
-    accessControl.cancel(); showResult("NEEDS_REVIEW"); return;
+  if (xQueueReceive(scanReplies, &reply, 0) == pdTRUE && accessControl.matches(reply.eventId, reply.gate)) {
+    if (reply.allow && (WiFi.status() != WL_CONNECTED || otaRunning.load())) {
+      accessControl.cancel(); showResult("NEEDS_REVIEW"); return;
+    }
+    parking::Decision decision{reply.eventId, reply.gate, reply.allow, reply.allow, reply.durationMs};
+    const bool opened = accessControl.accept(decision, millis());
+    if (opened && reply.gate == parking::Gate::In) {
+      if (reply.bookingIntentId[0] != '\0') {
+        if (entryPassage.arm(reply.bookingIntentId, millis())) {
+          Serial.printf("[VAO] BOOKING_INTENT_OK | intent=%s\n", reply.bookingIntentId);
+        }
+      } else if (entryPassage.directionalEnabled()) {
+        entryPassage.arm("", millis());
+      }
+    } else if (opened && reply.gate == parking::Gate::Out && exitPassage.directionalEnabled()) {
+      exitPassage.arm("", millis());
+    }
+    showResult(reply.allow && !opened ? "NEEDS_REVIEW" : reply.reason);
   }
-  const bool opened = accessControl.accept({reply.eventId, reply.gate, reply.allow, reply.allow, reply.durationMs}, millis());
-  showResult(reply.allow && !opened ? "NEEDS_REVIEW" : reply.reason);
+  parking::PassageConfirmReply pReply;
+  if (passageReplies && xQueueReceive(passageReplies, &pReply, 0) == pdTRUE) {
+    if (pReply.confirmed) {
+      Serial.printf("[VAO] BOOKING_CHECKED_IN | intent=%s | session=%s\n", pReply.intentId, pReply.sessionId);
+      showResult("BOOKING_CHECKED_IN");
+    } else {
+      Serial.printf("[VAO] BOOKING_PASSAGE_FAILED | intent=%s | status=%s\n", pReply.intentId, pReply.status);
+      showResult("NEEDS_REVIEW");
+    }
+  }
+}
+
+const char* passageStateName(parking::PassageState state) {
+  switch (state) {
+    case parking::PassageState::Armed: return "ARMED";
+    case parking::PassageState::SawA: return "SAW_A";
+    case parking::PassageState::SawAB: return "SAW_AB";
+    case parking::PassageState::SawBFirst: return "WRONG_WAY";
+    default: return "IDLE";
+  }
+}
+
+void updatePassages() {
+  if (passageExpanderReady && Wire.requestFrom(static_cast<uint8_t>(PARKING_PASSAGE_PCF8574_ADDR), static_cast<uint8_t>(1)) == 1) {
+    const uint8_t bits = Wire.read();
+    entry.setExternalConfirmObstacle((bits & 0x01) == 0);
+    exitGate.setExternalConfirmObstacle((bits & 0x02) == 0);
+  }
+  char activeIntent[37] = {};
+  if (entryPassage.hasIntent()) {
+    snprintf(activeIntent, sizeof(activeIntent), "%s", entryPassage.intentId());
+  }
+  const uint32_t now = millis();
+  const auto entryEvent = entryPassage.update(entry.obstacle(), entry.confirmObstacle(), now);
+  if (entryEvent == parking::PassageResult::ForwardConfirmed) {
+    Serial.printf("[VAO] PASSAGE_CONFIRMED | intent=%s\n", activeIntent);
+    if (activeIntent[0] != '\0' && passageRequests) {
+      parking::PassageConfirmRequest req;
+      snprintf(req.intentId, sizeof(req.intentId), "%s", activeIntent);
+      req.started = now;
+      if (xQueueSend(passageRequests, &req, 0) != pdTRUE) {
+        Serial.printf("[VAO] PASSAGE_QUEUE_FULL | intent=%s\n", activeIntent);
+      }
+    }
+  } else if (entryEvent == parking::PassageResult::Aborted) {
+    Serial.printf("[VAO] PASSAGE_ABORTED | intent=%s\n", activeIntent);
+  } else if (entryEvent == parking::PassageResult::WrongWay) {
+    Serial.printf("[VAO] PASSAGE_WRONG_WAY | intent=%s\n", activeIntent);
+  } else if (entryEvent == parking::PassageResult::TimedOut) {
+    Serial.printf("[VAO] PASSAGE_TIMEOUT | intent=%s\n", activeIntent);
+  }
+
+  const auto exitEvent = exitPassage.update(exitGate.obstacle(), exitGate.confirmObstacle(), now);
+  if (exitEvent == parking::PassageResult::ForwardConfirmed) {
+    Serial.println("[RA] PASSAGE_CONFIRMED");
+  } else if (exitEvent == parking::PassageResult::Aborted) {
+    Serial.println("[RA] PASSAGE_ABORTED");
+  } else if (exitEvent == parking::PassageResult::WrongWay) {
+    Serial.println("[RA] PASSAGE_WRONG_WAY");
+  } else if (exitEvent == parking::PassageResult::TimedOut) {
+    Serial.println("[RA] PASSAGE_TIMEOUT");
+  }
 }
 
 const char* backendLabel() {
@@ -288,7 +385,32 @@ void backendTask(void*) {
       json["cardUid"] = request.cardUid; json["gate"] = parking::gateCode(request.gate);
       std::string body; serializeJson(json, body);
       bool mayHaveSent = false, decided = false;
-      for (unsigned attempt = 0; attempt < 3; ++attempt) {
+      if (request.gate == parking::Gate::In && entryDirectionalEnabled.load()) {
+        JsonDocument intentJson;
+        intentJson["eventId"] = request.eventId;
+        intentJson["bootId"] = bootId;
+        intentJson["cardUid"] = request.cardUid;
+        std::string intentBody; serializeJson(intentJson, intentBody);
+        bool intentSent = false;
+        const uint32_t elapsed = millis() - request.started;
+        if (elapsed < parking::AccessDeadlineMs && !otaRunning.load() && WiFi.status() == WL_CONNECTED) {
+          const uint32_t budget = std::min<uint32_t>(1000, parking::AccessDeadlineMs - elapsed);
+          const auto intentRes = parking::postJson("/api/v1/device/booking-entry-intents", intentBody, budget, intentSent);
+          if (intentRes.status == 200 && parking::decodeBookingIntent(intentRes.body, result, request)) {
+            decided = true;
+          } else if (intentRes.status == 409 && !parking::isBookingNotReadyError(intentRes.body)) {
+            JsonDocument errJson;
+            const bool parsedErr = !deserializeJson(errJson, intentRes.body) && errJson["code"].is<const char*>();
+            const char* errCode = parsedErr ? errJson["code"].as<const char*>() : "";
+            if (strcmp(errCode, "BOOKING_ENTRY_ALREADY_PENDING") == 0) {
+              result.allow = false; result.durationMs = 0;
+              snprintf(result.reason, sizeof(result.reason), "BOOKING_PENDING");
+              decided = true;
+            }
+          }
+        }
+      }
+      for (unsigned attempt = 0; !decided && attempt < 3; ++attempt) {
         const uint32_t elapsed = millis()-request.started;
         if (elapsed >= parking::AccessDeadlineMs || otaRunning.load() || WiFi.status() != WL_CONNECTED) break;
         const uint32_t budget = std::min<uint32_t>(1000, parking::AccessDeadlineMs-elapsed);
@@ -314,6 +436,31 @@ void backendTask(void*) {
       }
       xQueueOverwrite(scanReplies, &result);
       transportBusy.store(false);
+    }
+
+    parking::PassageConfirmRequest pReq;
+    if (passageRequests && xQueueReceive(passageRequests, &pReq, 0) == pdTRUE) {
+      parking::PassageConfirmReply pReply;
+      snprintf(pReply.intentId, sizeof(pReply.intentId), "%s", pReq.intentId);
+      snprintf(pReply.status, sizeof(pReply.status), "FAILED");
+      JsonDocument pJson;
+      pJson["intentId"] = pReq.intentId;
+      pJson["bootId"] = bootId;
+      std::string pBody; serializeJson(pJson, pBody);
+      for (unsigned attempt = 0; attempt < 3; ++attempt) {
+        if (WiFi.status() != WL_CONNECTED || otaRunning.load()) break;
+        bool pSent = false;
+        const auto pRes = parking::postJson("/api/v1/device/booking-entry-passages", pBody, 1500, pSent);
+        if (pRes.status == 200 && parking::decodeBookingPassage(pRes.body, pReq.intentId, pReply)) {
+          break;
+        }
+        if (pRes.status >= 400 && pRes.status < 500) {
+          snprintf(pReply.status, sizeof(pReply.status), "%s", pRes.status == 409 ? "EXPIRED" : "INVALID");
+          break;
+        }
+        if (attempt < 2) vTaskDelay(pdMS_TO_TICKS(150));
+      }
+      if (passageReplies) xQueueSend(passageReplies, &pReply, 0);
     }
 
     Snapshot snapshot = readSnapshot();
@@ -364,6 +511,11 @@ void backendTask(void*) {
 void publishSnapshot() {
   hardware.gates[0] = entry.state(); hardware.gates[1] = exitGate.state();
   hardware.obstacles[0] = entry.obstacle(); hardware.obstacles[1] = exitGate.obstacle();
+  hardware.confirmObstacles[0] = entry.confirmObstacle(); hardware.confirmObstacles[1] = exitGate.confirmObstacle();
+  hardware.directionalEnabled[0] = entryPassage.directionalEnabled();
+  hardware.directionalEnabled[1] = exitPassage.directionalEnabled();
+  snprintf(hardware.entryPassageState, sizeof(hardware.entryPassageState), "%s", passageStateName(entryPassage.state()));
+  snprintf(hardware.pendingIntentId, sizeof(hardware.pendingIntentId), "%s", entryPassage.intentId());
   portENTER_CRITICAL(&snapshotMux);
   sharedState = hardware;
   portEXIT_CRITICAL(&snapshotMux);
@@ -405,6 +557,8 @@ void refreshLcd() {
   const int hint = guidance.load();
   if (otaRunning.load()) snprintf(row, sizeof(row), "Dang cap nhat OTA");
   else if (recent && !strcmp(result, "VALIDATING")) snprintf(row, sizeof(row), "Dang xac thuc...");
+  else if (recent && !strcmp(result, "BOOKING_INTENT_OK")) snprintf(row, sizeof(row), "Booking OK");
+  else if (recent && !strcmp(result, "BOOKING_CHECKED_IN")) snprintf(row, sizeof(row), "Da vao bai (BK)");
   else if (recent && (!strcmp(result, "ENTRY_ALLOWED") || !strcmp(result, "EXIT_ALLOWED"))) snprintf(row, sizeof(row), "Cho phep %s", hardware.lastGate);
   else if (recent && !strcmp(result, "NEEDS_REVIEW")) snprintf(row, sizeof(row), "Can doi soat web");
   else if (!backendReady.load()) snprintf(row, sizeof(row), "Backend offline");
@@ -434,17 +588,20 @@ void hardwareTask(void* parameter) {
   bool entryTurn = true;
   for (;;) {
     processAccess();
+    updatePassages();
     if (uint32_t(millis() - lastPoll) >= RFID_POLL_MS) {
       lastPoll = millis();
       if (entryTurn) entry.scan(); else exitGate.scan();
       entryTurn = !entryTurn;
       entry.update(); exitGate.update();
+      updatePassages();
     }
     if (uint32_t(millis() - sonarFinished) >= SONAR_GAP_MS) {
       sampleSlot(sensor);
       sonarFinished = millis(); // Quiet gap starts AFTER the previous measurement.
       sensor = (sensor + 1) % 3;
       entry.update(); exitGate.update();
+      updatePassages();
     }
     publishSnapshot();
     if (uint32_t(millis() - lastDisplay) >= 250) {
@@ -484,7 +641,11 @@ String occupancyJson(const Snapshot& state) {
   json += "\",\"lastResult\":\""; json += state.lastResult;
   json += "\",\"lastEventId\":\""; json += state.lastEvent;
   json += "\",\"otaInProgress\":"; json += otaRunning.load() ? "true" : "false";
-  json += '}';
+  json += ",\"directionalEnabled\":"; json += state.directionalEnabled[0] ? "true" : "false";
+  json += ",\"entryConfirmObstacle\":"; json += state.confirmObstacles[0] ? "true" : "false";
+  json += ",\"entryPassage\":\""; json += state.entryPassageState;
+  json += "\",\"pendingIntentId\":\""; json += state.pendingIntentId;
+  json += "\"}";
   return json;
 }
 
@@ -497,7 +658,9 @@ void setup() {
   makeUuid(bootId);
   scanRequests = xQueueCreate(1, sizeof(parking::AccessRequest));
   scanReplies = xQueueCreate(1, sizeof(parking::AccessReply));
-  if (!scanRequests || !scanReplies) {
+  passageRequests = xQueueCreate(2, sizeof(parking::PassageConfirmRequest));
+  passageReplies = xQueueCreate(2, sizeof(parking::PassageConfirmReply));
+  if (!scanRequests || !scanReplies || !passageRequests || !passageReplies) {
     Serial.println("FATAL: queue allocation failed.");
     for (;;) delay(1000);
   }
@@ -511,11 +674,23 @@ void setup() {
   Wire.beginTransmission(LCD_ADDR); lcdReady = Wire.endTransmission() == 0;
   if (lcdReady) { lcd.init(); lcd.backlight(); refreshLcd(); }
   else Serial.println("LCD not found: check SDA21/SCL22 and LCD_ADDR (0x27 or actual address).");
+  Wire.beginTransmission(static_cast<uint8_t>(PARKING_PASSAGE_PCF8574_ADDR));
+  passageExpanderReady = Wire.endTransmission() == 0;
+  if (passageExpanderReady) Serial.printf("PCF8574 passage expander ready at 0x%02X\n", PARKING_PASSAGE_PCF8574_ADDR);
 
   pinMode(17, OUTPUT); pinMode(5, OUTPUT);
   digitalWrite(17, HIGH); digitalWrite(5, HIGH);
   SPI.begin(18, 19, 23);
   entry.begin(); exitGate.begin();
+  if (PARKING_ENTRY_CONFIRM_IR_PIN >= 0) entry.attachConfirmIr(PARKING_ENTRY_CONFIRM_IR_PIN, ENTRY_IR_ACTIVE);
+  if (PARKING_EXIT_CONFIRM_IR_PIN >= 0) exitGate.attachConfirmIr(PARKING_EXIT_CONFIRM_IR_PIN, EXIT_IR_ACTIVE);
+  entryPassage.setDirectionalEnabled(entry.hasConfirmIr() || passageExpanderReady);
+  exitPassage.setDirectionalEnabled(exitGate.hasConfirmIr() || passageExpanderReady);
+  entryDirectionalEnabled.store(entryPassage.directionalEnabled());
+  exitDirectionalEnabled.store(exitPassage.directionalEnabled());
+  Serial.printf("Directional passage: entry=%s exit=%s\n",
+                entryPassage.directionalEnabled() ? "ON" : "OFF",
+                exitPassage.directionalEnabled() ? "ON" : "OFF");
   accessControl.boot();
   publishSnapshot();
   const BaseType_t created = xTaskCreatePinnedToCore(
