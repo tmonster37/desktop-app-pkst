@@ -64,3 +64,7 @@ Phí theo phiên và phiếu thu tiền mặt được quản lý qua API admin.
 ## Booking passage pilot
 
 [Device API, xác thực và idempotency](day-26/closeout-day-20-to-26.md).
+
+## Day 27–35
+
+GET /api/v1/parking/occupancy và POST /api/v1/device/heartbeats bổ sung suggestedSlot (S1, S2, S3 hoặc null). Chỉ dùng khi dữ liệu mới, còn khả năng tiếp nhận và slot FREE. Gợi ý không giữ chỗ. Client cũ có thể bỏ qua.

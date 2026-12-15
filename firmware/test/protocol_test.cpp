@@ -1,5 +1,5 @@
-#include "../include/http_response.hpp"
-#include "../include/device_protocol.hpp"
+#include "../SPS_24_Doi_Cong/include/http_response.hpp"
+#include "../SPS_24_Doi_Cong/include/device_protocol.hpp"
 #include <cassert>
 #include <iostream>
 

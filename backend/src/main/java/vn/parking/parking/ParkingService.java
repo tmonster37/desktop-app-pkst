@@ -71,7 +71,21 @@ public class ParkingService {
     long held = jdbc.queryForObject("select count(*) from booking_entry_intents i join parking_bookings b on b.id=i.booking_id"
         + " where i.session_id is null and i.expires_at>? and b.status='CONFIRMED'",
         Long.class, java.sql.Timestamp.from(now));
+    // Advisory only. Do not guide to a reserved space even if its sensor is free.
+    String suggestion = null;
+    if (unknown == 0 && Math.max(occupied, open) + held < slots.size()) {
+      var blocked = jdbc.queryForList("""
+          select s.code from parking_slots s where not s.booking_enabled
+          or exists (select 1 from parking_sessions p where p.slot_id=s.id and p.status='OPEN')
+          or exists (select 1 from parking_bookings b where b.slot_id=s.id
+            and b.status in ('PENDING','CONFIRMED') and b.expires_at > ?)
+          """, String.class, java.sql.Timestamp.from(now));
+      suggestion = slots.stream().filter(s -> "FREE".equals(s.reportedState) && !blocked.contains(s.code))
+          .map(s -> s.code).findFirst().orElse(null);
+    }
     return Util.map(
+        "suggestedSlot",
+        suggestion,
         "capacity",
         3,
         "occupiedCount",

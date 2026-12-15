@@ -192,3 +192,7 @@ Chưa chạy Maven suite, Playwright, installer Windows, payOS live, host C++ ho
 | Installer Windows và ESP32 thật | NOT TESTED |
 
 Ma trận Playwright kiểm 1920 × 1080, 1600 × 900, 1440 × 900, 1366 × 768, 1280 × 800 và 1024 × 700 với Dashboard/Parking Monitor ở cả hai theme. Các phép kiểm bao gồm tràn ngang của document, header, vùng nội dung, thao tác tab Settings bằng phím và lỗi renderer chưa xử lý. Legacy smoke dùng kích thước cửa sổ Electron 1440 × 900 và 1024 × 700. Ma trận chưa bao phủ mọi trạng thái của mọi màn hình.
+
+## Day 27–35
+
+[Thử MQTT, WSS, khôi phục PostgreSQL, host firmware và giao diện](day-35/operations.md).

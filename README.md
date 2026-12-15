@@ -90,9 +90,9 @@ Mở `http://localhost:3000`. Xem log bằng `docker compose logs -f backend`; `
 ### Nạp ESP32 bằng Arduino IDE
 
 1. Cài Arduino IDE và board package **esp32 by Espressif Systems 2.0.17**.
-2. Cài thư viện **MFRC522 1.4.12**, **ESP32Servo 1.1.2**, **LiquidCrystal_I2C 1.1.4**, **ElegantOTA 3.1.7** và **ArduinoJson 7.4.2**.
+2. Cài thư viện **MFRC522 1.4.12**, **ESP32Servo 1.1.2**, **LiquidCrystal I2C 1.1.2** (đã biên dịch, cần thử LCD thật), **ElegantOTA 3.1.7** và **ArduinoJson 7.4.2**.
 3. Mở `firmware/SPS_24_Doi_Cong/SPS_24_Doi_Cong.ino`; chọn **ESP32 Dev Module**, phân vùng 4 MB có OTA/Minimal SPIFFS và cổng COM của board.
-4. Chép `firmware/parking_config.example.h` thành `parking_config.h` trong thư mục sketch. Cấu hình Wi-Fi, IPv4 LAN của máy chạy backend và device key.
+4. Chép `firmware/SPS_24_Doi_Cong/include/parking_config.example.h` thành `parking_config.h` trong thư mục sketch. Cấu hình Wi-Fi, IPv4 LAN của máy chạy backend và device key.
 5. Chọn **Verify**, sau đó **Upload**. Serial Monitor dùng baud rate 115200.
 
 ESP32 và máy chạy backend cần cùng mạng LAN. Không điền `localhost` làm địa chỉ backend trong cấu hình thiết bị.
@@ -104,3 +104,7 @@ Website, backend và thanh toán mock phục vụ trình diễn. Thanh toán th�
 ## Day 20 — Windows release candidate
 
 Bản Windows x64 1.0.0 được kiểm thử nội bộ. Xem kết quả đóng gói, kiểm thử và điều kiện phát hành trong [báo cáo Day 20](docs/day-20/day-20-summary.md).
+
+## Day 27–35
+
+[Môi trường kiểm thử MQTT, HTTPS/WSS, Electron và firmware](docs/day-35/operations.md) chạy tách biệt với cấu hình mặc định. [Kết quả và giới hạn](docs/day-35/acceptance.md).

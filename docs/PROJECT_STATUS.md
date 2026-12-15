@@ -191,3 +191,11 @@ Bản Windows x64 1.0.0 được kiểm thử nội bộ. Xem kết quả đóng
 ## Đóng hạng mục trước Day 27
 
 [Booking passage, Desktop và điều kiện còn mở](day-26/closeout-day-20-to-26.md).
+
+## Day 27–35
+
+Nhánh feature/day-27-35-iot từ 1446cec. Thay đổi infra/iot, firmware, backend devices/parking/realtime, Web và Desktop Parking Monitor cùng các test. [Kiểm thử, phần chưa đạt và bước tiếp](day-35/acceptance.md). Cần xác nhận cảm biến hướng, mạng và thiết bị thật trước khi vận hành.
+
+## Day 35.1
+
+[Trải nghiệm và kiểm thử](day-35.1/preview.md). Thêm firmware/wokwi, hỗ trợ DNS cho simulator, cấu hình đóng gói preview và launcher START-DAY-35.1.cmd. Đã xác nhận S2 và RFID vào/ra trong Desktop đóng gói với backend riêng. Còn kiểm thử Windows sạch, phần cứng và VPS.

@@ -1,0 +1,14 @@
+name: Three slots on the Day 35 firmware
+version: 1
+steps:
+  - wait-serial: 'Slots T/T/T'
+  - set-control:
+      part-id: slot1
+      control: distance
+      value: 10
+  - wait-serial: 'Slots X/T/T'
+  - set-control:
+      part-id: slot1
+      control: distance
+      value: 100
+  - wait-serial: 'Slots T/T/T'

@@ -418,7 +418,13 @@ export function ParkingMonitor() {
           <strong style={{ color: "var(--success)" }}>
             {o && !occupancy.error ? o.freeCount : "—"}
           </strong>
-          <span>Sẵn sàng đón xe</span>
+          <span role="status">
+            {o && !occupancy.error && !o.stale && !o.unknownCount &&
+             typeof o.suggestedSlot === "string" && /^S[123]$/.test(o.suggestedSlot) &&
+             o.slots?.some((s: Row) => s.slotId === o.suggestedSlot && s.state === "FREE")
+              ? "Gợi ý " + o.suggestedSlot + " · Chưa giữ chỗ"
+              : "Chưa có gợi ý"}
+          </span>
         </div>
         <div className="stat">
           <div className="stat-top">

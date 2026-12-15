@@ -38,3 +38,7 @@ Giữ khoảng nửa mở [start,end) bằng khóa slot PostgreSQL. Độc lập
 ## Day 25–26 — Snapshot phí và realtime sau commit
 
 Phí được tính từ biểu giá có hiệu lực tại giờ vào và lưu snapshot, thu tiền mặt qua phiếu thu unique theo phiên. Operations socket gộp invalidation theo quyền sau commit. [Phí gửi xe](day-25/pricing-engine.md) · [Realtime server](day-26/realtime-server-architecture.md).
+
+## Day 27–35
+
+MQTT tùy chọn chỉ thay đường gửi heartbeat. Gateway ánh xạ ACL vào định danh cố định. Spring giữ quyền quyết định, kiểm tra boot và seq. REST vẫn xử lý RFID. Không dùng IR một điểm để đóng phiên hay xác nhận passage. [Hợp đồng](day-35/operations.md).

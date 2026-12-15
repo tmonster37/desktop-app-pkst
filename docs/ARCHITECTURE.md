@@ -126,3 +126,7 @@ Xem [TESTING](TESTING.md) cho Maven, Playwright, contract check, smoke Electron 
 - So khớp contract OpenAPI với controller trước khi sinh client Desktop.
 - Nghiệm thu luồng đăng nhập Desktop khi client API có sẵn và nghiệm thu installer ở Day 20.
 - Xác minh việc đổi Wi-Fi, nạp firmware và phản hồi trên mô hình thật. Kiểm thử payOS thật cần môi trường được cấu hình.
+
+## Day 27–35
+
+Môi trường local tùy chọn có ESP32 hoặc simulator → Mosquitto TLS → gateway Node → Spring Boot → PostgreSQL. ACK đi ngược lại sau phản hồi API. Web và Electron nhận sự kiện WSS rồi tải lại occupancy. [Cấu hình](day-35/operations.md).

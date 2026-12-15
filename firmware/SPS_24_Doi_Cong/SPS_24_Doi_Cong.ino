@@ -57,7 +57,7 @@
 #if __has_include("parking_config.h")
 #include "parking_config.h"
 #else
-#include "parking_config.example.h"
+#include "include/parking_config.example.h"
 #endif
 #include "include/backend_http.hpp"
 
@@ -65,6 +65,7 @@ constexpr const char* FIRMWARE_VERSION = "sps24-backend-1.0.0";
 char bootId[37] = {};
 QueueHandle_t scanRequests = nullptr, scanReplies = nullptr;
 std::atomic<bool> backendReady{false}, transportBusy{false}, otaRunning{false};
+std::atomic<int> guidance{-1};
 std::atomic<uint32_t> heartbeatAt{0};
 enum class BackendState { Starting, Ready, Offline, Unauthorized, Disabled, RateLimited, StaleBoot, BadResponse, ConfigError };
 std::atomic<BackendState> backendState{BackendState::Starting};
@@ -95,8 +96,8 @@ struct Snapshot {
   char lastGate[4];
   uint32_t lastScanMs;
   uint32_t updatedAtMs;
-  char lastResult[48] = "BOOTING";
-  char lastEvent[37] = {};
+  char lastResult[48];
+  char lastEvent[37];
 };
 
 // Explicit declarations keep Arduino's automatic prototype generation safe.
@@ -123,123 +124,7 @@ String occupancyJson(const Snapshot& state);
 void setup();
 void loop();
 
-class Gate {
- public:
-  Gate(const char* name, uint8_t ss, uint8_t rst, uint8_t servoPin,
-       uint8_t irPin, uint8_t buzzerPin, uint8_t irActive,
-       uint8_t buzzerActive, int closedAngle, int openAngle)
-      : name_(name), reader_(ss, rst), servoPin_(servoPin), irPin_(irPin),
-        buzzerPin_(buzzerPin), irActive_(irActive), buzzerActive_(buzzerActive),
-        closedAngle_(closedAngle), openAngle_(openAngle) {}
-
-  void begin() {
-    pinMode(irPin_, INPUT);
-    obstacleState_ = obstacleCandidate_ = digitalRead(irPin_) == irActive_;
-    obstacleCandidateAt_ = millis();
-    pinMode(buzzerPin_, OUTPUT);
-    digitalWrite(buzzerPin_, !buzzerActive_);
-    servo_.setPeriodHertz(50);
-    servo_.attach(servoPin_, 500, 2400);
-    servo_.write(closedAngle_);
-    reader_.PCD_Init();
-    Serial.printf("[%s] RC522:\n", name_);
-    reader_.PCD_DumpVersionToSerial();
-    if (!servo_.attached()) Serial.printf("[%s] ERROR: servo attach failed.\n", name_);
-  }
-
-  bool obstacle() const { return obstacleState_; }
-  uint8_t state() const { return state_; }
-
-  void scan() {
-    // WUPA includes HALTed cards; REQA/IsNewCardPresent alone would mistake a
-    // held card for removal immediately after PICC_HaltA().
-    byte atqa[2], atqaSize = sizeof(atqa);
-    const auto presence = reader_.PICC_WakeupA(atqa, &atqaSize);
-    if (presence == MFRC522::STATUS_TIMEOUT) { cardAbsent(name_, false); return; }
-    if (presence != MFRC522::STATUS_OK || !reader_.PICC_ReadCardSerial()) {
-      cardAbsent(name_, true); return;
-    }
-    const byte size = reader_.uid.size;
-    const bool valid = size == 4 || size == 7 || size == 10;
-    if (valid && servo_.attached()) {
-      recordCard(name_, reader_.uid.uidByte, size);
-    } else {
-      Serial.printf("[%s] Invalid UID length or servo not attached.\n", name_);
-    }
-    reader_.PICC_HaltA();
-    reader_.PCD_StopCrypto1();
-  }
-
-  void authorize(uint32_t durationMs) {
-    minimumOpenMs_ = durationMs;
-    const uint32_t now = millis();
-    open(now);
-    digitalWrite(buzzerPin_, buzzerActive_);
-    beeping_ = true; beepAt_ = now;
-  }
-
-  void update() {
-    const uint32_t now = millis();
-    updateObstacle(now);
-    if (beeping_ && uint32_t(now - beepAt_) >= BEEP_MS) {
-      digitalWrite(buzzerPin_, !buzzerActive_);
-      beeping_ = false;
-    }
-    const bool blocked = obstacleState_;
-    if (state_ == 1) {
-      if (blocked) clearTiming_ = false;
-      else {
-        if (!clearTiming_) { clearTiming_ = true; clearAt_ = now; }
-        if (uint32_t(now - openedAt_) >= minimumOpenMs_ &&
-            uint32_t(now - clearAt_) >= CLEAR_MS) {
-          servo_.write(closedAngle_);
-          state_ = 2;
-          closingAt_ = now;
-          Serial.printf("[%s] DANG DONG\n", name_);
-        }
-      }
-    } else if (state_ == 2) {
-      if (blocked) {
-        Serial.printf("[%s] VAT CAN -> MO LAI\n", name_);
-        open(now); // Reopening for an obstacle does not sound the buzzer.
-      } else if (uint32_t(now - closingAt_) >= CLOSING_MS) {
-        state_ = 0;
-        Serial.printf("[%s] DONG (uoc luong)\n", name_);
-      }
-    }
-  }
-
- private:
-  void updateObstacle(uint32_t now) {
-    const bool rawBlocked = digitalRead(irPin_) == irActive_;
-    if (rawBlocked != obstacleCandidate_) {
-      obstacleCandidate_ = rawBlocked;
-      obstacleCandidateAt_ = now;
-    } else if (obstacleState_ != obstacleCandidate_ &&
-               uint32_t(now - obstacleCandidateAt_) >= IR_DEBOUNCE_MS) {
-      obstacleState_ = obstacleCandidate_;
-    }
-  }
-
-  void open(uint32_t now) {
-    servo_.write(openAngle_);
-    state_ = 1;
-    openedAt_ = now;
-    clearTiming_ = false;
-    Serial.printf("[%s] MO %d do\n", name_, openAngle_);
-  }
-  const char* name_;
-  MFRC522 reader_;
-  Servo servo_;
-  uint8_t servoPin_, irPin_, buzzerPin_, irActive_, buzzerActive_;
-  int closedAngle_, openAngle_;
-  uint8_t state_ = 0;
-  bool clearTiming_ = false, beeping_ = false;
-  bool obstacleState_ = false, obstacleCandidate_ = false;
-  uint32_t obstacleCandidateAt_ = 0;
-  uint32_t openedAt_ = 0, clearAt_ = 0, closingAt_ = 0, beepAt_ = 0;
-  uint32_t minimumOpenMs_ = MIN_OPEN_MS;
-};
+#include "include/gate_reader.hpp"
 
 Gate entry("VAO", 5, 16, 4, 34, 15, ENTRY_IR_ACTIVE, ENTRY_BUZZER_ACTIVE,
            ENTRY_CLOSED_ANGLE, ENTRY_OPEN_ANGLE);
@@ -249,7 +134,7 @@ LiquidCrystal_I2C lcd(LCD_ADDR, 16, 2);
 WebServer server(80);
 bool lcdReady = false;
 Snapshot hardware = {{UNKNOWN, UNKNOWN, UNKNOWN}, {-1, -1, -1},
-                     {0, 0}, {false, false}, "", "", 0, 0};
+                     {0, 0}, {false, false}, "", "", 0, 0, "BOOTING", ""};
 Snapshot sharedState = hardware;
 portMUX_TYPE snapshotMux = portMUX_INITIALIZER_UNLOCKED;
 int candidates[3] = {UNKNOWN, UNKNOWN, UNKNOWN};
@@ -315,40 +200,7 @@ async function refresh(){
 }refresh();
 </script></html>)html";
 
-void recordCard(const char* gate, const byte* uid, byte size) {
-  if (size != 4 && size != 7 && size != 10) return;
-  const auto direction = strcmp(gate, "VAO") == 0 ? parking::Gate::In : parking::Gate::Out;
-  char uidText[21] = {};
-  for (byte i = 0; i < size; ++i)
-    snprintf(uidText + 2 * i, sizeof(uidText) - 2 * i,
-             "%02X", static_cast<unsigned>(uid[i]));
-  if (!presentations.observe(direction, uidText, millis())) return;
-  // Do not overwrite the displayed pending event when the other reader is busy.
-  if (accessControl.busy() || transportBusy.load()) {
-    Serial.printf("[%s] BUSY: remove card before trying again.\n", gate);
-    return;
-  }
-  snprintf(hardware.lastUid, sizeof(hardware.lastUid), "%s", uidText);
-  snprintf(hardware.lastGate, sizeof(hardware.lastGate), "%s", gate);
-  hardware.lastScanMs = millis();
-  hardware.lastEvent[0] = '\0';
-  Serial.printf("[%s] UID: %s\n", gate, hardware.lastUid);
-  if (otaRunning.load()) { showResult("OTA_IN_PROGRESS"); return; }
-  if (!backendReady.load() || WiFi.status() != WL_CONNECTED) { showResult("BACKEND_UNAVAILABLE"); return; }
-  if ((direction == parking::Gate::In ? entry : exitGate).state() != 0) { showResult("GATE_BUSY"); return; }
-  parking::AccessRequest request;
-  makeUuid(request.eventId);
-  snprintf(request.cardUid, sizeof(request.cardUid), "%s", uidText);
-  request.gate = direction; request.started = millis();
-  accessControl.setRegistered(true);
-  if (!accessControl.begin(direction, request.eventId, request.started)) { showResult("BUSY"); return; }
-  transportBusy.store(true);
-  if (xQueueSend(scanRequests, &request, 0) != pdTRUE) {
-    transportBusy.store(false); accessControl.cancel(); showResult("BUSY"); return;
-  }
-  snprintf(hardware.lastEvent, sizeof(hardware.lastEvent), "%s", request.eventId);
-  showResult("VALIDATING");
-}
+#include "include/rfid.hpp"
 
 void makeUuid(char* output) {
   uint8_t bytes[16]; esp_fill_random(bytes, sizeof(bytes));
@@ -397,6 +249,10 @@ const char* backendLabel() {
   }
 }
 
+#ifdef PARKING_MQTT_HOST
+#include "include/telemetry.hpp"
+#endif
+
 void backendTask(void*) {
   const bool configured = strlen(PARKING_DEVICE_KEY) >= 24 &&
       strcmp(PARKING_DEVICE_KEY, "COPY_DEVICE_KEY_FROM_PROJECT_ENV") &&
@@ -411,6 +267,9 @@ void backendTask(void*) {
         status == 429 ? BackendState::RateLimited : status == 409 ? BackendState::StaleBoot :
         status == 200 ? BackendState::BadResponse : BackendState::Offline);
   };
+#ifdef PARKING_MQTT_HOST
+  if (configured) telemetry::begin();
+#endif
   for (;;) {
     if (!configured) {
       backendState.store(BackendState::ConfigError); vTaskDelay(pdMS_TO_TICKS(1000)); continue;
@@ -480,49 +339,27 @@ void backendTask(void*) {
         slot["slotId"] = String("S") + String(i+1);
         slot["state"] = snapshot.slots[i] == FREE ? "FREE" : snapshot.slots[i] == OCCUPIED ? "OCCUPIED" : "UNKNOWN";
       }
+      JsonDocument answer;
+#ifdef PARKING_MQTT_HOST
+      const int status = telemetry::send(json, answer) ? 200 : 0;
+#else
       std::string body; serializeJson(json, body);
       bool sent = false;
       const auto response = parking::postJson("/api/v1/device/heartbeats", body, 1000, sent);
-      JsonDocument answer;
-      if (response.status == 200 && !deserializeJson(answer, response.body) && answer["accepted"].is<bool>() && answer["accepted"].as<bool>()) {
+      const int status = response.status == 200 && deserializeJson(answer, response.body) ? 502 : response.status;
+#endif
+      if (status == 200 && answer["accepted"].is<bool>() && answer["accepted"].as<bool>()) {
+        const char* code = answer["suggestedSlot"] | "";
+        guidance.store(strlen(code)==2 && code[0]=='S' && code[1]>='1' && code[1]<='3' ? code[1]-'1' : -1);
         heartbeatAt.store(millis()); backendState.store(BackendState::Ready); backendReady.store(true);
         for (int i = 0; i < 3; ++i) reported[i] = snapshot.slots[i];
-      } else markFailure(response.status);
+      } else markFailure(status);
     }
     vTaskDelay(pdMS_TO_TICKS(10));
   }
 }
 
-int classifyDistance(float cm) {
-  if (!std::isfinite(cm) || cm < 2.0f || cm > 400.0f) return UNKNOWN;
-  return cm >= CAR_MIN_CM && cm <= CAR_MAX_CM ? OCCUPIED : FREE;
-}
-
-void updateSlot(uint8_t index, int reading) {
-  if (reading == UNKNOWN) {
-    hardware.slots[index] = UNKNOWN;
-    candidates[index] = UNKNOWN;
-    streaks[index] = 0;
-    return;
-  }
-  if (reading != candidates[index]) {
-    candidates[index] = reading;
-    streaks[index] = 1;
-  } else if (streaks[index] < STABLE_READINGS) ++streaks[index];
-  if (streaks[index] >= STABLE_READINGS) hardware.slots[index] = reading;
-}
-
-void sampleSlot(uint8_t index) {
-  digitalWrite(TRIG_PINS[index], LOW);
-  delayMicroseconds(3);
-  digitalWrite(TRIG_PINS[index], HIGH);
-  delayMicroseconds(10);
-  digitalWrite(TRIG_PINS[index], LOW);
-  const unsigned long duration = pulseIn(ECHO_PINS[index], HIGH, ECHO_TIMEOUT_US);
-  hardware.distanceCm[index] = duration ? duration / 58.0f : -1.0f;
-  updateSlot(index, classifyDistance(hardware.distanceCm[index]));
-  hardware.updatedAtMs = millis();
-}
+#include "include/sonar.hpp"
 
 void publishSnapshot() {
   hardware.gates[0] = entry.state(); hardware.gates[1] = exitGate.state();
@@ -565,12 +402,15 @@ void refreshLcd() {
   char row[17];
   const bool recent = hardware.lastUid[0] && uint32_t(millis()-hardware.lastScanMs) < 5000;
   const char* result = hardware.lastResult;
+  const int hint = guidance.load();
   if (otaRunning.load()) snprintf(row, sizeof(row), "Dang cap nhat OTA");
   else if (recent && !strcmp(result, "VALIDATING")) snprintf(row, sizeof(row), "Dang xac thuc...");
   else if (recent && (!strcmp(result, "ENTRY_ALLOWED") || !strcmp(result, "EXIT_ALLOWED"))) snprintf(row, sizeof(row), "Cho phep %s", hardware.lastGate);
   else if (recent && !strcmp(result, "NEEDS_REVIEW")) snprintf(row, sizeof(row), "Can doi soat web");
   else if (!backendReady.load()) snprintf(row, sizeof(row), "Backend offline");
   else if (recent) snprintf(row, sizeof(row), "Tu choi %s", hardware.lastGate);
+  else if (hint >= 0 && hardware.slots[hint] == FREE && uint32_t(millis()-heartbeatAt.load()) < 5000)
+    snprintf(row, sizeof(row), "Goi y: S%d", hint+1);
   else snprintf(row, sizeof(row), "Cho trong: %d/3", freeCount(hardware));
   printRow(0, row);
   const uint32_t age = millis() - hardware.lastScanMs;
@@ -648,23 +488,7 @@ String occupancyJson(const Snapshot& state) {
   return json;
 }
 
-void maintainWifi() {
-  static bool connectedBefore = false;
-  static uint32_t lastAttempt = millis();
-  const bool connected = WiFi.status() == WL_CONNECTED;
-  if (connected && !connectedBefore) {
-    Serial.printf("Wi-Fi OK. Web: http://%s/ | OTA: http://%s/update\n",
-                  WiFi.localIP().toString().c_str(), WiFi.localIP().toString().c_str());
-  } else if (!connected && connectedBefore) {
-    backendReady.store(false); backendState.store(BackendState::Offline);
-    Serial.println("Wi-Fi lost; no new gate authorization. Existing motion continues safely.");
-  }
-  connectedBefore = connected;
-  if (!connected && uint32_t(millis() - lastAttempt) >= WIFI_RETRY_MS) {
-    lastAttempt = millis(); WiFi.reconnect();
-    Serial.println("Retrying Wi-Fi; new access requires backend authorization.");
-  }
-}
+#include "include/wifi.hpp"
 
 void setup() {
   Serial.begin(115200);

@@ -1,0 +1,6 @@
+user ESP32-01
+topic write parking/v1/ESP32-01/heartbeat
+topic read parking/v1/ESP32-01/ack
+user gateway
+topic read parking/v1/ESP32-01/heartbeat
+topic write parking/v1/ESP32-01/ack

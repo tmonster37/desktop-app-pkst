@@ -1,0 +1,8 @@
+services:
+  broker:
+    image: eclipse-mosquitto:2
+    ports: ["127.0.0.1:18883:8883"]
+    volumes:
+      - ./infra/iot/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./infra/iot/acl:/mosquitto/config/acl:ro
+      - ./.runtime/iot:/run/parking:ro

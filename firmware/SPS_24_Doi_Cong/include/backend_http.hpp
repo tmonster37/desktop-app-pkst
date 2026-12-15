@@ -16,7 +16,14 @@ inline HttpReply postJson(const char* path, const std::string& body, uint32_t bu
     sockaddr_in target{};
     target.sin_family = AF_INET;
     target.sin_port = htons(PARKING_BACKEND_PORT);
+#ifdef PARKING_SIMULATOR_DNS
+    IPAddress address;
+    if (WiFi.hostByName(PARKING_BACKEND_IP, address) != 1 ||
+        uint32_t(millis() - started) >= budgetMs) return reply;
+    target.sin_addr.s_addr = static_cast<uint32_t>(address);
+#else
     if (inet_pton(AF_INET, PARKING_BACKEND_IP, &target.sin_addr) != 1) return reply;
+#endif
     const int fd = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
     if (fd < 0) return reply;
     struct SocketGuard { int fd; ~SocketGuard() { close(fd); } } guard{fd};

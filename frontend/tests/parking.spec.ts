@@ -2,7 +2,7 @@ import { test, expect, APIRequestContext } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 const env = Object.fromEntries(
-  readFileSync(resolve(__dirname, "../../.env"), "utf8")
+  readFileSync(resolve(__dirname, process.env.E2E_BASE_URL === "https://localhost:18443" ? "../../.runtime/iot.env" : "../../.env"), "utf8")
     .split(/\r?\n/)
     .filter((l) => /^[A-Z_]+=/.test(l))
     .map((l) => {
@@ -140,12 +140,12 @@ test("public registration, USER empty state, ADMIN assignment, payment, parking 
     page.getByText("Không gian bãi đỗ", { exact: true }),
   ).toBeVisible();
   await page.screenshot({
-    path: resolve(__dirname, "../../docs/dashboard-desktop.png"),
+    path: test.info().outputPath("dashboard-desktop.png"),
     fullPage: true,
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({
-    path: resolve(__dirname, "../../docs/dashboard-mobile.png"),
+    path: test.info().outputPath("dashboard-mobile.png"),
     fullPage: true,
   });
   expect(
@@ -279,4 +279,27 @@ test("admin can export the cash-only parking report in CSV", async ({ page }) =>
   expect(csv).toContain("Tiền mặt đã ghi nhận (VND)");
   expect(csv).toContain("Thời lượng trung bình (giây)");
   expect(csv.trim().split(/\r?\n/)).toHaveLength(2);
+});
+
+test("parking map withdraws server guidance when a sensor becomes unknown", async ({page, request}) => {
+  test.skip(process.env.E2E_BASE_URL !== "https://localhost:18443", "IoT staging only");
+  await page.goto("/login");
+  await page.getByLabel("Tên đăng nhập", {exact:true}).fill(env.ADMIN_USERNAME);
+  await page.getByLabel("Mật khẩu", {exact:true}).fill(env.ADMIN_PASSWORD);
+  await page.getByRole("button", {name:"Đăng nhập", exact:true}).click();
+  await expect(page).toHaveURL(/\/dashboard/);
+  const bootId = crypto.randomUUID();
+  async function report(seq:number, state:string) {
+    const result = await request.post("/api/v1/device/heartbeats", {
+      headers: {"X-Device-Id":"ESP32-01", "X-Device-Key":env.DEVICE_KEY},
+      data: {bootId, seq, uptimeMs:seq*1000, firmwareVersion:"web-test",
+        slots:["OCCUPIED",state,"FREE"].map((value,i)=>({slotId:"S"+(i+1),state:value}))}
+    });
+    expect(result.ok()).toBeTruthy();
+  }
+  await report(1,"FREE");
+  await page.goto("/parking");
+  await expect(page.getByText("Gợi ý S2 · Chưa giữ chỗ")).toBeVisible();
+  await report(2,"UNKNOWN");
+  await expect(page.getByText("Chưa có gợi ý")).toBeVisible({timeout:7000});
 });

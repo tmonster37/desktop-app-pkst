@@ -20,7 +20,8 @@ public class RealtimeWebSocketConfig implements WebSocketConfigurer {
 
   @Override
   public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
-    registry.addHandler(realtime, "/api/v1/realtime/parking").addInterceptors(realtime);
+    registry.addHandler(realtime, "/api/v1/realtime/parking")
+        .addInterceptors(realtime).setAllowedOrigins(publicUrl);
     registry.addHandler(realtime, "/api/v1/realtime/operations")
         .addInterceptors(realtime).setAllowedOrigins(publicUrl);
   }

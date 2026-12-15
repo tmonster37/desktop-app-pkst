@@ -15,7 +15,7 @@ function makeOccupancy(overrides: Partial<Occupancy> = {}): Occupancy {
     freeCount: 2,
     unknownCount: 0,
     openSessionCount: 1,
-    admissionAvailable: true,
+    admissionAvailable: 2,
     stale: false,
     updatedAt: '2026-12-08T10:00:00Z',
     serverTime: '2026-12-08T10:00:04Z',
@@ -29,6 +29,13 @@ function makeOccupancy(overrides: Partial<Occupancy> = {}): Occupancy {
 }
 
 describe('dashboardMetrics', () => {
+  it('withdraws guidance on loss of freshness', () => {
+    const data = makeOccupancy({ suggestedSlot: 'S2' })
+    expect(occupancySnapshot(data, false).suggestedSlot).toBe('S2')
+    expect(occupancySnapshot(data, true).suggestedSlot).toBeNull()
+    expect(occupancySnapshot({ ...data, stale: true }, false).suggestedSlot).toBeNull()
+  })
+
   it('computes accurate occupancy total and rate when all slots are valid and fresh', () => {
     const metrics = occupancyMetrics(makeOccupancy())
     expect(metrics).toEqual({ total: 3, rate: 33.3 })

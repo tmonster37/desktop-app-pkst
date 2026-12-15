@@ -33,6 +33,7 @@ export function occupancySnapshot(data: Occupancy, uncertain: boolean): Occupanc
   return {
     ...data,
     freeCount: 0,
+    suggestedSlot: null,
     occupiedCount: 0,
     unknownCount: data.slots.length,
     admissionAvailable: null,

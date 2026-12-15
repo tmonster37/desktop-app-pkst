@@ -173,6 +173,10 @@ export function ParkingPage(): React.JSX.Element {
               value={metrics.rate === null ? '—' : `${percent.format(metrics.rate)}%`}
             />
           </section>
+          {!query.isError && !data.stale && !data.unknownCount && data.suggestedSlot &&
+            data.slots.some((s) => s.slotId === data.suggestedSlot && s.state === 'FREE') && (
+              <p role="status">Gợi ý đỗ xe tại <strong>{data.suggestedSlot}</strong> · Chưa giữ chỗ</p>
+            )}
           {slots.length === 0 ? (
             <Card>
               <EmptyState title="Bãi chưa có vị trí đỗ" />

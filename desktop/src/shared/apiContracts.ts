@@ -38,6 +38,7 @@ const occupancy = z.object({
   capacity: count,
   occupiedCount: count,
   freeCount: count,
+  suggestedSlot: z.enum(['S1', 'S2', 'S3']).nullish(),
   unknownCount: count,
   openSessionCount: count,
   admissionAvailable: count.nullable(),

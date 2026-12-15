@@ -191,6 +191,20 @@ class IntegrationTest {
             + " status='OPEN'");
   }
 
+  @Test
+  @org.springframework.transaction.annotation.Transactional
+  void guidanceSkipsDisabledAndExpiredTelemetry() {
+    clearParking();
+    jdbc.update("update parking_bookings set status='CANCELLED' where status in ('PENDING','CONFIRMED')");
+    jdbc.update("update parking_slots set booking_enabled=true");
+    heartbeat();
+    assertThat(parking.occupancy().get("suggestedSlot")).isEqualTo("S1");
+    jdbc.update("update parking_slots set booking_enabled=false where code='S1'");
+    assertThat(parking.occupancy().get("suggestedSlot")).isEqualTo("S2");
+    clock.now = clock.now.plusSeconds(60);
+    assertThat(parking.occupancy().get("suggestedSlot")).isNull();
+  }
+
   UUID heartbeat() {
     UUID boot = UUID.randomUUID();
     devices.heartbeat(

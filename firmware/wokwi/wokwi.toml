@@ -1,0 +1,12 @@
+[wokwi]
+version = 1
+firmware = "build/parking.bin"
+elf = "build/SPS_24_Doi_Cong.ino.elf"
+
+[[net.forward]]
+from = "localhost:18351"
+to = "target:80"
+
+[[chip]]
+name = "ir-obstacle"
+binary = "ir-obstacle.chip.wasm"

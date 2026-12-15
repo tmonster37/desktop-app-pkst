@@ -116,7 +116,8 @@ public class DeviceService {
         target.reportedAt = clock.instant();
       }
     }
-    return Util.map("accepted", accepted, "serverTime", clock.instant());
+    return Util.map("accepted", accepted, "serverTime", clock.instant(),
+        "suggestedSlot", accepted ? parking.occupancy().get("suggestedSlot") : null);
   }
 
   @Transactional
