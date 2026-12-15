@@ -1,5 +1,11 @@
 # Tiến độ và bàn giao
 
+## Bản mô phỏng Wokwi for VS Code (11-12-2026)
+
+- Thêm [bản mô phỏng Wokwi](../firmware/wokwi/README.md), sơ đồ, cấu hình, mã ESP32 và linh kiện IR để chạy với backend local.
+- Giữ cấu hình có khóa thiết bị, thông tin OTA và firmware đã build ngoài Git. Phần mô phỏng nằm trên nhánh riêng dựa vào GitHub main.
+- Build thử từ cấu hình mẫu đã tạo ELF và ảnh ESP32 hợp nhất. Sơ đồ và cấu hình khớp bản mô phỏng local. Chưa thực hiện lại lượt quét RFID từ checkout này.
+
 ## Tự làm mới phiên RFID (10-12-2026)
 
 - Web cập nhật **Lịch sử đỗ xe** và **Nhật ký quét** mỗi 3 giây khi tab hiển thị. Desktop dùng chu kỳ hoạt động trong Cài đặt cho **Phiên gửi xe** và **Lượt quét RFID**, mặc định 10 giây.
