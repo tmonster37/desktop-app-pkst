@@ -1,5 +1,15 @@
 # Tiến độ và bàn giao
 
+## Day 35.2 — Final Desktop, Backend, Web & Wokwi Acceptance + Mobile Readiness (16-12-2026)
+
+Nhánh `feature/day-35-2-final-desktop-acceptance` (từ `feature/day-27-35-iot` `38cf4a5`) hoàn tất kiểm định tổng thể Desktop, Web, Backend, PostgreSQL, MQTT và chuẩn bị sẵn sàng Day 36 Mobile:
+- **Hoàn thiện tính năng & Sửa lỗi tích hợp:**
+  - Bổ sung trang **Đặt chỗ đỗ xe** (`/bookings`, [BookingsPage.tsx](../desktop/src/renderer/src/pages/BookingsPage.tsx)) và IPC (`myBookings`, `bookingAvailability`, `createBooking`, `confirmBooking`, `cancelBooking`) cho cả `USER` và `ADMIN` trên Desktop App.
+  - Chuẩn hóa cụm dịch vụ thống nhất `parking-ui35` (`db`, `backend:18300`, `frontend`, `proxy:18443`, `broker:18883`, `gateway`), sửa xung đột `PUBLIC_URL` trong [desktop.yaml](../infra/iot/desktop.yaml) giúp WebSocket HTTPS (`wss://localhost:18443`) và Desktop HTTP (`18300`) chạy đồng thời không bị lỗi `403`, và tham số hóa `-Project` cho [restore-test.ps1](../infra/iot/restore-test.ps1).
+- **Kiểm chứng:** Backend Maven **43/43 PASS**; Firmware `wiring.mjs` + `host.ps1` **3/3 PASS** + build `parking.bin` (`896.337 B` flash, `47.132 B` RAM); IoT MQTT (`test.mjs --integration` & `e2e.mjs` WSS + `S1`) **PASS**; DB restore (`restore-test.ps1`) **PASS**; Frontend E2E (`parking.spec.ts`) **7/7 PASS**; Desktop `typecheck` + `lint -- --quiet` (`0` lỗi) + `test:api` **12/12 PASS** + `test:unit` **33/33 PASS** + `guidance.spec.ts` **PASS**; `verify_day352.mjs` (`401`/`403` RBAC, `[201, 409]` chống double booking, độ trễ API `7–126.8 ms`) **PASS**. `mock-e2e` đạt 8/9 trong lượt gộp (Test 6 đạt 1/1 ở lượt chạy riêng `15.3s`). `closeout-operator.spec.ts` thất bại do DB thử nghiệm đã có dữ liệu booking sẵn. `0` lỗi P0/P1 còn tồn tại.
+- **Đóng gói & One-Click (`1.0.1-preview.35.2`):** Đóng gói đủ NSIS Installer (`128,005,545 B`), Portable (`114,761,412 B`), `win-unpacked/MainSmartParking.exe` (`247,796,224 B`) + `SHA256SUMS.txt` tại `desktop/release/day35.2/`; chạy sống bản unpacked (`PID 24312`). Bổ sung `START-DAY-35.2.cmd`, `STOP-DAY-35.2.cmd`, `CHECK-DAY-35.2.cmd`, `OPEN-WOKWI.cmd`, `BUILD-FIRMWARE.cmd`.
+- **Kết luận & Bước tiếp:** **47/50 PASS** (`3` mục `BLOCKED`: Wokwi CLI headless thiếu `WOKWI_CLI_TOKEN`, Wokwi MQTT TLS mode và chạy riêng wrapper Portable/clean-VM). Desktop & Mô phỏng **READY** cho demo và **Day 36 Mobile App READY**. Xem [Acceptance Report](day-35.2/13-acceptance-report.md) và [Mobile API Contract](architecture/mobile-api-contract.md).
+
 ## Bản mô phỏng Wokwi for VS Code (11-12-2026)
 
 - Thêm [bản mô phỏng Wokwi](../firmware/wokwi/README.md), sơ đồ, cấu hình, mã ESP32 và linh kiện IR để chạy với backend local.

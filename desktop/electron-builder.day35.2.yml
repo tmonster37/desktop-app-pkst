@@ -1,0 +1,8 @@
+extends: ./electron-builder.yml
+appId: vn.parking.desktop.preview
+productName: MAIN Smart Parking Preview
+extraMetadata:
+  version: 1.0.1-preview.35.2
+  name: main-smart-parking-preview
+directories:
+  output: release/day35.2
