@@ -79,7 +79,17 @@ export type BackendBridge = {
 }
 
 export type ManagementResource =
-  'sessions' | 'scans' | 'cards' | 'users' | 'orders' | 'audit' | 'receipts' | 'bookings' | 'parkingReport'
+  | 'sessions'
+  | 'scans'
+  | 'cards'
+  | 'users'
+  | 'orders'
+  | 'audit'
+  | 'receipts'
+  | 'bookings'
+  | 'myBookings'
+  | 'bookingAvailability'
+  | 'parkingReport'
 export type ManagementQuery = Record<string, string | number | undefined>
 export type ManagementAction =
   | 'createCard'
@@ -92,5 +102,8 @@ export type ManagementAction =
   | 'correctSession'
   | 'parkingAssess'
   | 'parkingCash'
+  | 'createBooking'
+  | 'confirmBooking'
+  | 'cancelBooking'
   | 'updateProfile'
   | 'changePassword'

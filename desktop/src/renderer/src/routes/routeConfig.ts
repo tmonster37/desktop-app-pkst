@@ -14,6 +14,12 @@ export const routes = {
     description: 'Theo dõi vị trí đỗ và trạng thái tại bãi.',
     pending: 'Sơ đồ vị trí đỗ sẽ được bổ sung ở Day 09.'
   },
+  bookings: {
+    path: '/bookings',
+    title: 'Đặt chỗ đỗ xe',
+    description: 'Kiểm tra chỗ trống và giữ chỗ trước khi đến bãi.',
+    pending: ''
+  },
   sessions: {
     path: '/parking-sessions',
     title: 'Xe vào / ra',
@@ -96,6 +102,7 @@ export const routes = {
 
 export const featurePages = [
   routes.parking,
+  routes.bookings,
   routes.sessions,
   routes.cards,
   routes.users,

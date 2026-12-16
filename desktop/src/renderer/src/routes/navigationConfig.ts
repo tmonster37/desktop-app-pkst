@@ -1,6 +1,7 @@
 import {
   Activity,
   ArrowLeftRight,
+  CalendarCheck,
   CarFront,
   ChartNoAxesColumn,
   CreditCard,
@@ -24,6 +25,7 @@ export const navigationGroups: NavigationGroup[] = [
     items: [
       { route: routes.dashboard, icon: LayoutDashboard },
       { route: routes.parking, icon: CarFront },
+      { route: routes.bookings, icon: CalendarCheck },
       { route: routes.sessions, icon: ArrowLeftRight }
     ]
   },

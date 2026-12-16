@@ -252,9 +252,9 @@ test("customer checks availability, holds, confirms and cancels a parking reserv
     await page.getByRole("button", { name: "Giữ chỗ" }).click();
     await expect(page.getByText("Đã giữ chỗ. Xác nhận trước khi hết hạn.")).toBeVisible();
     await page.getByRole("button", { name: "Xác nhận", exact: true }).click();
-    await expect(page.getByText("Đã xác nhận", { exact: true })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "Đã xác nhận" })).toBeVisible();
     await page.getByRole("button", { name: "Hủy đặt chỗ" }).click();
-    await expect(page.getByText("Đã hủy", { exact: true })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "Đã hủy" })).toBeVisible();
     await page.goto("/admin/bookings");
     await expect(page.getByRole("heading", { name: "Không có quyền truy cập" })).toBeVisible();
   });

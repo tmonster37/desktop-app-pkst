@@ -875,16 +875,30 @@ svg {
   border-color: var(--warning-border);
 }
 
-.badge.open {
+.badge.open,
+.badge.confirmed {
   background: var(--info-bg);
   color: var(--info-text);
   border-color: var(--info-border);
+}
+
+.badge.checked_in {
+  background: var(--success-bg);
+  color: var(--success-text);
+  border-color: var(--success-border);
+}
+
+.badge.cancelled {
+  background: var(--danger-bg);
+  color: var(--danger-text);
+  border-color: var(--danger-border);
 }
 
 .badge.unknown,
 .badge.never_seen,
 .badge.not_activated,
 .badge.closed,
+.badge.completed,
 .badge.voided {
   background: var(--unknown-bg);
   color: var(--unknown-text);
@@ -904,6 +918,94 @@ svg {
 
 .panel.padded {
   padding: var(--space-6);
+  display: grid;
+  gap: var(--space-4);
+}
+
+.panel.padded > h2,
+.panel.padded > h3 {
+  margin: 0;
+}
+
+.panel.padded > p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-4);
+  align-items: end;
+}
+
+.booking-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.booking-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-input);
+  background: var(--subtle);
+  transition: border-color var(--transition), background var(--transition);
+}
+
+.booking-row:hover {
+  border-color: var(--primary);
+  background: var(--surface);
+}
+
+.booking-summary {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.booking-actions,
+.pager-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.section-divider {
+  border-top: 1px solid var(--line);
+  padding-top: var(--space-4);
+  margin-top: var(--space-2);
+  display: grid;
+  gap: var(--space-3);
+}
+
+.detail-grid {
+  display: grid;
+  gap: var(--space-2);
+  font-size: 14px;
+}
+
+.detail-grid code {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
 }
 
 .panel-heading {
@@ -1470,10 +1572,14 @@ th {
   white-space: nowrap;
 }
 
-td {
+td,
+tbody th {
   padding: 14px var(--space-5);
   border-bottom: 1px solid var(--line);
+  background: transparent;
   color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 500;
   vertical-align: middle;
 }
 

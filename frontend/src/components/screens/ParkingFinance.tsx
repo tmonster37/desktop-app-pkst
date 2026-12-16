@@ -31,20 +31,22 @@ export function ParkingFinance() {
   const endpoint = (id: string) => "/admin/parking/sessions/" + encodeURIComponent(id);
 
   return (
-    <section className="panel" aria-label="Phí gửi xe và báo cáo tiền mặt">
+    <section className="panel padded" aria-label="Phí gửi xe và báo cáo tiền mặt">
       <h2>Phí gửi xe và báo cáo tiền mặt</h2>
       <p>Số liệu theo ngày Việt Nam. Tiền mặt đã ghi nhận chỉ gồm phí gửi xe, tách riêng với gia hạn RFID.</p>
       <Form label="Áp dụng khoảng ngày" onSubmit={async (data) => {
         setRange({ from: String(data.get("from")), to: String(data.get("to")) });
       }}>
-        <Field label="Báo cáo từ ngày" name="from" type="date" defaultValue={range.from} required />
-        <Field label="Báo cáo đến ngày" name="to" type="date" defaultValue={range.to} required />
+        <div className="form-grid">
+          <Field label="Báo cáo từ ngày" name="from" type="date" defaultValue={range.from} required />
+          <Field label="Báo cáo đến ngày" name="to" type="date" defaultValue={range.to} required />
+        </div>
       </Form>
       <ErrorBox error={report.error} retry={report.refresh} />
       {report.data && !report.loading && !report.error && (
         <>
-          <p>Phiên đang hoạt động hiện tại: {report.data.activeSessionsNow}</p>
-          <div className="table-wrap">
+          <p>Phiên đang hoạt động hiện tại: <strong>{report.data.activeSessionsNow}</strong></p>
+          <div className="table-scroll">
             <table>
               <thead><tr>{columns.map((column) => <th key={column} scope="col">{column}</th>)}</tr></thead>
               <tbody>{days?.map((d) => <tr key={d.date}>
@@ -53,40 +55,54 @@ export function ParkingFinance() {
               </tr>)}</tbody>
             </table>
           </div>
-          <button type="button" className="button secondary" onClick={() =>
-            exportRowsToCsv("phi-gui-xe-" + range.from + "-" + range.to, columns, rows)}>
-            Xuất báo cáo tiền mặt CSV
-          </button>
+          <div className="pager-actions">
+            <button type="button" className="button secondary" onClick={() =>
+              exportRowsToCsv("phi-gui-xe-" + range.from + "-" + range.to, columns, rows)}>
+              Xuất báo cáo tiền mặt CSV
+            </button>
+          </div>
         </>
       )}
-      <h3>Tra cứu và ghi nhận thu phí</h3>
-      <Form label="Tính hoặc tra cứu phí" onSubmit={async (data) => {
-        setFee(null);
-        const id = String(data.get("sessionId")).trim();
-        setSessionId(id);
-        const deviceType = String(data.get("vehicleType"));
-        setFee(deviceType
-          ? await mutate<Fee>(endpoint(id) + "/fee", { vehicleType: deviceType })
-          : await api<Fee>(endpoint(id) + "/fee"));
-      }}>
-        <Field label="UUID phiên gửi xe" name="sessionId" required maxLength={36} />
-        <label htmlFor="finance-type">Loại xe khi tính phí lần đầu</label>
-        <select id="finance-type" name="vehicleType">
-          <option value="">Tra cứu phí đã tính</option>
-          <option value="CAR">Ô tô</option>
-          <option value="MOTORCYCLE">Xe máy</option>
-        </select>
-      </Form>
-      {fee && <p role="status">Phí đã tính: {vnd(fee.amountVnd)}.
-        {fee.receiptId ? " Phiếu thu " + fee.receiptId : " Chưa có phiếu thu."}</p>}
-      {fee && !fee.receiptId && fee.amountVnd !== "0" && (
-        <Form key={sessionId} label="Ghi nhận tiền mặt đã thu" onSubmit={async (data) => {
-          setFee(await mutate<Fee>(endpoint(sessionId) + "/cash", { reason: data.get("reason") }));
-          report.refresh();
+      <div className="section-divider">
+        <h3 style={{ margin: 0 }}>Tra cứu và ghi nhận thu phí</h3>
+        <Form label="Tính hoặc tra cứu phí" onSubmit={async (data) => {
+          setFee(null);
+          const id = String(data.get("sessionId")).trim();
+          setSessionId(id);
+          const deviceType = String(data.get("vehicleType"));
+          setFee(deviceType
+            ? await mutate<Fee>(endpoint(id) + "/fee", { vehicleType: deviceType })
+            : await api<Fee>(endpoint(id) + "/fee"));
         }}>
-          <Field label="Lý do hoặc đối chiếu thu tiền" name="reason" required maxLength={255} />
+          <div className="form-grid">
+            <Field label="UUID phiên gửi xe" name="sessionId" required maxLength={36} />
+            <label className="field" htmlFor="finance-type">
+              <span>Loại xe khi tính phí lần đầu</span>
+              <select id="finance-type" name="vehicleType">
+                <option value="">Tra cứu phí đã tính</option>
+                <option value="CAR">Ô tô</option>
+                <option value="MOTORCYCLE">Xe máy</option>
+              </select>
+            </label>
+          </div>
         </Form>
-      )}
+        {fee && (
+          <div className={fee.receiptId ? "notice success" : "notice info"} role="status">
+            <span>
+              Phí đã tính: <strong>{vnd(fee.amountVnd)}</strong>.
+              {fee.receiptId ? " Phiếu thu " + fee.receiptId : " Chưa có phiếu thu."}
+            </span>
+          </div>
+        )}
+        {fee && !fee.receiptId && fee.amountVnd !== "0" && (
+          <Form key={sessionId} label="Ghi nhận tiền mặt đã thu" onSubmit={async (data) => {
+            setFee(await mutate<Fee>(endpoint(sessionId) + "/cash", { reason: data.get("reason") }));
+            report.refresh();
+          }}>
+            <Field label="Lý do hoặc đối chiếu thu tiền" name="reason" required maxLength={255} />
+          </Form>
+        )}
+      </div>
     </section>
   );
 }

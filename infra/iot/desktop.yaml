@@ -1,6 +1,5 @@
 services:
   backend:
     environment:
-      PUBLIC_URL: http://127.0.0.1:18300
       COOKIE_SECURE: "false"
     ports: ["127.0.0.1:18300:8080"]

@@ -14,6 +14,7 @@ import { canAccessRoute, featurePages, routes } from './routeConfig'
 
 const DashboardPage = lazy(() => import('../pages/DashboardPage').then((module) => ({ default: module.DashboardPage })))
 const ParkingPage = lazy(() => import('../pages/parking/ParkingPage').then((module) => ({ default: module.ParkingPage })))
+const BookingsPage = lazy(() => import('../pages/BookingsPage').then((module) => ({ default: module.BookingsPage })))
 const EntryExitPage = lazy(() => import('../pages/ManagementPages').then((module) => ({ default: module.EntryExitPage })))
 const RfidPage = lazy(() => import('../pages/ManagementPages').then((module) => ({ default: module.RfidPage })))
 const UsersPage = lazy(() => import('../pages/ManagementPages').then((module) => ({ default: module.UsersPage })))
@@ -63,6 +64,8 @@ export function AppRouter({ theme }: { theme: ReturnType<typeof useTheme> }): Re
                   element={
                     route === routes.parking ? (
                       <ParkingPage />
+                    ) : route === routes.bookings ? (
+                      <BookingsPage />
                     ) : route === routes.sessions ? (
                       <EntryExitPage />
                     ) : route === routes.cards ? (

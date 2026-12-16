@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { api, date, mutate } from "@/lib/api";
 import { useResource } from "@/lib/useResource";
-import { ErrorBox, Field, Form, Heading } from "../ui/Primitives";
+import { Empty, ErrorBox, Field, Form, Heading, SkeletonRows } from "../ui/Primitives";
 
 type Slot = { id: string; code: string; available: boolean };
 type Booking = {
@@ -59,11 +59,18 @@ export function Bookings({ admin = false }: { admin?: boolean }) {
 
   return (
     <>
-      <Heading title={admin ? "Quản lý đặt chỗ" : "Đặt chỗ đỗ xe"} />
+      <Heading
+        title={admin ? "Quản lý đặt chỗ" : "Đặt chỗ đỗ xe"}
+        description={
+          admin
+            ? "Theo dõi trạng thái giữ chỗ, xác nhận và check-in tại cổng."
+            : "Kiểm tra chỗ trống theo khung giờ và giữ chỗ trước khi đến bãi."
+        }
+      />
       <ErrorBox error={error} />
-      {message && <p role="status">{message}</p>}
+      {message && <div className="notice info" role="status">{message}</div>}
       {!admin && (
-        <section className="panel">
+        <section className="panel padded">
           <Form label="Kiểm tra chỗ trống" onSubmit={async (data) => {
             setWindow(null);
             setMessage("");
@@ -74,77 +81,136 @@ export function Bookings({ admin = false }: { admin?: boolean }) {
             setSlots(next);
             setWindow({ startAt, endAt });
           }}>
-            <p>Bãi MAIN. Nhập theo giờ địa phương của thiết bị.</p>
-            <Field label="Bắt đầu" name="startAt" type="datetime-local" required />
-            <Field label="Kết thúc" name="endAt" type="datetime-local" required />
+            <p style={{ margin: 0, color: "var(--muted)" }}>
+              Bãi MAIN. Nhập theo giờ địa phương của thiết bị.
+            </p>
+            <div className="form-grid">
+              <Field label="Bắt đầu" name="startAt" type="datetime-local" required />
+              <Field label="Kết thúc" name="endAt" type="datetime-local" required />
+            </div>
           </Form>
           {window && slots.some((slot) => slot.available) && (
-            <Form label="Giữ chỗ" onSubmit={async (data) => {
-              requestKey.current ||= crypto.randomUUID();
-              const booking = await mutate<Booking>("/bookings", {
-                ...window,
-                slotId: data.get("slotId"),
-                vehicleType: data.get("vehicleType"),
-                requestKey: requestKey.current,
-              });
-              requestKey.current = "";
-              setDetails(booking);
-              setWindow(null);
-              setMessage("Đã giữ chỗ. Xác nhận trước khi hết hạn.");
-              setPage(0);
-              list.refresh();
-            }}>
-              <label><span id="booking-slotId-label">Vị trí</span>
-                <select name="slotId" aria-labelledby="booking-slotId-label" required>
-                  {slots.filter((slot) => slot.available).map((slot) =>
-                    <option key={slot.id} value={slot.id}>{slot.code}</option>)}
-                </select>
-              </label>
-              <label><span id="booking-vehicleType-label">Loại xe</span>
-                <select name="vehicleType" aria-labelledby="booking-vehicleType-label">
-                  <option value="CAR">Ô tô</option>
-                  <option value="MOTORCYCLE">Xe máy</option>
-                </select>
-              </label>
-            </Form>
+            <div className="section-divider">
+              <Form label="Giữ chỗ" onSubmit={async (data) => {
+                requestKey.current ||= crypto.randomUUID();
+                const booking = await mutate<Booking>("/bookings", {
+                  ...window,
+                  slotId: data.get("slotId"),
+                  vehicleType: data.get("vehicleType"),
+                  requestKey: requestKey.current,
+                });
+                requestKey.current = "";
+                setDetails(booking);
+                setWindow(null);
+                setMessage("Đã giữ chỗ. Xác nhận trước khi hết hạn.");
+                setPage(0);
+                list.refresh();
+              }}>
+                <div className="form-grid">
+                  <label className="field">
+                    <span id="booking-slotId-label">Vị trí</span>
+                    <select name="slotId" aria-labelledby="booking-slotId-label" required>
+                      {slots.filter((slot) => slot.available).map((slot) =>
+                        <option key={slot.id} value={slot.id}>{slot.code}</option>)}
+                    </select>
+                  </label>
+                  <label className="field">
+                    <span id="booking-vehicleType-label">Loại xe</span>
+                    <select name="vehicleType" aria-labelledby="booking-vehicleType-label">
+                      <option value="CAR">Ô tô</option>
+                      <option value="MOTORCYCLE">Xe máy</option>
+                    </select>
+                  </label>
+                </div>
+              </Form>
+            </div>
           )}
-          {window && !slots.some((slot) => slot.available) && <p>Hết chỗ trong khoảng đã chọn.</p>}
+          {window && !slots.some((slot) => slot.available) && (
+            <div className="notice warning" role="status">Hết chỗ trong khoảng đã chọn.</div>
+          )}
         </section>
       )}
-      <section className="panel">
+      <section className="panel padded">
         <h2>{admin ? "Danh sách đặt chỗ" : "Đặt chỗ của tôi"}</h2>
         <ErrorBox error={list.error} retry={list.refresh} />
-        {list.loading && <p role="status">Đang tải đặt chỗ…</p>}
-        {list.data?.items.length === 0 && <p>Không có đặt chỗ.</p>}
-        <ul>
-          {list.data?.items.map((booking) => (
-            <li key={booking.id}>
-              <button type="button" onClick={() => setDetails(booking)}>
-                {date(booking.startAt)} · {labels[booking.status]}
-              </button>{" "}
-              {booking.status === "PENDING" && (
-                <button type="button" disabled={pending} onClick={() => void change(booking.id, "confirm")}>
-                  Xác nhận
+        {list.loading && <SkeletonRows rows={3} />}
+        {list.data?.items.length === 0 && <Empty>Không có đặt chỗ.</Empty>}
+        {list.data && list.data.items.length > 0 && (
+          <ul className="booking-list">
+            {list.data.items.map((booking) => (
+              <li key={booking.id} className="booking-row">
+                <button
+                  type="button"
+                  className="booking-summary"
+                  onClick={() => setDetails(booking)}
+                >
+                  <span>{date(booking.startAt)}</span>
+                  <span className={"badge " + booking.status.toLowerCase()}>
+                    {labels[booking.status]}
+                  </span>
                 </button>
-              )}{" "}
-              {(booking.status === "PENDING" || booking.status === "CONFIRMED") && (
-                <button type="button" disabled={pending} onClick={() => void change(booking.id, "cancel")}>
-                  Hủy đặt chỗ
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-        <button type="button" disabled={page === 0} onClick={() => setPage(page - 1)}>Trang trước</button>{" "}
-        <button type="button" disabled={(list.data?.items.length ?? 0) < 20}
-          onClick={() => setPage(page + 1)}>Trang sau</button>
+                <div className="booking-actions">
+                  {booking.status === "PENDING" && (
+                    <button
+                      type="button"
+                      className="button primary sm"
+                      disabled={pending}
+                      onClick={() => void change(booking.id, "confirm")}
+                    >
+                      Xác nhận
+                    </button>
+                  )}
+                  {(booking.status === "PENDING" || booking.status === "CONFIRMED") && (
+                    <button
+                      type="button"
+                      className="button secondary sm"
+                      disabled={pending}
+                      onClick={() => void change(booking.id, "cancel")}
+                    >
+                      Hủy đặt chỗ
+                    </button>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="pager-actions">
+          <button
+            type="button"
+            className="button secondary sm"
+            disabled={page === 0}
+            onClick={() => setPage(page - 1)}
+          >
+            Trang trước
+          </button>
+          <button
+            type="button"
+            className="button secondary sm"
+            disabled={(list.data?.items.length ?? 0) < 20}
+            onClick={() => setPage(page + 1)}
+          >
+            Trang sau
+          </button>
+        </div>
       </section>
       {details && (
-        <section className="panel">
+        <section className="panel padded">
           <h2>Chi tiết đặt chỗ</h2>
-          <p>Mã đặt chỗ {details.id}</p>
-          <p>{date(details.startAt)} – {date(details.endAt)}</p>
-          <p>{labels[details.status]} · Hạn {date(details.expiresAt)}</p>
+          <div className="detail-grid">
+            <div>
+              Mã đặt chỗ: <code>{details.id}</code>
+            </div>
+            <div>
+              Khung giờ: {date(details.startAt)} – {date(details.endAt)}
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+              <span className={"badge " + details.status.toLowerCase()}>
+                {labels[details.status]}
+              </span>
+              <span style={{ color: "var(--muted)" }}>Hạn: {date(details.expiresAt)}</span>
+            </div>
+          </div>
         </section>
       )}
     </>

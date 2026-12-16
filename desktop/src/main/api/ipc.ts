@@ -20,10 +20,24 @@ import { readServerSettings, writeServerSettings } from './serverSettings'
 import { createLogin } from './login'
 import { connectParkingRealtime } from './realtime'
 
-const bookingPage = z.object({ items: z.array(z.object({
-  id: z.guid(), startAt: z.string(), endAt: z.string(),
+const bookingItemSchema = z.object({
+  id: z.guid(),
+  ownerId: z.guid().optional(),
+  slotId: z.guid().optional(),
+  vehicleType: z.string().optional(),
+  startAt: z.string(),
+  endAt: z.string(),
+  expiresAt: z.string().nullable().optional(),
   status: z.enum(['PENDING', 'CONFIRMED', 'CANCELLED', 'EXPIRED', 'CHECKED_IN', 'COMPLETED'])
-})) })
+})
+const bookingPage = z.object({ items: z.array(bookingItemSchema) })
+const bookingAvailabilitySchema = z.array(
+  z.object({
+    id: z.guid(),
+    code: z.string(),
+    available: z.boolean()
+  })
+)
 const cashReport = z.object({ days: z.array(z.object({
   date: z.string(), entries: z.number().int().nonnegative(), exits: z.number().int().nonnegative(),
   cashRevenueVnd: z.string().regex(/^\d+$/)
@@ -34,6 +48,8 @@ const parkingFee = z.object({
 
 const resourcePaths = {
   bookings: '/admin/bookings',
+  myBookings: '/bookings/me',
+  bookingAvailability: '/parking/availability',
   parkingReport: '/admin/reports/parking',
   sessions: '/parking/sessions',
   scans: '/admin/access-events',
@@ -45,6 +61,8 @@ const resourcePaths = {
 } as const
 const resourceSchemas = {
   bookings: bookingPage,
+  myBookings: bookingPage,
+  bookingAvailability: bookingAvailabilitySchema,
   parkingReport: cashReport,
   sessions: backendSchemas.parkingSessions,
   scans: backendSchemas.scanLogs,
@@ -56,6 +74,8 @@ const resourceSchemas = {
 } as const
 const queryKeys = {
   bookings: ['page', 'size'],
+  myBookings: ['page', 'size'],
+  bookingAvailability: ['lot', 'startAt', 'endAt'],
   parkingReport: ['from', 'to'],
   sessions: ['page', 'size', 'cardId', 'status', 'from', 'to', 'sort'],
   scans: ['page', 'size', 'uid', 'gate', 'decision', 'from', 'to', 'sort'],
@@ -106,6 +126,13 @@ const correctSession = z.strictObject({
   action: z.enum(['CLOSE', 'VOID_ENTRY', 'REOPEN']),
   reason: z.string().trim().min(10).max(500)
 })
+const createBooking = z.strictObject({
+  slotId: identifier,
+  vehicleType: z.enum(['CAR', 'MOTORCYCLE']),
+  startAt: z.string().min(10).max(64),
+  endAt: z.string().min(10).max(64),
+  requestKey: identifier
+})
 const updateProfile = z.strictObject({
   fullName: z.string().trim().min(1).max(100),
   phone: z.string().trim().max(20).nullable()
@@ -138,6 +165,9 @@ const writeSchemas: Record<ManagementAction, z.ZodType> = {
   correctSession,
   parkingAssess: z.strictObject({ id: identifier, vehicleType: z.enum(['CAR', 'MOTORCYCLE']) }),
   parkingCash: z.strictObject({ id: identifier, reason: z.string().trim().min(1).max(255) }),
+  createBooking,
+  confirmBooking: z.strictObject({ id: identifier }),
+  cancelBooking: z.strictObject({ id: identifier }),
   updateProfile,
   changePassword
 }
@@ -218,6 +248,33 @@ function buildWriteRequest(
       return {
         path: `/admin/parking/sessions/${value.id}/cash`,
         method: 'POST', body: { reason: value.reason }, responseSchema: parkingFee
+      }
+    case 'createBooking':
+      return {
+        path: '/bookings',
+        method: 'POST',
+        body: {
+          slotId: value.slotId,
+          vehicleType: value.vehicleType,
+          startAt: value.startAt,
+          endAt: value.endAt,
+          requestKey: value.requestKey
+        },
+        responseSchema: bookingItemSchema
+      }
+    case 'confirmBooking':
+      return {
+        path: `/bookings/${value.id}/confirm`,
+        method: 'POST',
+        body: {},
+        responseSchema: bookingItemSchema
+      }
+    case 'cancelBooking':
+      return {
+        path: `/bookings/${value.id}/cancel`,
+        method: 'POST',
+        body: {},
+        responseSchema: bookingItemSchema
       }
     case 'correctSession':
       return {
