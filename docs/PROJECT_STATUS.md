@@ -1,5 +1,12 @@
 # Tiến độ và bàn giao
 
+## Desktop Windows 1.0.0 (19-12-2026)
+
+- Đã công bố [GitHub prerelease `desktop-v1.0.0`](https://github.com/tmonster37/desktop-app-pkst/releases/tag/desktop-v1.0.0) từ commit `608d491`. Release có bộ cài NSIS, bản Portable cho Windows x64, `SHA256SUMS.txt` và `BUILD-INFO.json`. GitHub trả về SHA-256 trùng với cả bốn tệp local.
+- Đã cập nhật [manifest Desktop](../desktop/package.json), [lockfile](../desktop/package-lock.json) và [ghi chú phát hành](../desktop/RELEASE-NOTES.md). Audit toàn bộ đạt ngưỡng High với 0 High/Critical và 13 Moderate. Xem [quyết định về phụ thuộc đóng gói](DECISIONS.md#desktop-windows-100).
+- Windows Node 24.24.0: lint, typecheck, build, API 12/12 và unit 33/33 đạt. Playwright mock đạt 8/9 ở lượt chạy gộp. Ca khôi phục kết nối timeout ở lượt gộp và đạt khi chạy riêng. Kiểm tra ASAR, phiên bản PE, màn hình đăng nhập của bản unpacked và khởi chạy Portable đều đạt.
+- Cả hai `.exe` chưa ký Authenticode. Trước bản ổn định, cần thử cài mới, nâng cấp và gỡ bộ cài trong Windows sạch, kiểm tra ký số, và nghiệm thu đăng nhập với máy chủ triển khai.
+
 ## Day 36 — Chuẩn bị APK Bubblewrap (16-12-2026)
 
 - Thêm [script build APK](../scripts/build-android.ps1) và [quy trình Android TWA](ANDROID_TWA.md). Script kiểm tra manifest trên HTTPS, ghim Bubblewrap `1.28.1` và lưu dự án cùng APK trong `.runtime/android-twa/`.
