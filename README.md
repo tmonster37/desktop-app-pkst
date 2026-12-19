@@ -10,6 +10,8 @@ Tài liệu cho người phát triển gồm [hướng dẫn agent](AGENTS.md), 
 
 ### Website
 
+Trên điện thoại, mở Web qua HTTPS để cài MAIN Parking vào màn hình chính. Xem [cách cài và kiểm thử PWA](docs/MOBILE_PWA.md).
+
 <table>
   <tr>
     <td align="center" valign="top"><strong>Desktop</strong><br><img src="docs/dashboard-desktop.png" alt="Dashboard MAIN Smart Parking trên desktop" width="680"></td>

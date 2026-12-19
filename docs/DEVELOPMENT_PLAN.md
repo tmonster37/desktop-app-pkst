@@ -23,3 +23,9 @@ Các “Day” là mốc công việc, không cam kết mỗi mốc hoàn tất 
 - Day 12 chỉ xong khi chức năng được chọn gọi endpoint hiện có trên backend thật. Bridge đã có query động cho các màn Day 10–11 và bốn mutation Day 10, nhưng cần kiểm tích hợp thật và rà chức năng chưa nối.
 - Báo cáo toàn kỳ, export server, quản trị thiết bị và cấu hình hệ thống là đề xuất backend trong FEATURE_MAPPING, chưa được tự sửa.
 - Day 16–17 phụ thuộc phần cứng, môi trường thử và quyền phân phối; thiếu bằng chứng thì giữ mốc mở.
+
+## Day 36 — Mobile PWA
+
+Nghiệm thu bản Web có thể cài trên Chrome Android và Safari iPhone qua HTTPS. Kiểm tra màn hình chính, phiên đăng nhập, trạng thái bãi xe, đặt chỗ và phục hồi sau khi mất mạng. Xem [hướng dẫn PWA](MOBILE_PWA.md).
+
+Bản cài Android dùng Bubblewrap. Sau khi có origin HTTPS, build APK ký, xuất bản Digital Asset Links và kiểm tra TWA trên điện thoại. Xem [quy trình Android](ANDROID_TWA.md).
