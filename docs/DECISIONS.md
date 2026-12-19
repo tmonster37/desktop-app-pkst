@@ -1,5 +1,11 @@
 # Quyết định kỹ thuật
 
+## Day 36 — PWA cho mobile
+
+Đóng gói Web Next.js hiện tại dưới dạng PWA cùng origin để dùng chung UI responsive, phiên đăng nhập và `/api/v1`. Service worker chỉ lưu trang thông báo mất kết nối. Xem [phạm vi và cách cài PWA](MOBILE_PWA.md).
+
+Gói cài Android dùng Bubblewrap và Trusted Web Activity trên cùng origin HTTPS. Xác minh liên kết APK với tên miền bằng Digital Asset Links theo [quy trình build Android](ANDROID_TWA.md).
+
 ## ADR 014 — Day 14 Native Windows Features & Data Export (08-12-2026)
 
 **Đã áp dụng:** Triển khai đầy đủ tính năng native Windows trực tiếp bằng Electron 44 APIs sẵn có (không thêm runtime dependency mới): `app.requestSingleInstanceLock()`, `Tray` (menu bám theo role/session), `Notification` (cooldown + deduplication theo chuyển trạng thái), `dialog.showSaveDialog` CSV Export (UTF-8 BOM, chống formula injection), khôi phục vị trí/kích thước cửa sổ đa màn hình (`validateWindowBounds`), `ApplicationLogger` xoay vòng 1 MB kèm redaction và phím tắt nội bộ (`Ctrl+1..5`, `Ctrl+R/F/E/,`). `backgroundMonitoring` mặc định tắt và chỉ làm chậm tần suất polling hiện tại của Renderer khi cửa sổ ẩn (`>= 15.000 ms`), dừng ngay trên `401/403`/đăng xuất/thoát. Excel XLSX chưa triển khai (**OPTIONAL / NOT STARTED**). Giữ nguyên `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true` và Zod validation trên mọi kênh IPC `native:*`.

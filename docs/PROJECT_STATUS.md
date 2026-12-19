@@ -1,5 +1,17 @@
 # Tiến độ và bàn giao
 
+## Day 36 — Chuẩn bị APK Bubblewrap (16-12-2026)
+
+- Thêm [script build APK](../scripts/build-android.ps1) và [quy trình Android TWA](ANDROID_TWA.md). Script kiểm tra manifest trên HTTPS, ghim Bubblewrap `1.28.1` và lưu dự án cùng APK trong `.runtime/android-twa/`.
+- Đã kiểm tra từ chối URL sai và chạy fixture PowerShell cho khởi tạo, build, tái sử dụng project và từ chối đổi tên miền. CLI Bubblewrap đã tải và khởi động tới bước yêu cầu cài JDK. Fixture dùng thay thế cho HTTP và Bubblewrap, chưa tạo APK Android thực.
+- Chưa có origin HTTPS triển khai MAIN Parking. Cần địa chỉ này và môi trường JDK 17/Android SDK của Bubblewrap để ký APK, phục vụ `assetlinks.json` và kiểm thử trên Android.
+
+## Day 36 — Mobile PWA (16-12-2026)
+
+- Nhánh `feature/day-36-mobile-pwa` bổ sung [manifest](../frontend/src/app/manifest.ts), biểu tượng cài đặt, [service worker](../frontend/public/sw.js) và [trang mất kết nối](../frontend/public/offline.html) cho Web Next.js. Dockerfile và `prepare-standalone.mjs` sao chép `public/` vào bản chạy standalone.
+- `npm run build` và `npm run typecheck` đạt. Playwright Chromium trên bản standalone đạt 3/3 lượt cho [ca PWA](../frontend/tests/pwa.spec.ts), gồm manifest, kích thước biểu tượng, Cache Storage, chuyển trang lúc mất mạng, yêu cầu API và nút thử lại. Chrome trên hồ sơ trình duyệt thường trả về danh sách lỗi cài đặt rỗng.
+- Còn nghiệm thu cài đặt và chạy luồng đăng nhập, đặt chỗ với backend thử nghiệm trên Android và iPhone qua HTTPS. Checkout hiện thiếu `.env` và chứng chỉ HTTPS của môi trường thử. Dockerfile đã được cập nhật, còn kiểm chứng bản Docker chạy thực tế. Xem [hướng dẫn cài và kiểm thử](MOBILE_PWA.md).
+
 ## Day 35.2 — Final Desktop, Backend, Web & Wokwi Acceptance + Mobile Readiness (16-12-2026)
 
 Nhánh `feature/day-35-2-final-desktop-acceptance` (từ `feature/day-27-35-iot` `38cf4a5`) hoàn tất kiểm định tổng thể Desktop, Web, Backend, PostgreSQL, MQTT và chuẩn bị sẵn sàng Day 36 Mobile:

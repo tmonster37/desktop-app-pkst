@@ -1,6 +1,6 @@
 # Mobile API Contract — MAIN Smart Parking (`/api/v1`)
 
-> Canonical contract for Day 36 Mobile Client (Expo / React Native TypeScript), backed directly by `vn.parking` Spring Boot 3.5.16.
+> API contract for mobile clients, backed by `vn.parking` Spring Boot 3.5.16. The Day 36 [Next.js PWA](../MOBILE_PWA.md) uses relative `/api/v1` requests through the Web origin. Direct backend URLs below are reference values for API testing.
 
 ## 1. Base URLs by Environment
 | Environment | HTTP/HTTPS Base URL | WebSocket Base URL | Notes |
