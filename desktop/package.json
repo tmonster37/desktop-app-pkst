@@ -34,6 +34,14 @@
     "zod": "^4.6.7",
     "zustand": "^5.1.0"
   },
+  "overrides": {
+    "app-builder-lib": {
+      "tar": "^8.1.10"
+    },
+    "@electron/rebuild": {
+      "node-gyp": "^13.2.0"
+    }
+  },
   "devDependencies": {
     "@electron-toolkit/eslint-config-prettier": "^3.0.1",
     "@electron-toolkit/eslint-config-ts": "^4.0.0",

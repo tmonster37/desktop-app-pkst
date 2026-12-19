@@ -48,3 +48,7 @@ Phí được tính từ biểu giá có hiệu lực tại giờ vào và lưu 
 ## Day 27–35
 
 MQTT tùy chọn chỉ thay đường gửi heartbeat. Gateway ánh xạ ACL vào định danh cố định. Spring giữ quyền quyết định, kiểm tra boot và seq. REST vẫn xử lý RFID. Không dùng IR một điểm để đóng phiên hay xác nhận passage. [Hợp đồng](day-35/operations.md).
+
+## Desktop Windows 1.0.0
+
+Giữ Electron Builder 26, giới hạn override `tar` 8 ở `app-builder-lib` và dùng `node-gyp` 13 cho `@electron/rebuild` để hai đường đóng gói đều dùng `tar` đã vá. CI giữ ngưỡng audit High hiện có. Bản Windows x64 được chuẩn bị dưới dạng prerelease vì bộ cài chưa ký Authenticode. Chủ dự án đã xác nhận quyền phân phối công khai. [Cấu hình Desktop](../desktop/package.json) · [Cảnh báo tar](https://github.com/advisories/GHSA-343g-5v7x-x325).
