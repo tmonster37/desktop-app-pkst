@@ -3,6 +3,7 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
+ARG API_INTERNAL_URL
 RUN npm run build
 FROM node:24.14.0-alpine
 WORKDIR /app
