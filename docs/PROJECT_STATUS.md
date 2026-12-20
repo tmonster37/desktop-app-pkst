@@ -2,9 +2,13 @@
 
 ## Demo trên Render và Neon
 
+- Đã triển khai commit `d17cdc7` từ nhánh `deploy/render-neon` qua [Blueprint main-smart-parking](https://dashboard.render.com/blueprint/exs-dcjv89ks728c739ncdm0). Cả hai dịch vụ Docker Free phản hồi HTTPS. [Web](https://main-parking-web.onrender.com) trả trang chủ HTTP 200, chuyển tiếp CSRF đến [API](https://main-parking-api.onrender.com), đăng nhập quản trị thành công và trả `ADMIN` từ `/api/v1/me`. WebSocket `/api/v1/realtime/operations` nhận heartbeat qua phiên đăng nhập, sau đó phiên kiểm tra đăng xuất với HTTP 204. Mật khẩu quản trị demo nằm trong `.runtime/render-admin.env`, được Git bỏ qua.
+- Dùng cấu hình cục bộ `.runtime/neon-render.env` để kết nối trực tiếp tới database `neondb` trên nhánh mặc định `production` của dự án Neon demo. `psql` xác nhận TLS 1.3. Sau khi 43 kiểm thử Maven đạt trên PostgreSQL cục bộ, Spring Boot áp dụng [Flyway V1–V5](../backend/src/main/resources/db/migration) lên schema `public` trống trên Neon. Lịch sử Flyway có đủ 5 phiên bản thành công và `public` có 18 bảng ứng dụng cùng bảng lịch sử Flyway. Backend chạy kiểm tra cục bộ với Neon trả `/actuator/health` với trạng thái `UP` và `/api/v1/auth/csrf` với HTTP 200.
+- Thiết lập Neon cho Codex cấp người dùng theo [hướng dẫn Neon](https://neon.com/prompts/agent-setup.md). Đã xác minh phiên đăng nhập bằng Neon CLI 9.22.2, plugin 3.1.5 được bật trong hồ sơ Codex đang dùng, có đủ 7 skill và trỏ tới MCP chính thức. Tiếp theo, mở phiên Codex mới để nạp plugin và xác thực MCP qua OAuth nếu được yêu cầu.
+- Đã liên kết Neon CLI với project `raspy-pine-74742409` và nhánh Neon mặc định. CLI lưu biến kết nối trong `.env`, cài skill `neon-postgres` và cấu hình MCP OAuth giới hạn theo project cho Codex. Kiểm tra JDBC kết nối trực tiếp qua TLS với `SELECT 1` đạt. Các biến JDBC dùng cho Render nằm trong `.runtime/neon-render.env`, được Git bỏ qua.
 - Chuẩn bị [Render Blueprint](../render.yaml), [tham số build frontend](../frontend/Dockerfile) và [hướng dẫn triển khai](RENDER_DEPLOY.md) trên nhánh `deploy/render-neon`.
 - `npm run build` đạt trên Windows với URL API giả lập. Đã kiểm tra manifest rewrite, YAML Blueprint và `docker compose config --quiet`. Next.js standalone chuyển tiếp thành công REST, cookie phiên và WebSocket đến API giả lập.
-- Chưa xác minh build Docker và dịch vụ trên cloud. Docker Engine chưa chạy tại máy kiểm tra và phiên điều khiển trình duyệt chưa truy cập được dashboard. Tiếp theo cần tạo Neon, áp dụng Blueprint trong Render và kiểm tra đăng nhập, REST và WebSocket trên URL HTTPS được cấp.
+- Bản triển khai hiện dùng mock payment theo Blueprint. Kiểm thử payOS thật hoặc thiết bị trên môi trường Render là bước riêng theo [hướng dẫn triển khai](RENDER_DEPLOY.md).
 
 ## Day 36 — Chuẩn bị APK Bubblewrap (16-12-2026)
 
@@ -16,7 +20,7 @@
 
 - Nhánh `feature/day-36-mobile-pwa` bổ sung [manifest](../frontend/src/app/manifest.ts), biểu tượng cài đặt, [service worker](../frontend/public/sw.js) và [trang mất kết nối](../frontend/public/offline.html) cho Web Next.js. Dockerfile và `prepare-standalone.mjs` sao chép `public/` vào bản chạy standalone.
 - `npm run build` và `npm run typecheck` đạt. Playwright Chromium trên bản standalone đạt 3/3 lượt cho [ca PWA](../frontend/tests/pwa.spec.ts), gồm manifest, kích thước biểu tượng, Cache Storage, chuyển trang lúc mất mạng, yêu cầu API và nút thử lại. Chrome trên hồ sơ trình duyệt thường trả về danh sách lỗi cài đặt rỗng.
-- Còn nghiệm thu cài đặt và chạy luồng đăng nhập, đặt chỗ với backend thử nghiệm trên Android và iPhone qua HTTPS. Checkout hiện thiếu `.env` và chứng chỉ HTTPS của môi trường thử. Dockerfile đã được cập nhật, còn kiểm chứng bản Docker chạy thực tế. Xem [hướng dẫn cài và kiểm thử](MOBILE_PWA.md).
+- Bản Web Docker trên Render đã sẵn sàng để cài PWA qua [URL HTTPS](https://main-parking-web.onrender.com). Playwright Chromium mô phỏng điện thoại chạy đạt ca PWA, gồm manifest ở chế độ `standalone`, biểu tượng 192/512 px, service worker và phục hồi sau khi có mạng lại. Chrome với hồ sơ thường báo 0 lỗi cài đặt và URL trả đúng Apple touch icon 180 px. Còn nghiệm thu thao tác cài, đăng nhập và đặt chỗ trên Android và iPhone thật. Xem [hướng dẫn cài và kiểm thử](MOBILE_PWA.md).
 
 ## Day 35.2 — Final Desktop, Backend, Web & Wokwi Acceptance + Mobile Readiness (16-12-2026)
 

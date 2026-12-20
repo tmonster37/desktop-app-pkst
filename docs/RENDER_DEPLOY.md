@@ -2,7 +2,7 @@
 
 [Render Blueprint](../render.yaml) tạo hai Docker Web Service Free ở Singapore. Next.js chuyển tiếp `/api/*` đến URL HTTPS của Spring Boot. Spring Boot kết nối PostgreSQL tại Neon và chạy Flyway khi khởi động. Xem [Render Blueprints](https://render.com/docs/blueprint-spec) và [gói Neon Free](https://neon.com/docs/introduction/plans).
 
-1. Tạo một project Neon Free ở Singapore nếu còn khả dụng. Lấy thông tin **Direct connection** từ hộp thoại **Connect** của Neon.
+1. Dùng project Neon đã liên kết hoặc tạo project Neon Free ở Singapore nếu còn khả dụng. Lấy thông tin **Direct connection** từ hộp thoại **Connect** của Neon. Nếu đã kiểm tra JDBC trên máy này, dùng các biến Render trong `.runtime/neon-render.env`. Git bỏ qua tệp đó.
 2. Trong Render, tạo **Blueprint** từ repository GitHub và chọn nhánh chứa `render.yaml`. Điền các biến sau trong màn hình cấu hình. Với tên service mặc định, thử `https://main-parking-api.onrender.com` và `https://main-parking-web.onrender.com`, rồi đối chiếu tên miền Render cấp sau khi tạo.
 
 | Service | Biến | Giá trị |
