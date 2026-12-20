@@ -6,12 +6,13 @@ PWA dùng các màn hình responsive của Next.js, gồm đăng nhập, theo d�
 
 ## Cài lên màn hình chính
 
-1. Mở địa chỉ HTTPS của Web trên điện thoại. Với môi trường LAN, điện thoại cần truy cập được máy chủ và tin cậy chứng chỉ khớp địa chỉ đang mở. Cổng HTTP `3000` qua IP LAN dùng để mở Web thông thường.
-2. Trên Android, mở menu Chrome và chọn **Cài đặt ứng dụng** hoặc **Thêm vào màn hình chính** tùy phiên bản. Trên iPhone, chọn **Chia sẻ → Thêm vào MH chính** trong Safari.
-3. Mở **MAIN Parking** từ màn hình chính và đăng nhập nếu được yêu cầu. [Hướng dẫn cài PWA theo trình duyệt](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Installing).
+1. Mở [MAIN Parking trên Render](https://main-parking-web.onrender.com) bằng trình duyệt trên điện thoại.
+2. Trên Android, mở menu **⋮** của Chrome, chọn **Cài đặt ứng dụng** hoặc **Thêm vào màn hình chính**, rồi xác nhận **Cài đặt** nếu được hỏi. [Hướng dẫn Chrome trên Android](https://support.google.com/chrome/answer/9658361?co=GENIE.Platform%3DAndroid).
+3. Trên iPhone, trong Safari chọn **Chia sẻ → Thêm vào MH chính**. Bật **Mở dưới dạng ứng dụng web** nếu tùy chọn này xuất hiện, rồi bấm **Thêm**. [Hướng dẫn Safari trên iPhone](https://support.apple.com/guide/iphone/bookmark-a-website-iph42ab2f3a7/ios).
+4. Mở **MAIN Parking** từ màn hình chính và đăng nhập.
 
 ## Mất kết nối và kiểm thử
 
 Sau lần mở trực tuyến và kích hoạt service worker, điều hướng hoặc tải lại khi mất kết nối sẽ hiển thị trang **Không thể kết nối**. Bấm **Thử lại** khi mạng đã phục hồi. Cache Storage của PWA chỉ chứa [trang mất kết nối](../frontend/public/offline.html). Đặt chỗ, thanh toán và dữ liệu tài khoản cần kết nối tới máy chủ.
 
-Chạy `npm run build` rồi `npm run start` trong `frontend/` để thử trên localhost. Kiểm tra bằng `npm run test:e2e -- pwa.spec.ts` khi Web đang nghe ở cổng `3000`. Có thể đặt `E2E_BASE_URL` tới bản build ở địa chỉ loopback khác. Sau đó kiểm tra thao tác cài, mở ứng dụng, đăng nhập và đặt chỗ trên Chrome Android và Safari iPhone qua cùng URL HTTPS.
+Chạy `npm run build` rồi `npm run start` trong `frontend/` để thử trên localhost. Kiểm tra bằng `npm run test:e2e -- pwa.spec.ts` khi Web đang nghe ở cổng `3000`. Đặt `E2E_BASE_URL=https://main-parking-web.onrender.com` để chạy cùng ca kiểm thử trên Render. Sau đó kiểm tra thao tác cài, mở ứng dụng, đăng nhập và đặt chỗ trên Chrome Android và Safari iPhone qua cùng URL HTTPS.

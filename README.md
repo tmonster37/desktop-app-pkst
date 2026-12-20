@@ -89,6 +89,10 @@ docker compose up --build -d
 
 Mở `http://localhost:3000`. Xem log bằng `docker compose logs -f backend`; `docker compose down` dừng stack và giữ lại volume dữ liệu.
 
+### Triển khai bản demo trên cloud
+
+Xem [hướng dẫn Render và Neon](docs/RENDER_DEPLOY.md) cho Web, API và PostgreSQL.
+
 ### Mô phỏng trên Wokwi for VS Code
 
 Xem [sơ đồ, cấu hình và hướng dẫn kết nối backend local](firmware/wokwi/README.md).

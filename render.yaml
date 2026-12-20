@@ -1,0 +1,40 @@
+services:
+  - type: web
+    name: main-parking-api
+    runtime: docker
+    plan: free
+    region: singapore
+    rootDir: backend
+    envVars:
+      - key: PORT
+        value: '8080'
+      - key: SPRING_PROFILES_ACTIVE
+        value: dev
+      - key: PAYMENT_MODE
+        value: mock
+      - key: COOKIE_SECURE
+        value: 'true'
+      - key: PUBLIC_URL
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: ADMIN_USERNAME
+        value: admin
+      - key: ADMIN_PASSWORD
+        sync: false
+
+  - type: web
+    name: main-parking-web
+    runtime: docker
+    plan: free
+    region: singapore
+    rootDir: frontend
+    envVars:
+      - key: PORT
+        value: '3000'
+      - key: API_INTERNAL_URL
+        sync: false
