@@ -1,10 +1,17 @@
 #pragma once
-// Copy to parking_config.h (ignored by Git). Use the computer's LAN IPv4,
-// not localhost. This transport is HTTP on a trusted demo LAN only.
+// Copy to parking_config.h (ignored by Git). Uncomment to use the Render demo.
+// #define PARKING_RENDER_BACKEND
 #define PARKING_WIFI_SSID "YOUR_WIFI"
 #define PARKING_WIFI_PASSWORD "YOUR_WIFI_PASSWORD"
+#ifdef PARKING_RENDER_BACKEND
+#define PARKING_BACKEND_HOST "main-parking-web.onrender.com"
+#define PARKING_BACKEND_PORT 443
+#define PARKING_BACKEND_TLS_CA parking::RenderRootCa
+#else
+// The plain HTTP transport is for a trusted demo LAN. Use the backend IPv4.
 #define PARKING_BACKEND_IP "192.168.1.117"
 #define PARKING_BACKEND_PORT 3000
+#endif
 #define PARKING_DEVICE_ID "ESP32-01"
 #define PARKING_DEVICE_KEY "COPY_DEVICE_KEY_FROM_PROJECT_ENV"
 // Local OTA login, separate from website accounts. Stop the model before OTA.

@@ -105,7 +105,7 @@ Xem [sơ đồ, cấu hình và hướng dẫn kết nối backend local](firmwa
 4. Chép `firmware/SPS_24_Doi_Cong/include/parking_config.example.h` thành `parking_config.h` trong thư mục sketch. Cấu hình Wi-Fi, IPv4 LAN của máy chạy backend và device key.
 5. Chọn **Verify**, sau đó **Upload**. Serial Monitor dùng baud rate 115200.
 
-ESP32 và máy chạy backend cần cùng mạng LAN. Không điền `localhost` làm địa chỉ backend trong cấu hình thiết bị.
+Với cấu hình HTTP cục bộ, ESP32 và máy chạy backend cần cùng mạng LAN. Nếu dùng bản triển khai HTTPS, xem [cách kết nối ESP32 với Render](docs/RENDER_DEPLOY.md#kết-nối-esp32-qua-https).
 
 ## Trạng thái
 

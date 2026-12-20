@@ -9,6 +9,7 @@
 - Chuẩn bị [Render Blueprint](../render.yaml), [tham số build frontend](../frontend/Dockerfile) và [hướng dẫn triển khai](RENDER_DEPLOY.md) trên nhánh `deploy/render-neon`.
 - `npm run build` đạt trên Windows với URL API giả lập. Đã kiểm tra manifest rewrite, YAML Blueprint và `docker compose config --quiet`. Next.js standalone chuyển tiếp thành công REST, cookie phiên và WebSocket đến API giả lập.
 - Bản triển khai hiện dùng mock payment theo Blueprint. Kiểm thử payOS thật hoặc thiết bị trên môi trường Render là bước riêng theo [hướng dẫn triển khai](RENDER_DEPLOY.md).
+- Đã thêm [chế độ ESP32 qua HTTPS](RENDER_DEPLOY.md#kết-nối-esp32-qua-https) cho URL Web Render và cấu hình `DEVICE_KEY` trên dịch vụ API. Giá trị khóa trong cấu hình local khớp cấu hình đã khởi tạo trên Neon. Kiểm tra HTTPS qua Web dùng đúng CA của firmware xác nhận yêu cầu thiếu khóa trả HTTP 401 và yêu cầu có khóa đi qua bước xác thực, sau đó trả HTTP 400 do payload kiểm tra rỗng. Ba bộ test firmware chạy trên máy và phép đối chiếu GPIO đều đạt. Build đối chiếu với core 3.3.12 và ESP32Servo 3.0.9 đạt. Đã dừng kiểm tra core 2.0.17 theo yêu cầu. Còn điền Wi-Fi, nạp board và xác minh heartbeat, RFID và cảm biến trên mô hình.
 
 ## Day 36 — Chuẩn bị APK Bubblewrap (16-12-2026)
 

@@ -655,6 +655,9 @@ void setup() {
   Serial.begin(115200);
   WiFi.mode(WIFI_STA); WiFi.setAutoReconnect(true);
   WiFi.begin(PARKING_WIFI_SSID, PARKING_WIFI_PASSWORD);
+#ifdef PARKING_BACKEND_TLS_CA
+  configTime(0, 0, "time.google.com", "pool.ntp.org");
+#endif
   makeUuid(bootId);
   scanRequests = xQueueCreate(1, sizeof(parking::AccessRequest));
   scanReplies = xQueueCreate(1, sizeof(parking::AccessReply));
