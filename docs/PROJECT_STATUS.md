@@ -3,7 +3,7 @@
 ## Demo trên Render và Neon
 
 - Chuẩn bị [Render Blueprint](../render.yaml), [tham số build frontend](../frontend/Dockerfile) và [hướng dẫn triển khai](RENDER_DEPLOY.md) trên nhánh `deploy/render-neon`.
-- `npm run build` đạt trên Windows với URL API giả lập. Đã kiểm tra URL xuất hiện trong manifest rewrite, phân tích được YAML Blueprint và chạy `docker compose config --quiet` thành công.
+- `npm run build` đạt trên Windows với URL API giả lập. Đã kiểm tra manifest rewrite, YAML Blueprint và `docker compose config --quiet`. Next.js standalone chuyển tiếp thành công REST, cookie phiên và WebSocket đến API giả lập.
 - Chưa xác minh build Docker và dịch vụ trên cloud. Docker Engine chưa chạy tại máy kiểm tra và phiên điều khiển trình duyệt chưa truy cập được dashboard. Tiếp theo cần tạo Neon, áp dụng Blueprint trong Render và kiểm tra đăng nhập, REST và WebSocket trên URL HTTPS được cấp.
 
 ## Day 36 — Chuẩn bị APK Bubblewrap (16-12-2026)
