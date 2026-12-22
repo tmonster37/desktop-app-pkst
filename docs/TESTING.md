@@ -196,3 +196,6 @@ Ma trận Playwright kiểm 1920 × 1080, 1600 × 900, 1440 × 900, 1366 × 768,
 ## Day 27–35
 
 [Thử MQTT, WSS, khôi phục PostgreSQL, host firmware và giao diện](day-35/operations.md).
+
+## Plate preview
+Backend Maven package chạy 43 ca đạt, bỏ qua fullPlateFlow theo điều kiện môi trường. Chạy riêng IntegrationTest#fullPlateFlow với PARKING_PLATE_ENABLED=true, PARKING_PLATE_TOKEN trùng PLATE_TOKEN của ai-service/test_images.py, cùng PLATE_TEST_CONTROL đường dẫn tuyệt đối tệp điều khiển tạm. Test này dùng PostgreSQL nhúng, đi qua nhận diện ảnh, từ chối, replay, booking và xác nhận passage. Không chạy đồng thời với demo. Desktop build, 43 unit, 12 API và Playwright plate-gates.spec.ts đạt trên dữ liệu quét Wokwi. Playwright cần PLATE_E2E=1 và PARKING_TEST_ADMIN_USER, PARKING_TEST_ADMIN_PASS của preview. Tắt trace khi chạy với tài khoản cục bộ. Ba chương trình host firmware và build ESP32 đạt. Wokwi lint có ba thông báo informational.

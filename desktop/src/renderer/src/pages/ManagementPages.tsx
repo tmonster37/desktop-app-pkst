@@ -25,6 +25,15 @@ import { Modal } from '../components/ui/Modal'
 import { PageHeader, Pagination, Toast } from '../components/ui/Extras'
 import '../styles/management.css'
 
+const plateReasons: Record<string, string> = {
+  PLATE_MISMATCH: 'Biển số không khớp lượt vào',
+  CAMERA_UNAVAILABLE: 'Không kết nối được camera hoặc AI',
+  CAMERA_BUSY: 'Camera đang phục vụ cổng khác',
+  PLATE_NO_ENTRY: 'Thiếu biển số lúc vào, cần xác minh',
+  PLATE_AMBIGUOUS: 'Có nhiều biển số trong khung hình',
+  PLATE_UNREADABLE: 'Không đọc được biển số'
+}
+
 type Session = BackendData['parkingSessions']['items'][number]
 type Scan = BackendData['scanLogs']['items'][number]
 type ParkingCard = BackendData['cards']['items'][number]
@@ -451,6 +460,7 @@ export function EntryExitPage(): React.JSX.Element {
                 }
                 columns={[
                   { id: 'entry', header: 'Vào lúc', cell: (r) => date(r.entryAt) },
+                  { id: 'plate', header: 'Biển số vào', cell: (r) => r.entryPlate ?? '—' },
                   { id: 'uid', header: 'UID', cell: (r) => <span className="ws-mono">{r.cardUid}</span> },
                   { id: 'owner', header: 'Chủ thẻ', cell: (r) => r.ownerName },
                   {
@@ -507,7 +517,8 @@ export function EntryExitPage(): React.JSX.Element {
                       <Badge tone={r.decision === 'ALLOW' ? 'success' : 'danger'}>{r.decision}</Badge>
                     )
                   },
-                  { id: 'reason', header: 'Lý do', cell: (r) => r.reason },
+                  { id: 'plate', header: 'Biển số AI', cell: (r) => r.observedPlate ?? '—' },
+                  { id: 'reason', header: 'Lý do', cell: (r) => plateReasons[r.reason] ?? r.reason },
                   {
                     id: 'details',
                     header: '',
@@ -537,6 +548,8 @@ export function EntryExitPage(): React.JSX.Element {
                 <KvItem label="ID phiên" value={<code className="ws-mono">{selectedSession.id}</code>} />
                 <KvItem label="UID thẻ" value={<span className="ws-mono">{selectedSession.cardUid}</span>} />
                 <KvItem label="Chủ thẻ" value={selectedSession.ownerName} />
+                <KvItem label="Biển số vào" value={selectedSession.entryPlate ?? 'Chưa ghi nhận'} />
+                <KvItem label="Biển số ra" value={selectedSession.exitPlate ?? 'Chưa ghi nhận'} />
                 <KvItem label="Vào lúc" value={date(selectedSession.entryAt)} />
                 <KvItem label="Ra lúc" value={date(selectedSession.exitAt)} />
                 <KvItem label="Cách đóng" value={selectedSession.closureType ?? '—'} />
@@ -628,11 +641,12 @@ export function EntryExitPage(): React.JSX.Element {
               >
                 <span>
                   <strong>{selectedScan.decision === 'DENY' ? 'Từ chối' : 'Cho phép'}</strong> · Lý do:{' '}
-                  <strong>{selectedScan.reason}</strong>
+                  <strong>{plateReasons[selectedScan.reason] ?? selectedScan.reason}</strong>
                 </span>
               </div>
               <dl className="ws-kv">
                 <KvItem label="UID thẻ" value={<span className="ws-mono">{selectedScan.cardUid}</span>} />
+                <KvItem label="Biển số AI" value={selectedScan.observedPlate ?? 'Chưa ghi nhận'} />
                 <KvItem label="Hướng cổng" value={selectedScan.gate} />
                 <KvItem label="Thiết bị" value={selectedScan.deviceCode} />
                 <KvItem label="ID sự kiện" value={<code className="ws-mono">{selectedScan.eventId}</code>} />

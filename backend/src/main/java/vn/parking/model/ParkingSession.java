@@ -33,4 +33,10 @@ public class ParkingSession extends BaseEntity {
 
   @Column(name = "closure_type", nullable = true)
   public String closureType;
+
+  @Column(name = "entry_plate")
+  public String entryPlate;
+
+  @Column(name = "exit_plate")
+  public String exitPlate;
 }

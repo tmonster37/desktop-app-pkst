@@ -28,6 +28,7 @@ public class BookingPassageService {
   private record Intent(UUID id, UUID device, UUID boot, UUID booking, UUID card,
                         Instant expiresAt, UUID session) {}
 
+  private final PlateReader plates;
   private final DeviceService devices;
   private final ParkingService parking;
   private final Store store;
@@ -36,8 +37,9 @@ public class BookingPassageService {
   private final AuditService audit;
   private final ApplicationEventPublisher events;
 
-  BookingPassageService(DeviceService devices, ParkingService parking, Store store, JdbcTemplate jdbc,
+  BookingPassageService(PlateReader plates, DeviceService devices, ParkingService parking, Store store, JdbcTemplate jdbc,
       Clock clock, AuditService audit, ApplicationEventPublisher events) {
+    this.plates = plates;
     this.devices = devices;
     this.parking = parking;
     this.store = store;
@@ -90,13 +92,16 @@ public class BookingPassageService {
     if (((Number) occupancy.get("admissionAvailable")).longValue() == 0)
       throw Problem.conflict("PARKING_FULL");
 
+    String observed = plates.capture(request.eventId(), "IN");
+    now = clock.instant();
+    if (!now.isBefore(booking.expiresAt())) throw Problem.conflict("BOOKING_NOT_READY");
     UUID id = UUID.randomUUID();
     Instant expires = now.plusSeconds(30);
     if (booking.expiresAt().isBefore(expires)) expires = booking.expiresAt();
     jdbc.update("""
-        insert into booking_entry_intents(id,device_id,boot_id,event_id,booking_id,card_id,expires_at)
-        values (?,?,?,?,?,?,?)
-        """, id, device.id, request.bootId(), request.eventId(), booking.id(), card.id, from(expires));
+        insert into booking_entry_intents(id,device_id,boot_id,event_id,booking_id,card_id,expires_at,entry_plate)
+        values (?,?,?,?,?,?,?,?)
+        """, id, device.id, request.bootId(), request.eventId(), booking.id(), card.id, from(expires), observed);
     return new Result(id, "WAITING_FOR_PASSAGE", expires, null);
   }
 
@@ -127,6 +132,9 @@ public class BookingPassageService {
     session.lotId = ParkingService.LOT;
     session.cardId = card.id;
     session.ownerIdSnapshot = owner.id;
+    session.entryPlate = jdbc.queryForObject(
+        "select entry_plate from booking_entry_intents where id=?", String.class, intent.id());
+    if (plates.enabled() && session.entryPlate == null) throw Problem.conflict("PLATE_NO_ENTRY");
     session.bookingId = booking.id();
     session.slotId = booking.slot();
     session.status = "OPEN";

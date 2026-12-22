@@ -345,6 +345,39 @@ class IntegrationTest {
   @Autowired vn.parking.booking.BookingService bookings;
 
   @Test
+  @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named = "PLATE_TEST_CONTROL", matches = ".+")
+  void fullPlateFlow() throws Exception {
+    var control = java.nio.file.Path.of(System.getenv("PLATE_TEST_CONTROL"));
+    clearParking();
+    UUID card = card(user()), boot = heartbeat(), event = UUID.randomUUID();
+    jdbc.update("update cards set expires_at=? where id=?", java.sql.Timestamp.from(clock.instant().plusSeconds(86400)), card);
+    java.nio.file.Files.writeString(control, "none");
+    assertThat(scan(card, boot, "IN", UUID.randomUUID()).get("reason")).isEqualTo("CAMERA_UNAVAILABLE");
+    java.nio.file.Files.writeString(control, "Tgmt_0368");
+    var in = scan(card, boot, "IN", event);
+    assertThat(in.get("reason")).isEqualTo("ENTRY_ALLOWED");
+    UUID session = (UUID) in.get("sessionId");
+    assertThat(db.get(ParkingSession.class, session).entryPlate).isEqualTo("30F71578");
+    java.nio.file.Files.writeString(control, "Tgmt_0392");
+    assertThat(scan(card, boot, "IN", event).get("sessionId").toString()).isEqualTo(session.toString());
+    UUID exit = UUID.randomUUID();
+    var rejected = scan(card, boot, "OUT", exit);
+    assertThat(rejected.get("reason")).isEqualTo("PLATE_MISMATCH");
+    assertThat(rejected.get("command")).isEqualTo("NONE");
+    assertThat(jdbc.queryForObject("select observed_plate from access_events where event_id=?", String.class, exit))
+        .isEqualTo("30A92957");
+    assertThat(db.get(ParkingSession.class, session).status).isEqualTo("OPEN");
+    java.nio.file.Files.writeString(control, "Tgmt_0368");
+    assertThat(scan(card, boot, "OUT", exit).get("decision")).isEqualTo("DENY");
+    assertThat(scan(card, boot, "OUT", UUID.randomUUID()).get("reason")).isEqualTo("EXIT_ALLOWED");
+    var closed = db.get(ParkingSession.class, session);
+    assertThat(closed.status).isEqualTo("CLOSED");
+    assertThat(closed.exitPlate).isEqualTo(closed.entryPlate);
+    bookedRfidEntryIsLinkedOnlyAfterPassageAndCannotBeReplayedIntoAnotherSession();
+    assertThat(jdbc.queryForObject("select count(*) from parking_sessions where booking_id is not null and entry_plate=exit_plate and entry_plate='30F71578'", Integer.class)).isPositive();
+  }
+
+  @Test
   void bookedRfidEntryIsLinkedOnlyAfterPassageAndCannotBeReplayedIntoAnotherSession() throws Exception {
     clearParking();
     UUID owner = user(), card = card(owner);

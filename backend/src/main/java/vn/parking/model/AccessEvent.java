@@ -34,6 +34,9 @@ public class AccessEvent extends BaseEntity {
   @Column(name = "reason", nullable = false)
   public String reason;
 
+  @Column(name = "observed_plate")
+  public String observedPlate;
+
   @Column(name = "request_hash", nullable = false)
   public String requestHash;
 

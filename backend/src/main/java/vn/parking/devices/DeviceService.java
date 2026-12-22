@@ -19,6 +19,7 @@ import vn.parking.parking.ParkingService;
 
 @Service
 public class DeviceService {
+  private final PlateReader plates;
   private final Store db;
   private final Clock clock;
   private final ParkingService parking;
@@ -28,13 +29,14 @@ public class DeviceService {
   private final ApplicationEventPublisher events;
 
   public DeviceService(
-      Store db,
+      PlateReader plates, Store db,
       Clock clock,
       ParkingService parking,
       ObjectMapper json,
       RateLimiter rates,
       ApplicationEventPublisher events,
       @Value("${parking.device-stale-seconds:15}") long staleSeconds) {
+    this.plates = plates;
     this.db = db;
     this.clock = clock;
     this.parking = parking;
@@ -153,12 +155,26 @@ public class DeviceService {
             ? null
             : db.one(ParkingSession.class, "where e.cardId=?1 and e.status='OPEN'", c.id)
                 .orElse(null);
+    String observed = null;
     String reason = null;
     Instant now = clock.instant();
     if (c == null) reason = "UNKNOWN_CARD";
     else if (r.gate.equals("OUT")) {
       if (session == null) reason = "NO_ACTIVE_SESSION";
       else {
+        if (session.entryPlate != null || plates.enabled()) {
+          if (session.entryPlate == null) reason = "PLATE_NO_ENTRY";
+          else if (!plates.enabled()) reason = "CAMERA_UNAVAILABLE";
+          else try {
+            observed = plates.capture(r.eventId, r.gate);
+            if (!session.entryPlate.equals(observed)) reason = "PLATE_MISMATCH";
+          } catch (Problem failure) {
+            reason = failure.code;
+          }
+        }
+      }
+      if (reason == null) {
+        session.exitPlate = observed;
         session.status = "CLOSED";
         session.exitAt = now;
         session.closureType = "SCAN";
@@ -178,8 +194,16 @@ public class DeviceService {
         else if (((Number) occupancy.get("admissionAvailable")).longValue() == 0)
           reason = "PARKING_FULL";
       }
+      if (reason == null && plates.enabled()) {
+        try {
+          observed = plates.capture(r.eventId, r.gate);
+        } catch (Problem failure) {
+          reason = failure.code;
+        }
+      }
       if (reason == null) {
         session = new ParkingSession();
+        session.entryPlate = observed;
         session.lotId = ParkingService.LOT;
         session.cardId = c.id;
         session.ownerIdSnapshot = c.ownerId;
@@ -223,6 +247,7 @@ public class DeviceService {
     event.cardId = c == null ? null : c.id;
     event.sessionId = allow && session != null ? session.id : null;
     event.decision = allow ? "ALLOW" : "DENY";
+    event.observedPlate = observed;
     event.reason = reason;
     event.requestHash = hash;
     // Use the HTTP mapper: replay must preserve ISO timestamps as well as values.

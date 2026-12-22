@@ -127,7 +127,9 @@ public class ParkingService {
         "exitAt",
         s.exitAt,
         "closureType",
-        s.closureType);
+        s.closureType,
+        "entryPlate", s.entryPlate,
+        "exitPlate", s.exitPlate);
   }
 
   public boolean hasBookingEntryHold(UUID owner, Instant now) {
@@ -174,6 +176,7 @@ public class ParkingService {
       s.status = "OPEN";
       s.exitAt = null;
       s.closureType = null;
+      s.exitPlate = null;
     } else {
       if (!s.status.equals("OPEN")) throw Problem.conflict("INVALID_SESSION_STATE");
       s.status = action.equals("CLOSE") ? "CLOSED" : "VOIDED";
