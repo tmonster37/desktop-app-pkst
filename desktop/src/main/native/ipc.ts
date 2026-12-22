@@ -1,4 +1,4 @@
-import { app, type BrowserWindow, type IpcMainInvokeEvent, type WebContents } from 'electron'
+import { app, shell, type BrowserWindow, type IpcMainInvokeEvent, type WebContents } from 'electron'
 import os from 'node:os'
 import { z } from 'zod'
 import type {
@@ -43,6 +43,15 @@ export function normalizeRendererUrl(url: string, win32 = process.platform === '
   return win32
     ? base.replace(/^(file:\/\/\/)([a-zA-Z]):/, (_, prefix: string, drive: string) => `${prefix}${drive.toUpperCase()}:`)
     : base
+}
+
+export function isAllowedExternalUrl(url: string): boolean {
+  if (typeof url !== 'string' || url.length === 0 || url.length > 2048) return false
+  try {
+    return new URL(url).protocol === 'https:'
+  } catch {
+    return false
+  }
 }
 
 export function attachNativeIpc(
@@ -120,5 +129,18 @@ export function attachNativeIpc(
     assertTrustedSender(event)
     if (args.length !== 0) throw new Error('Unexpected arguments')
     services.onQuit()
+  })
+
+  ipc.handle('native:open-external-url', async (event, url: unknown, ...rest: unknown[]): Promise<boolean> => {
+    assertTrustedSender(event)
+    if (rest.length !== 0 || typeof url !== 'string' || !isAllowedExternalUrl(url)) {
+      return false
+    }
+    try {
+      await shell.openExternal(url)
+      return true
+    } catch {
+      return false
+    }
   })
 }
