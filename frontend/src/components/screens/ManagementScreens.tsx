@@ -950,10 +950,12 @@ export function History({ admin }: { admin: boolean }) {
         onExport={(items) =>
           exportRowsToCsv(
             "lich-su-do-xe.csv",
-            ["Thẻ", "Chủ thẻ", "Vào lúc", "Ra lúc", "Trạng thái"],
+            ["Thẻ", "Chủ thẻ", "Biển số vào", "Biển số ra", "Vào lúc", "Ra lúc", "Trạng thái"],
             items.map((r) => [
               r.cardUid,
               r.ownerName,
+              r.entryPlate ?? "",
+              r.exitPlate ?? "",
               r.entryAt,
               r.exitAt,
               r.status,
@@ -967,6 +969,16 @@ export function History({ admin }: { admin: boolean }) {
             render: (r) => <span className="mono">{r.cardUid}</span>,
           },
           { key: "ownerName", title: "Chủ thẻ" },
+          {
+            key: "entryPlate",
+            title: "Biển số vào",
+            render: (r) => <span className="mono">{r.entryPlate ?? "—"}</span>,
+          },
+          {
+            key: "exitPlate",
+            title: "Biển số ra",
+            render: (r) => <span className="mono">{r.exitPlate ?? "—"}</span>,
+          },
           { key: "entryAt", title: "Vào lúc", render: (r) => date(r.entryAt) },
           { key: "exitAt", title: "Ra lúc", render: (r) => date(r.exitAt) },
           {
@@ -979,6 +991,11 @@ export function History({ admin }: { admin: boolean }) {
       />
       {selected && (
         <Modal title="Hiệu chỉnh phiên đỗ" close={() => setSelected(null)}>
+          <p>
+            Biển số vào: <strong className="mono">{selected.entryPlate ?? "Chưa ghi nhận"}</strong>
+            {" · "}
+            Biển số ra: <strong className="mono">{selected.exitPlate ?? "Chưa ghi nhận"}</strong>
+          </p>
           <p>
             Đối chiếu xe thực tế trước khi sửa. Thao tác được ghi nhật ký và
             không mở barrier.
@@ -1238,10 +1255,11 @@ export function Events() {
         onExport={(items) =>
           exportRowsToCsv(
             "nhat-ky-quet-the.csv",
-            ["Thời điểm", "UID", "Cổng", "Quyết định", "Lý do"],
+            ["Thời điểm", "UID", "Biển số AI", "Cổng", "Quyết định", "Lý do"],
             items.map((r) => [
               r.receivedAt,
               r.cardUid,
+              r.observedPlate ?? "",
               r.gate,
               r.decision,
               r.reason,
@@ -1258,6 +1276,11 @@ export function Events() {
             key: "cardUid",
             title: "UID",
             render: (r) => <span className="mono">{r.cardUid}</span>,
+          },
+          {
+            key: "observedPlate",
+            title: "Biển số AI",
+            render: (r) => <span className="mono">{r.observedPlate ?? "—"}</span>,
           },
           { key: "gate", title: "Cổng" },
           {

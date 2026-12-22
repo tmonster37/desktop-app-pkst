@@ -30,6 +30,10 @@ pwsh -File scripts/plate-preview.ps1 -CheckOnly
 
 CheckOnly kiểm tra API và nguồn ảnh, không khởi chạy Electron. Nếu DB mới chưa có thẻ, tạo người dùng thử, gán Blue Card trong trang Thẻ RFID và gia hạn trong chế độ mock. Không dùng thiết bị hoặc dữ liệu vận hành.
 
+## Chạy cùng stack Docker chính (`main-parking` cổng `3000`)
+
+Dùng `START-DOCKER-PLATE-AI.cmd` (hoặc thêm `-TestImages` để mô phỏng bằng ảnh thử). Script tự khởi động worker AI trên `127.0.0.1:18357` đồng bộ `PARKING_PLATE_TOKEN` từ `.env`, kết nối backend container thông qua `PARKING_PLATE_URL=http://host.docker.internal:18357/scan` và mở Desktop trỏ `http://localhost:3000`. Khi thử Wokwi với stack Docker chính, cấu hình Wokwi trỏ `host.wokwi.internal:3000` (khác cổng `18300` của bản preview riêng) và khớp `DEVICE_KEY` trong `.env`.
+
 ## Giới hạn
 
 Backend chạy trên máy Windows cùng dịch vụ AI tại 127.0.0.1:18357. Chỉ bật trong launcher riêng. Trình cài Desktop cũ và môi trường từ xa không tự nhận thay đổi. Phần mềm lưu chuỗi biển trong DB, không lưu ảnh. Khi vào ghi lại biển của phiên, chưa đối chiếu danh sách xe đăng ký trước. Khi ra yêu cầu khớp tuyệt đối sau chuẩn hóa. Luồng thông thường ghi nhận theo quyết định RFID. Luồng có booking chờ xác nhận đi qua. Cả hai đều chưa chứng minh xe vật lý di chuyển. Chưa đánh giá độ chính xác ngoài thực địa, chống giả ảnh hoặc tải nhiều xe. Không sử dụng để vận hành cổng thật.

@@ -69,6 +69,12 @@ export const labels: Record<string, string> = {
   OCCUPANCY_UNKNOWN: "Chưa xác định sức chứa",
   PARKING_FULL: "Không còn sức chứa",
   NO_ACTIVE_SESSION: "Không có phiên đang mở",
+  PLATE_MISMATCH: "Biển số không khớp lượt vào",
+  CAMERA_UNAVAILABLE: "Không kết nối được camera hoặc AI",
+  CAMERA_BUSY: "Camera đang phục vụ cổng khác",
+  PLATE_NO_ENTRY: "Thiếu biển số lúc vào, cần xác minh",
+  PLATE_AMBIGUOUS: "Có nhiều biển số trong khung hình",
+  PLATE_UNREADABLE: "Không đọc được biển số",
 };
 
 export function Badge({ value }: { value: unknown }) {

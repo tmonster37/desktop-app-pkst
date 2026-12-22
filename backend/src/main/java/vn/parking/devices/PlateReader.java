@@ -29,8 +29,10 @@ public class PlateReader {
     this.enabled = enabled;
     this.token = token;
     URI parsed = URI.create(url);
+    String host = parsed.getHost();
     if (enabled && (!"http".equals(parsed.getScheme())
-        || !Set.of("127.0.0.1", "localhost", "host.docker.internal").contains(parsed.getHost()))) {
+        || host == null
+        || !Set.of("127.0.0.1", "localhost", "host.docker.internal").contains(host))) {
       throw new IllegalStateException("Invalid plate URL");
     }
     if (enabled && !token.matches("[a-f0-9]{64}")) throw new IllegalStateException("Missing plate token");
