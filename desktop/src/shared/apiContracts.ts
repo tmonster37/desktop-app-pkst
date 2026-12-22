@@ -63,6 +63,8 @@ const parkingSession = z.object({
   status: z.enum(['OPEN', 'CLOSED', 'VOIDED']),
   entryAt: instant,
   exitAt: instant.nullable(),
+  entryPlate: text.nullish(),
+  exitPlate: text.nullish(),
   closureType: z.enum(['SCAN', 'ADMIN']).nullable()
 })
 const device = z.object({
@@ -98,6 +100,7 @@ const scanLog = z.object({
   cardUid: text,
   decision: z.enum(['ALLOW', 'DENY']),
   reason: text,
+  observedPlate: text.nullish(),
   sessionId: id.nullable(),
   receivedAt: instant
 })

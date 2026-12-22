@@ -137,6 +137,7 @@ public class QueryService {
                   e.decision,
                   "reason",
                   e.reason,
+                  "observedPlate", e.observedPlate,
                   "sessionId",
                   e.sessionId,
                   "receivedAt",

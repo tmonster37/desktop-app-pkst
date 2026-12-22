@@ -68,3 +68,6 @@ Phí theo phiên và phiếu thu tiền mặt được quản lý qua API admin.
 ## Day 27–35
 
 GET /api/v1/parking/occupancy và POST /api/v1/device/heartbeats bổ sung suggestedSlot (S1, S2, S3 hoặc null). Chỉ dùng khi dữ liệu mới, còn khả năng tiếp nhận và slot FREE. Gợi ý không giữ chỗ. Client cũ có thể bỏ qua.
+
+## Bổ sung biển số cổng
+DTO phiên có entryPlate và exitPlate, nhật ký quét có observedPlate, đều có thể null. Hợp đồng thiết bị giữ nguyên. Các lý do từ chối mới gồm CAMERA_UNAVAILABLE, CAMERA_BUSY, PLATE_UNREADABLE, PLATE_AMBIGUOUS, PLATE_NO_ENTRY và PLATE_MISMATCH. Khi cổng khác đang xử lý có thể nhận HTTP 409 CAMERA_BUSY. Không tự động chuyển lỗi AI của booking thành lượt vào thông thường.

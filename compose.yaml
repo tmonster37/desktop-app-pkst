@@ -20,6 +20,8 @@ services:
     env_file: .env
     environment:
       DATABASE_URL: jdbc:postgresql://db:5432/parking
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       db:
         condition: service_healthy

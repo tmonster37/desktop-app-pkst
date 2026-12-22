@@ -394,26 +394,29 @@ void backendTask(void*) {
         bool intentSent = false;
         const uint32_t elapsed = millis() - request.started;
         if (elapsed < parking::AccessDeadlineMs && !otaRunning.load() && WiFi.status() == WL_CONNECTED) {
-          const uint32_t budget = std::min<uint32_t>(1000, parking::AccessDeadlineMs - elapsed);
+          const uint32_t budget = std::min<uint32_t>(2400, parking::AccessDeadlineMs - elapsed);
           const auto intentRes = parking::postJson("/api/v1/device/booking-entry-intents", intentBody, budget, intentSent);
           if (intentRes.status == 200 && parking::decodeBookingIntent(intentRes.body, result, request)) {
             decided = true;
-          } else if (intentRes.status == 409 && !parking::isBookingNotReadyError(intentRes.body)) {
+          } else if (!(intentRes.status == 409 && parking::isBookingNotReadyError(intentRes.body)) && intentRes.status != 404) {
             JsonDocument errJson;
             const bool parsedErr = !deserializeJson(errJson, intentRes.body) && errJson["code"].is<const char*>();
             const char* errCode = parsedErr ? errJson["code"].as<const char*>() : "";
-            if (strcmp(errCode, "BOOKING_ENTRY_ALREADY_PENDING") == 0) {
-              result.allow = false; result.durationMs = 0;
-              snprintf(result.reason, sizeof(result.reason), "BOOKING_PENDING");
-              decided = true;
-            }
+            // Never bypass a denied or uncertain booking scan via ordinary admission.
+            result.allow = false;
+            result.durationMs = 0;
+            const char* reason = strcmp(errCode, "BOOKING_ENTRY_ALREADY_PENDING") == 0
+                ? "BOOKING_PENDING" : "BOOKING_REVIEW";
+            if (!strncmp(errCode, "PLATE_", 6) || !strncmp(errCode, "CAMERA_", 7)) reason = errCode;
+            snprintf(result.reason, sizeof(result.reason), "%s", reason);
+            decided = true;
           }
         }
       }
       for (unsigned attempt = 0; !decided && attempt < 3; ++attempt) {
         const uint32_t elapsed = millis()-request.started;
         if (elapsed >= parking::AccessDeadlineMs || otaRunning.load() || WiFi.status() != WL_CONNECTED) break;
-        const uint32_t budget = std::min<uint32_t>(1000, parking::AccessDeadlineMs-elapsed);
+        const uint32_t budget = std::min<uint32_t>(2400, parking::AccessDeadlineMs-elapsed);
         const auto response = parking::postJson("/api/v1/device/access-events", body, budget, mayHaveSent);
         if (uint32_t(millis()-request.started) >= parking::AccessDeadlineMs) break;
         if (response.status == 200 && parking::decodeDecision(response.body, request, result)) {

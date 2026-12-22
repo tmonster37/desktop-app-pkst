@@ -52,3 +52,6 @@ Phí được tính từ biểu giá có hiệu lực tại giờ vào và lưu 
 ## Day 27–35
 
 MQTT tùy chọn chỉ thay đường gửi heartbeat. Gateway ánh xạ ACL vào định danh cố định. Spring giữ quyền quyết định, kiểm tra boot và seq. REST vẫn xử lý RFID. Không dùng IR một điểm để đóng phiên hay xác nhận passage. [Hợp đồng](day-35/operations.md).
+
+## Camera dùng chung cho mô phỏng
+Chỉ Backend cấp quyền mở. Cổng IN và OUT dùng một nguồn ảnh qua loopback có khóa ngẫu nhiên theo lần chạy. Giữ chỗ trước giao dịch để tránh xếp hàng chụp nhầm xe. Khi bật kiểm tra mà thiếu biển, sai biển hoặc lỗi AI thì từ chối. Dịch vụ ảnh thử tách khỏi webcam. Xem [giới hạn](../ai-service/README.md).
