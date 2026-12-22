@@ -9,6 +9,7 @@ const backend: BackendBridge = {
   restore: (requestId) => ipcRenderer.invoke('backend:restore', requestId),
   logout: () => ipcRenderer.invoke('backend:logout'),
   read: (operation, requestId) => ipcRenderer.invoke('backend:read', operation, requestId),
+  getOrder: (id, requestId) => ipcRenderer.invoke('backend:get-order', id, requestId),
   managementRead: (resource, query, requestId) =>
     ipcRenderer.invoke('backend:management-read', resource, query, requestId),
   managementWrite: (action, payload, requestId) =>
@@ -34,6 +35,7 @@ const native: NativeBridge = {
   exportCsv: (request) => ipcRenderer.invoke('native:export-csv', request),
   setSessionState: (state) => ipcRenderer.invoke('native:set-session-state', state),
   quit: () => ipcRenderer.invoke('native:quit'),
+  openExternalUrl: (url) => ipcRenderer.invoke('native:open-external-url', url),
   onNavigate: (handler) => subscribe<string>('native:navigate', handler),
   onRefresh: (handler) => subscribe<void>('native:refresh', handler),
   onWindowVisibility: (handler) => subscribe<boolean>('native:window-visibility', handler)

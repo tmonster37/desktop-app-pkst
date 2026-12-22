@@ -81,6 +81,7 @@ export type NativeBridge = {
   exportCsv(request: CsvExportRequest): Promise<CsvExportResult>
   setSessionState(state: TraySessionState): Promise<void>
   quit(): Promise<void>
+  openExternalUrl(url: string): Promise<boolean>
   onNavigate(handler: (route: string) => void): () => void
   onRefresh(handler: () => void): () => void
   onWindowVisibility(handler: (hidden: boolean) => void): () => void

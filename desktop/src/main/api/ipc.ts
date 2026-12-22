@@ -403,6 +403,30 @@ export function attachBackendIpc(
     return result
   })
 
+  contents.ipc.handle('backend:get-order', async (event, ...args: unknown[]) => {
+    assertTrustedSender(event)
+    const [id, requestId] = args
+    if (args.length !== 2 || !isRequestId(requestId)) {
+      throw new Error('Invalid order request')
+    }
+    const parsedId = identifier.safeParse(id)
+    if (!parsedId.success) return { ok: false, error: { kind: 'invalid-request' } }
+    if (!authenticated) return { ok: false, error: { kind: 'unauthorized', code: 'AUTH_REQUIRED' } }
+    const requestGeneration = generation
+    const result = await run(requestId, (signal) =>
+      send(`/api/v1/renewal-orders/${parsedId.data}`, { signal })
+    )
+    if (requestGeneration !== generation) return { ok: false, error: { kind: 'cancelled' } }
+    if (!result.ok) {
+      if (result.error.kind === 'unauthorized') resetAuthentication()
+      return result
+    }
+    const parsed = backendSchemas.transactions.shape.items.element.safeParse(result.data)
+    return parsed.success
+      ? { ...result, data: parsed.data }
+      : { ok: false, error: { kind: 'invalid-response' } }
+  })
+
   contents.ipc.handle('backend:management-read', async (event, ...args: unknown[]) => {
     assertTrustedSender(event)
     const [resource, query, requestId] = args

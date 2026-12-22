@@ -111,7 +111,13 @@ export const deviceService = { summary: service('deviceSummary'), list: service(
 export const transactionService = {
   list: service('transactions'),
   receipts: service('paymentReceipts'),
-  packages: service('renewalPackages')
+  packages: service('renewalPackages'),
+  getOrder: async (
+    id: string,
+    signal?: AbortSignal
+  ): Promise<BackendData['transactions']['items'][number]> =>
+    (await invoke((requestId) => window.parkingDesktop.backend.getOrder(id, requestId), signal))
+      .data
 }
 export const logService = { scans: service('scanLogs'), audit: service('systemLogs') }
 

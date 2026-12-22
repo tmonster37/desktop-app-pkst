@@ -63,6 +63,7 @@ export type BackendBridge = {
   restore(requestId: string): Promise<ApiResult<AuthenticatedUser | null>>
   logout(): Promise<ApiResult<null>>
   read<K extends ApiOperation>(operation: K, requestId: string): Promise<ApiResult<BackendData[K]>>
+  getOrder(id: string, requestId: string): Promise<ApiResult<BackendData['transactions']['items'][number]>>
   managementRead(
     resource: ManagementResource,
     query: ManagementQuery,

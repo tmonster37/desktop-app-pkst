@@ -1,8 +1,14 @@
-import { useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
-import { Copy, RefreshCw } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Copy, ExternalLink, RefreshCw } from 'lucide-react'
+import QRCode from 'qrcode'
 import type { BackendData } from '../../../shared/apiContracts'
-import { ApiRequestError, managementWrite, unconfirmedWriteMessage } from '../api/services'
+import {
+  ApiRequestError,
+  managementWrite,
+  transactionService,
+  unconfirmedWriteMessage
+} from '../api/services'
 import { Badge } from './ui/Display'
 import { Button, Input } from './ui/Controls'
 
@@ -20,6 +26,14 @@ function formatTime(value: string | null): string {
 
 function formatMoney(amount: number, currency: string): string {
   return `${new Intl.NumberFormat('vi-VN').format(amount)} ${currency}`
+}
+
+function formatRemaining(expiresAt: string, nowMs: number): string {
+  const diffSec = Math.floor((Date.parse(expiresAt) - nowMs) / 1000)
+  if (!Number.isFinite(diffSec) || diffSec <= 0) return 'Đã hết hạn'
+  const mins = Math.floor(diffSec / 60)
+  const secs = diffSec % 60
+  return `Còn ${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
 }
 
 function orderErrorText(error: unknown): string {
@@ -49,15 +63,70 @@ export function OrderPaymentPanel({
   const client = useQueryClient()
   const [busy, setBusy] = useState(false)
   const [lateReason, setLateReason] = useState('')
+  const [qrState, setQrState] = useState<{ payload: string; url: string } | null>(null)
+  const [nowMs, setNowMs] = useState(() => Date.now())
 
-  async function refreshRelated(): Promise<void> {
+  const isPolling = order.status === 'PENDING' || order.status === 'CREATING'
+
+  const refreshRelated = useCallback(async (): Promise<void> => {
     await Promise.all([
       client.invalidateQueries({ queryKey: ['management', 'orders'] }),
       client.invalidateQueries({ queryKey: ['management', 'receipts'] }),
       client.invalidateQueries({ queryKey: ['management', 'cards'] }),
       client.invalidateQueries({ queryKey: ['api'] })
     ])
-  }
+  }, [client])
+
+  useEffect(() => {
+    const payload = order.qrPayload
+    if (!payload) return
+    let cancelled = false
+    void QRCode.toDataURL(payload, { width: 220, margin: 2 })
+      .then((url) => {
+        if (!cancelled) setQrState({ payload, url })
+      })
+      .catch(() => {
+        if (!cancelled) setQrState(null)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [order.qrPayload])
+
+  useEffect(() => {
+    if (order.status !== 'PENDING') return
+    const timer = window.setInterval(() => setNowMs(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [order.status])
+
+  const liveOrderQuery = useQuery({
+    queryKey: ['management', 'order-live', order.id],
+    queryFn: ({ signal }) => transactionService.getOrder(order.id, signal),
+    enabled:
+      isPolling && typeof window.parkingDesktop?.backend?.getOrder === 'function',
+    refetchInterval: isPolling ? 3000 : false,
+    retry: false
+  })
+
+  useEffect(() => {
+    const polled = liveOrderQuery.data
+    if (!polled) return
+    if (
+      polled.status !== order.status ||
+      polled.qrPayload !== order.qrPayload ||
+      polled.checkoutUrl !== order.checkoutUrl ||
+      polled.paidAt !== order.paidAt ||
+      polled.renewalAppliedAt !== order.renewalAppliedAt
+    ) {
+      onUpdated(polled)
+      void refreshRelated()
+      if (polled.status === 'PAID') {
+        onNotify('Đơn gia hạn đã được thanh toán và cộng ngày cho thẻ.')
+      }
+    }
+  }, [liveOrderQuery.data, order, onUpdated, onNotify, refreshRelated])
+
+  const qrDataUrl = order.qrPayload && qrState?.payload === order.qrPayload ? qrState.url : null
 
   async function runSimulate(
     scenario: 'SUCCESS' | 'FAILURE' | 'AMOUNT_MISMATCH' | 'LATE' | 'DUPLICATE'
@@ -120,6 +189,16 @@ export function OrderPaymentPanel({
     }
   }
 
+  async function openCheckout(url: string): Promise<void> {
+    const opener = window.parkingDesktop?.native?.openExternalUrl
+    if (!opener) {
+      onNotify('Ứng dụng chưa hỗ trợ mở liên kết ngoài.')
+      return
+    }
+    const opened = await opener(url)
+    if (!opened) onNotify('Không mở được trang thanh toán trên trình duyệt.')
+  }
+
   const tone =
     order.status === 'PAID'
       ? 'success'
@@ -151,7 +230,10 @@ export function OrderPaymentPanel({
         <dt>Tạo lúc</dt>
         <dd>{formatTime(order.createdAt)}</dd>
         <dt>Hết hạn đơn</dt>
-        <dd>{formatTime(order.expiresAt)}</dd>
+        <dd>
+          {formatTime(order.expiresAt)}
+          {order.status === 'PENDING' && ` · ${formatRemaining(order.expiresAt, nowMs)}`}
+        </dd>
         <dt>Thanh toán lúc</dt>
         <dd>{formatTime(order.paidAt)}</dd>
         <dt>Gia hạn áp dụng</dt>
@@ -164,24 +246,47 @@ export function OrderPaymentPanel({
         )}
         {order.qrPayload && (
           <>
-            <dt>Mã QR / Payload</dt>
-            <dd style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-              <code>{order.qrPayload}</code>
-              <Button size="sm" variant="outline" icon={<Copy size={14} />} onClick={() => void copyQr()}>
-                Sao chép
-              </Button>
+            <dt>Mã QR thanh toán</dt>
+            <dd className="management-form">
+              {qrDataUrl && (
+                <div className="payment-qr-box">
+                  <img src={qrDataUrl} alt="Mã QR thanh toán" width={220} height={220} />
+                </div>
+              )}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <code>{order.qrPayload}</code>
+                <Button size="sm" variant="outline" icon={<Copy size={14} />} onClick={() => void copyQr()}>
+                  Sao chép
+                </Button>
+              </div>
             </dd>
           </>
         )}
         {order.checkoutUrl && (
           <>
             <dt>Liên kết thanh toán</dt>
-            <dd>
+            <dd style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
               <code>{order.checkoutUrl}</code>
+              {/^https:\/\//i.test(order.checkoutUrl) && (
+                <Button
+                  size="sm"
+                  variant="primary"
+                  icon={<ExternalLink size={14} />}
+                  onClick={() => void openCheckout(order.checkoutUrl!)}
+                >
+                  Mở trang thanh toán
+                </Button>
+              )}
             </dd>
           </>
         )}
       </dl>
+
+      {isPolling && (
+        <p className="management-section">
+          Đang tự động kiểm tra trạng thái đơn mỗi 3 giây…
+        </p>
+      )}
 
       {order.paymentMode === 'mock' && order.status === 'PENDING' && (
         <div className="management-section">
