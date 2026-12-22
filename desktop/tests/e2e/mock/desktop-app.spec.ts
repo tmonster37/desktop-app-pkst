@@ -128,7 +128,11 @@ test.describe('MAIN Smart Parking Desktop — Mock E2E Suite', () => {
     await page.getByRole('link', { name: 'Bãi đỗ xe' }).first().click()
     await page.getByRole('button', { name: /Live · 3s/i }).click()
     try {
-      await page.getByRole('button', { name: 'Làm mới' }).click()
+      const beforeRefresh = mockServer.occupancyHits
+      const refreshButton = page.getByRole('button', { name: 'Làm mới' })
+      await refreshButton.click()
+      await expect.poll(() => mockServer.occupancyHits).toBeGreaterThan(beforeRefresh)
+      await expect(refreshButton).toBeEnabled()
       const snapshot = page.getByRole('button', { name: /S1.*Còn trống/i })
       await expect(snapshot).toBeVisible()
       const hits = mockServer.occupancyHits
@@ -425,6 +429,14 @@ test.describe('MAIN Smart Parking Desktop — Mock E2E Suite', () => {
   })
 
   test('15. Functional-First 10-page workflow checks', async () => {
+    const closeDetailIfOpen = async (): Promise<void> => {
+      const closeBtn = page.getByRole('button', { name: 'Đóng chi tiết' })
+      if (await closeBtn.isVisible().catch(() => false)) {
+        await closeBtn.click()
+        await expect(closeBtn).toBeHidden()
+      }
+    }
+
     mockServer.setDeviceOffline(true)
     await loginAs('e2e_admin', 'mock-pass')
 
@@ -436,6 +448,7 @@ test.describe('MAIN Smart Parking Desktop — Mock E2E Suite', () => {
     await expect(page.getByText('ESP32-02')).toBeVisible()
     await page.getByRole('button', { name: 'Chi tiết' }).first().click()
     await expect(page.getByText(/Tải lại danh sách thiết bị/i)).toBeVisible()
+    await closeDetailIfOpen()
 
     // 2. Parking search -> Map/List sync
     await page.getByRole('link', { name: 'Bãi đỗ xe', exact: true }).first().click()
@@ -457,9 +470,11 @@ test.describe('MAIN Smart Parking Desktop — Mock E2E Suite', () => {
     await page.getByRole('button', { name: 'Lượt quét RFID' }).click()
     await page.getByRole('button', { name: 'Chi tiết' }).last().click()
     await expect(page.getByText(/CARD_EXPIRED/i).first()).toBeVisible()
+    await closeDetailIfOpen()
     await page.getByRole('button', { name: 'Phiên gửi xe' }).click()
     await page.getByRole('button', { name: 'Chi tiết' }).first().click()
     await expect(page.getByRole('button', { name: 'Xác nhận hiệu chỉnh' })).toBeDisabled()
+    await closeDetailIfOpen()
 
     // 5. RFID: select card -> mock renewal order (PENDING, not PAID)
     await page.getByRole('link', { name: 'Thẻ RFID', exact: true }).first().click()
@@ -467,6 +482,7 @@ test.describe('MAIN Smart Parking Desktop — Mock E2E Suite', () => {
     await expect(page.getByRole('button', { name: /Tạo đơn gia hạn/i })).toBeVisible()
     await page.getByRole('button', { name: /Tạo đơn gia hạn/i }).click()
     await expect(page.getByText('PENDING').first()).toBeVisible()
+    await closeDetailIfOpen()
 
     // 6. Users: failed save preserves draft -> retry succeeds
     mockServer.setFailNextUserUpdate(true)
@@ -479,6 +495,7 @@ test.describe('MAIN Smart Parking Desktop — Mock E2E Suite', () => {
     await expect(nameField).toHaveValue('E2E User Edited')
     await page.getByRole('button', { name: 'Lưu thay đổi' }).click()
     await expect(page.getByText(/Đã lưu thay đổi tài khoản từ máy chủ/i)).toBeVisible()
+    await closeDetailIfOpen()
 
     // 7. Transactions, Reports (separated Cash tab), and Logs details + CSV enabled
     await page.getByRole('link', { name: 'Giao dịch', exact: true }).first().click()
@@ -491,5 +508,6 @@ test.describe('MAIN Smart Parking Desktop — Mock E2E Suite', () => {
     await expect(page.getByRole('button', { name: /Xuất CSV/i })).toBeEnabled()
     await page.getByRole('button', { name: 'Chi tiết' }).first().click()
     await expect(page.getByText('E2E Audit')).toBeVisible()
+    await closeDetailIfOpen()
   })
 })
