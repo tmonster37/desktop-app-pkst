@@ -36,6 +36,7 @@ const native: NativeBridge = {
   setSessionState: (state) => ipcRenderer.invoke('native:set-session-state', state),
   quit: () => ipcRenderer.invoke('native:quit'),
   openExternalUrl: (url) => ipcRenderer.invoke('native:open-external-url', url),
+  getCameraPreview: () => ipcRenderer.invoke('native:get-camera-preview'),
   onNavigate: (handler) => subscribe<string>('native:navigate', handler),
   onRefresh: (handler) => subscribe<void>('native:refresh', handler),
   onWindowVisibility: (handler) => subscribe<boolean>('native:window-visibility', handler)

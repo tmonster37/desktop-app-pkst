@@ -66,6 +66,11 @@ Write-Host 'Main Docker stack is up at http://localhost:3000'
 
 if (!$NoDesktop) {
   $env:PARKING_API_BASE_URL = 'http://localhost:3000'
+  $env:PARKING_PLATE_TOKEN = $token
   $electron = Join-Path $PWD 'desktop\node_modules\electron\dist\electron.exe'
-  Start-Process -FilePath $electron -ArgumentList ('desktop --user-data-dir="' + "$PWD\.runtime\docker-desktop-profile" + '"') -Wait
+  try {
+    Start-Process -FilePath $electron -ArgumentList ('desktop --user-data-dir="' + "$PWD\.runtime\docker-desktop-profile" + '"') -Wait
+  } finally {
+    Remove-Item Env:PARKING_PLATE_TOKEN -ErrorAction SilentlyContinue
+  }
 }

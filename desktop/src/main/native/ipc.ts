@@ -2,10 +2,14 @@ import { app, shell, type BrowserWindow, type IpcMainInvokeEvent, type WebConten
 import os from 'node:os'
 import { z } from 'zod'
 import type {
+  CameraPreviewResult,
   CsvExportResult,
   NativePreferences,
-  NativeSystemInfo
+  NativeSystemInfo,
+  TraySessionState
 } from '../../shared/nativeTypes'
+import { join } from 'node:path'
+import { fetchCameraPreview } from './cameraPreview'
 import { exportCsvWithDialog } from './exportService'
 import type { ApplicationLogger } from './logger'
 import type { NotificationService } from './notifications'
@@ -67,6 +71,7 @@ export function attachNativeIpc(
   }
 ): void {
   const { ipc } = contents
+  let currentSession: TraySessionState = { authenticated: false, role: null }
 
   ipc.handle('native:get-preferences', (event, ...args: unknown[]): NativePreferences => {
     assertTrustedSender(event)
@@ -121,6 +126,7 @@ export function attachNativeIpc(
       assertTrustedSender(event)
       if (rest.length !== 0) throw new Error('Unexpected arguments')
       const parsed = traySessionSchema.parse(payload)
+      currentSession = parsed
       services.tray.updateSession(parsed)
     }
   )
@@ -143,4 +149,20 @@ export function attachNativeIpc(
       return false
     }
   })
+
+  ipc.handle(
+    'native:get-camera-preview',
+    async (event, ...args: unknown[]): Promise<CameraPreviewResult> => {
+      assertTrustedSender(event)
+      if (args.length !== 0) throw new Error('Unexpected arguments')
+      if (!currentSession.authenticated || currentSession.role !== 'ADMIN') {
+        return {
+          ok: false,
+          reason: 'unauthorized',
+          message: 'Chỉ quản trị viên mới được xem camera AI.'
+        }
+      }
+      return fetchCameraPreview([process.cwd(), join(app.getAppPath(), '..')])
+    }
+  )
 }

@@ -1,7 +1,7 @@
 import { BookingConsole } from './CloseoutPanels'
 import { useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { CalendarCheck, Download, Plus, RefreshCw, RotateCcw } from 'lucide-react'
+import { CalendarCheck, Camera, Download, Plus, RefreshCw, RotateCcw } from 'lucide-react'
 import { useSearchParams } from 'react-router'
 import { useAuth } from '../auth/authStore'
 import {
@@ -11,6 +11,7 @@ import {
   unconfirmedWriteMessage
 } from '../api/services'
 import { OrderPaymentPanel, type RenewalOrder } from '../components/OrderPaymentPanel'
+import { CameraPreviewPanel } from '../components/CameraPreviewPanel'
 import { useManagementPage } from '../api/useManagementPage'
 import { useMonitoringStore } from '../stores/monitoringStore'
 import { useNativeStore } from '../stores/nativeStore'
@@ -100,6 +101,7 @@ export function EntryExitPage(): React.JSX.Element {
   const decision = ['ALLOW', 'DENY'].includes(paramDecision) ? paramDecision : ''
 
   const [showBookings, setShowBookings] = useState(false)
+  const [showCamera, setShowCamera] = useState(false)
   const [page, setPage] = useState(0)
   const [status, setStatus] = useState('')
   const [cardId, setCardId] = useState('')
@@ -282,15 +284,26 @@ export function EntryExitPage(): React.JSX.Element {
         actions={
           <div className="ws-header-actions">
             {admin && (
-              <Button
-                variant={showBookings ? 'secondary' : 'outline'}
-                size="sm"
-                icon={<CalendarCheck size={15} />}
-                aria-expanded={showBookings}
-                onClick={() => setShowBookings((prev) => !prev)}
-              >
-                Lịch đặt chỗ
-              </Button>
+              <>
+                <Button
+                  variant={showCamera ? 'secondary' : 'outline'}
+                  size="sm"
+                  icon={<Camera size={15} />}
+                  aria-expanded={showCamera}
+                  onClick={() => setShowCamera((prev) => !prev)}
+                >
+                  Camera AI
+                </Button>
+                <Button
+                  variant={showBookings ? 'secondary' : 'outline'}
+                  size="sm"
+                  icon={<CalendarCheck size={15} />}
+                  aria-expanded={showBookings}
+                  onClick={() => setShowBookings((prev) => !prev)}
+                >
+                  Lịch đặt chỗ
+                </Button>
+              </>
             )}
             <Button
               variant="outline"
@@ -316,6 +329,12 @@ export function EntryExitPage(): React.JSX.Element {
       />
 
       {feedback.toast}
+      {admin && showCamera && (
+        <CameraPreviewPanel
+          onClose={() => setShowCamera(false)}
+          onNotify={feedback.setMessage}
+        />
+      )}
       {admin && showBookings && <BookingConsole />}
 
       <div className={`ws-split${detailOpen ? ' has-detail' : ''}`}>

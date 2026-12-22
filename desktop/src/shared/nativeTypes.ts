@@ -73,6 +73,42 @@ export interface TraySessionState {
   role: 'ADMIN' | 'USER' | null
 }
 
+export interface CameraPreviewBox {
+  x1: number
+  y1: number
+  x2: number
+  y2: number
+  confidence: number
+}
+
+export interface CameraPreviewSuccess {
+  ok: true
+  imageDataUrl: string | null
+  result: string
+  plate: string | null
+  boxes: CameraPreviewBox[]
+  width: number
+  height: number
+  inferenceMs: number
+  capturedAt: string
+  busy: boolean
+}
+
+export type CameraPreviewErrorReason =
+  | 'not-configured'
+  | 'unauthorized'
+  | 'offline'
+  | 'timeout'
+  | 'invalid-response'
+
+export interface CameraPreviewError {
+  ok: false
+  reason: CameraPreviewErrorReason
+  message: string
+}
+
+export type CameraPreviewResult = CameraPreviewSuccess | CameraPreviewError
+
 export type NativeBridge = {
   getPreferences(): Promise<NativePreferences>
   setPreferences(patch: Partial<NativePreferences>): Promise<NativePreferences>
@@ -82,6 +118,7 @@ export type NativeBridge = {
   setSessionState(state: TraySessionState): Promise<void>
   quit(): Promise<void>
   openExternalUrl(url: string): Promise<boolean>
+  getCameraPreview(): Promise<CameraPreviewResult>
   onNavigate(handler: (route: string) => void): () => void
   onRefresh(handler: () => void): () => void
   onWindowVisibility(handler: (hidden: boolean) => void): () => void
