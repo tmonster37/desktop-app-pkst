@@ -65,7 +65,7 @@
 }
 .ds-field label {
   font-size: var(--text-sm);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
 }
 .ds-field label span,
 .ds-field-error {
@@ -244,23 +244,43 @@
 }
 .ds-table th,
 .ds-table td {
-  padding: var(--space-3);
+  padding: 9px 12px;
   text-align: start;
 }
 .ds-table [data-align='end'] {
   text-align: end;
 }
 .ds-table th {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
   background: var(--subtle);
   color: var(--muted);
   font-weight: var(--weight-semibold);
   white-space: nowrap;
+}
+.ds-table td {
+  font-variant-numeric: tabular-nums;
 }
 .ds-table tbody tr {
   border-top: var(--border-width) solid var(--border);
 }
 .ds-table tbody tr:hover {
   background: var(--subtle);
+}
+.ds-table tbody tr.ds-row-selectable {
+  cursor: pointer;
+}
+.ds-table tbody tr.ds-row-selectable:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.ds-table tbody tr[data-selected='true'] {
+  background: var(--primary-soft);
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+.ds-table tbody tr[data-selected='true']:hover {
+  background: var(--surface-hover);
 }
 .ds-state {
   display: flex;
@@ -414,8 +434,8 @@
 .ds-page-header h1 {
   font-size: var(--text-page);
   font-weight: var(--weight-bold);
-  line-height: 1.18;
-  letter-spacing: -0.04em;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
 }
 .ds-page-header p {
   margin-top: var(--space-2);

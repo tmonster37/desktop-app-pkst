@@ -1,16 +1,18 @@
 import { useState } from 'react'
-import { Grid2X2, List, RefreshCw } from 'lucide-react'
-import { useOutletContext } from 'react-router'
+import { CalendarCheck, Grid2X2, List, RefreshCw } from 'lucide-react'
+import { Link, useOutletContext, useSearchParams } from 'react-router'
 import { ApiRequestError } from '../../api/services'
 import { deriveMonitoringState } from '../../api/pollingPolicy'
 import { useParkingOccupancy } from '../../api/useParkingOccupancy'
+import { useAuth } from '../../auth/authStore'
 import { useMonitoringStore } from '../../stores/monitoringStore'
 import { Button, LoadingSpinner } from '../../components/ui/Controls'
-import { Card, EmptyState, ErrorState, StatCard } from '../../components/ui/Display'
+import { Card, EmptyState, ErrorState } from '../../components/ui/Display'
 import { DataTable } from '../../components/ui/DataTable'
 import { PageHeader } from '../../components/ui/Extras'
 import { LiveStatusBadge, StaleDataWarning } from '../../components/MonitoringStatus'
 import type { LayoutContext } from '../../layout/layoutPreferences'
+import { canAccessRoute, routes } from '../../routes/routeConfig'
 import { occupancyMetrics, occupancySnapshot } from '../dashboardMetrics'
 import { ParkingMap, SlotStatus, type Slot } from './ParkingMap'
 import '../../styles/parking.css'
@@ -22,26 +24,52 @@ function time(value: string | number | null): string {
   return value === null ? 'Chưa ghi nhận' : timestamp.format(new Date(value))
 }
 
-function SlotDetails({ slot }: { slot?: Slot }): React.JSX.Element {
+function SlotDetails({
+  slot,
+  canBook
+}: {
+  slot?: Slot
+  canBook: boolean
+}): React.JSX.Element {
   return (
     <Card title="Chi tiết vị trí">
       {slot ? (
-        <dl className="parking-detail">
-          <dt>Mã vị trí</dt>
-          <dd>{slot.slotId}</dd>
-          <dt>Trạng thái hiện tại</dt>
-          <dd>
-            <SlotStatus state={slot.state} />
-          </dd>
-          <dt>Lần ghi nhận cuối</dt>
-          <dd>{time(slot.reportedAt)}</dd>
-          <dt>Trạng thái lần ghi nhận</dt>
-          <dd>{slot.reportedAt ? <SlotStatus state={slot.reportedState} /> : '—'}</dd>
-        </dl>
+        <div className="parking-detail-body">
+          <dl className="ws-kv">
+            <dt>Mã vị trí</dt>
+            <dd>
+              <strong>{slot.slotId}</strong>
+            </dd>
+            <dt>Trạng thái</dt>
+            <dd>
+              <SlotStatus state={slot.state} />
+            </dd>
+            <dt>Cảm biến báo</dt>
+            <dd>{time(slot.reportedAt)}</dd>
+            <dt>Trạng thái gốc</dt>
+            <dd>{slot.reportedAt ? <SlotStatus state={slot.reportedState} /> : '—'}</dd>
+          </dl>
+          {canBook && (
+            <div className="ws-section-divider">
+              <p className="parking-meta">
+                Trạng thái trống hiện tại không đảm bảo còn chỗ trong khung giờ tương lai.
+              </p>
+              <Link
+                to={routes.bookings.path}
+                className="ds-button"
+                data-variant="outline"
+                data-size="sm"
+              >
+                <CalendarCheck size={15} aria-hidden="true" />
+                Kiểm tra đặt chỗ khung giờ tới
+              </Link>
+            </div>
+          )}
+        </div>
       ) : (
         <EmptyState
           title="Chọn một vị trí"
-          description="Chọn từ sơ đồ hoặc danh sách để xem chi tiết."
+          description="Nhấp vào ô trên sơ đồ hoặc dòng trong danh sách để xem thông tin."
         />
       )}
     </Card>
@@ -50,16 +78,24 @@ function SlotDetails({ slot }: { slot?: Slot }): React.JSX.Element {
 
 export function ParkingPage(): React.JSX.Element {
   const { backend } = useOutletContext<LayoutContext>()
+  const { session } = useAuth()
+  const role = session.status === 'authenticated' ? session.user.role : null
+  const canBook = Boolean(role && canAccessRoute(routes.bookings.path, role))
   const origin = backend.config?.baseUrl
+  const [searchParams, setSearchParams] = useSearchParams()
   const query = useParkingOccupancy(origin)
   const autoRefresh = useMonitoringStore((s) => s.autoRefresh)
   const realtimeConnected = useMonitoringStore((s) => s.realtimeConnected)
   const parkingIntervalMs = useMonitoringStore((s) => s.parkingIntervalMs)
   const connectionRestoredAt = useMonitoringStore((s) => s.connectionRestoredAt)
+
+  const paramStatus = searchParams.get('status') ?? ''
+  const filter = ['FREE', 'OCCUPIED', 'UNKNOWN'].includes(paramStatus) ? paramStatus : ''
+  const paramSlot = searchParams.get('slot')
   const [view, setView] = useState<'map' | 'list'>('map')
-  const [search, setSearch] = useState('')
-  const [filter, setFilter] = useState('')
-  const [selection, setSelection] = useState<string | null>(null)
+  const [search, setSearch] = useState(paramSlot ?? '')
+  const [selection, setSelection] = useState<string | null>(paramSlot)
+
   const errorKind = query.error instanceof ApiRequestError ? query.error.details.kind : undefined
   const retry = (): void => {
     void query.refetch({ cancelRefetch: false })
@@ -77,13 +113,31 @@ export function ParkingPage(): React.JSX.Element {
   const metrics = data && occupancyMetrics(data)
   const slots = metrics && data ? data.slots : []
   const selected = slots.find((slot) => slot.slotId === selection)
+  const searchTrimmed = search.trim().toLocaleLowerCase()
   const matching = slots.filter(
     (slot) =>
-      slot.slotId.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()) &&
+      slot.slotId.toLocaleLowerCase().includes(searchTrimmed) &&
       (!filter || slot.state === filter)
   )
+  const highlightedId = searchTrimmed && matching.length === 1 ? matching[0].slotId : selected?.slotId ?? null
+
+  const applyFilter = (next: string): void => {
+    const nextParams = new URLSearchParams(searchParams)
+    if (next) nextParams.set('status', next)
+    else nextParams.delete('status')
+    setSearchParams(nextParams, { replace: true })
+  }
+
+  const clearFilters = (): void => {
+    setSearch('')
+    setSearchParams({}, { replace: true })
+  }
+
   const select = (id: string): void => setSelection(id)
-  if (selection && metrics && !selected) setSelection(null)
+  if (selection && metrics && (!selected || !matching.some((slot) => slot.slotId === selection))) {
+    setSelection(null)
+  }
+
   const monitoringState = deriveMonitoringState({
     enabled: Boolean(origin),
     autoRefresh,
@@ -97,16 +151,17 @@ export function ParkingPage(): React.JSX.Element {
   })
 
   return (
-    <div className="shell-page parking-page">
+    <div className="shell-page parking-page ws-page-compact">
       <PageHeader
         title="Bãi đỗ xe"
-        description="Xem trạng thái từng vị trí và lần cảm biến báo gần nhất."
+        description="Tìm nhanh mã vị trí, lọc theo trạng thái cảm biến và xem lần cập nhật gần nhất."
         actions={
-          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
+          <div className="ws-header-actions">
             <LiveStatusBadge state={monitoringState} intervalMs={parkingIntervalMs} />
             <Button
               variant="outline"
-              icon={<RefreshCw size={16} />}
+              size="sm"
+              icon={<RefreshCw size={15} />}
               onClick={retry}
               loading={query.isFetching}
               disabled={!origin}
@@ -116,17 +171,7 @@ export function ParkingPage(): React.JSX.Element {
           </div>
         }
       />
-      {query.dataUpdatedAt > 0 && (
-        <p className="parking-meta" role="status">
-          Lấy dữ liệu lần cuối: {time(query.dataUpdatedAt)} ·{' '}
-          {autoRefresh
-            ? realtimeConnected
-              ? 'Nhận cập nhật qua WebSocket'
-              : `REST polling mỗi ${parkingIntervalMs / 1000}s`
-            : 'Tự làm mới đang tạm dừng'}
-          {query.isFetching ? ' · Đang cập nhật…' : ''}
-        </p>
-      )}
+
       {!origin ? (
         <Card>
           {backend.config ? (
@@ -163,20 +208,74 @@ export function ParkingPage(): React.JSX.Element {
             recentlyRestored={connectionRestoredAt !== null}
             hasSnapshot={Boolean(data)}
           />
-          <section className="parking-stats" aria-label="Thống kê bãi đỗ">
-            <StatCard title="Tổng vị trí" value={metrics.total} />
-            <StatCard title="Còn trống" value={data.freeCount} tone="success" />
-            <StatCard title="Đang sử dụng" value={data.occupiedCount} tone="danger" />
-            <StatCard title="Chưa xác định" value={data.unknownCount} tone="neutral" />
-            <StatCard
-              title="Tỷ lệ sử dụng"
-              value={metrics.rate === null ? '—' : `${percent.format(metrics.rate)}%`}
-            />
-          </section>
-          {!query.isError && !data.stale && !data.unknownCount && data.suggestedSlot &&
+
+          {/* Compact Filter Pill Bar (replaces 5 bulky StatCards) */}
+          <div className="ws-toolbar-meta">
+            <div className="ws-pill-bar" role="group" aria-label="Lọc theo trạng thái vị trí đỗ">
+              <button
+                type="button"
+                className="ws-pill"
+                aria-pressed={filter === ''}
+                onClick={() => applyFilter('')}
+              >
+                <span>Tất cả</span>
+                <span className="ws-pill-count">{metrics.total}</span>
+              </button>
+              <button
+                type="button"
+                className="ws-pill"
+                data-tone="success"
+                aria-pressed={filter === 'FREE'}
+                onClick={() => applyFilter(filter === 'FREE' ? '' : 'FREE')}
+              >
+                <span className="ws-pill-dot" aria-hidden="true" />
+                <span>Còn trống</span>
+                <span className="ws-pill-count">{data.freeCount}</span>
+              </button>
+              <button
+                type="button"
+                className="ws-pill"
+                data-tone="danger"
+                aria-pressed={filter === 'OCCUPIED'}
+                onClick={() => applyFilter(filter === 'OCCUPIED' ? '' : 'OCCUPIED')}
+              >
+                <span className="ws-pill-dot" aria-hidden="true" />
+                <span>Đang sử dụng</span>
+                <span className="ws-pill-count">{data.occupiedCount}</span>
+              </button>
+              <button
+                type="button"
+                className="ws-pill"
+                data-tone="neutral"
+                aria-pressed={filter === 'UNKNOWN'}
+                onClick={() => applyFilter(filter === 'UNKNOWN' ? '' : 'UNKNOWN')}
+              >
+                <span className="ws-pill-dot" aria-hidden="true" />
+                <span>Chưa xác định</span>
+                <span className="ws-pill-count">{data.unknownCount}</span>
+              </button>
+            </div>
+            <span className="parking-meta" role="status">
+              Tỷ lệ: <strong>{metrics.rate === null ? '—' : `${percent.format(metrics.rate)}%`}</strong> ·{' '}
+              {autoRefresh
+                ? realtimeConnected
+                  ? 'WebSocket'
+                  : `Polling ${parkingIntervalMs / 1000}s`
+                : 'Tạm dừng'}{' '}
+              · {time(query.dataUpdatedAt)}
+            </span>
+          </div>
+
+          {!query.isError &&
+            !data.stale &&
+            !data.unknownCount &&
+            data.suggestedSlot &&
             data.slots.some((s) => s.slotId === data.suggestedSlot && s.state === 'FREE') && (
-              <p role="status">Gợi ý đỗ xe tại <strong>{data.suggestedSlot}</strong> · Chưa giữ chỗ</p>
+              <p className="dashboard-suggestion" role="status">
+                Gợi ý đỗ xe tại <strong>{data.suggestedSlot}</strong> · Chưa giữ chỗ
+              </p>
             )}
+
           {slots.length === 0 ? (
             <Card>
               <EmptyState title="Bãi chưa có vị trí đỗ" />
@@ -185,13 +284,13 @@ export function ParkingPage(): React.JSX.Element {
             <div className="parking-workspace">
               <Card
                 title={view === 'map' ? 'Sơ đồ vị trí' : 'Danh sách vị trí'}
-                description={view === 'map' ? 'Sơ đồ logic theo mã vị trí.' : undefined}
+                description={`Hiển thị ${matching.length}/${slots.length} vị trí${view === 'map' ? ' · Ô ngoài bộ lọc được làm mờ giữ nguyên bố cục.' : ''}`}
                 header={
                   <div className="parking-view" role="group" aria-label="Chế độ xem">
                     <Button
                       size="sm"
                       variant={view === 'map' ? 'secondary' : 'ghost'}
-                      icon={<Grid2X2 size={16} />}
+                      icon={<Grid2X2 size={15} />}
                       aria-pressed={view === 'map'}
                       onClick={() => setView('map')}
                     >
@@ -200,7 +299,7 @@ export function ParkingPage(): React.JSX.Element {
                     <Button
                       size="sm"
                       variant={view === 'list' ? 'secondary' : 'ghost'}
-                      icon={<List size={16} />}
+                      icon={<List size={15} />}
                       aria-pressed={view === 'list'}
                       onClick={() => setView('list')}
                     >
@@ -216,12 +315,17 @@ export function ParkingPage(): React.JSX.Element {
                       type="search"
                       value={search}
                       onChange={(event) => setSearch(event.target.value)}
-                      placeholder="Nhập mã vị trí"
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' && matching.length === 1) {
+                          setSelection(matching[0].slotId)
+                        }
+                      }}
+                      placeholder="Ví dụ: S1, S2…"
                     />
                   </label>
                   <label>
                     Trạng thái
-                    <select value={filter} onChange={(event) => setFilter(event.target.value)}>
+                    <select value={filter} onChange={(event) => applyFilter(event.target.value)}>
                       <option value="">Tất cả</option>
                       <option value="FREE">Còn trống</option>
                       <option value="OCCUPIED">Đang sử dụng</option>
@@ -229,23 +333,30 @@ export function ParkingPage(): React.JSX.Element {
                     </select>
                   </label>
                   {(search || filter) && (
-                    <Button
-                      variant="ghost"
-                      onClick={() => {
-                        setSearch('')
-                        setFilter('')
-                      }}
-                    >
+                    <Button variant="ghost" size="sm" onClick={clearFilters}>
                       Xóa bộ lọc
                     </Button>
                   )}
                 </div>
-                {matching.length === 0 && <EmptyState title="Không có vị trí phù hợp" />}
+
+                {matching.length === 0 && (
+                  <EmptyState
+                    title="Không có vị trí phù hợp"
+                    description="Thử xóa bộ lọc hoặc đổi mã tìm kiếm."
+                    action={
+                      <Button variant="outline" size="sm" onClick={clearFilters}>
+                        Xóa bộ lọc
+                      </Button>
+                    }
+                  />
+                )}
+
                 {view === 'map' ? (
                   <ParkingMap
                     slots={slots}
                     visibleIds={new Set(matching.map((slot) => slot.slotId))}
                     selectedId={selected?.slotId ?? null}
+                    highlightedId={highlightedId}
                     onSelect={select}
                   />
                 ) : (
@@ -254,6 +365,8 @@ export function ParkingPage(): React.JSX.Element {
                       caption="Danh sách vị trí đỗ"
                       rows={matching}
                       rowKey={(slot) => slot.slotId}
+                      selectedKey={selected?.slotId ?? null}
+                      onRowSelect={(slot) => select(slot.slotId)}
                       columns={[
                         {
                           id: 'code',
@@ -284,7 +397,7 @@ export function ParkingPage(): React.JSX.Element {
                   )
                 )}
               </Card>
-              <SlotDetails slot={selected} />
+              <SlotDetails slot={selected} canBook={canBook} />
             </div>
           )}
         </>

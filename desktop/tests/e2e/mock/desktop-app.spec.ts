@@ -16,7 +16,16 @@ let mockServer: MockServerController
 let electronApp: ElectronApplication
 let page: Page
 
+async function openLoginFromLanding(): Promise<void> {
+  const loginInput = page.getByLabel(/Tên đăng nhập/i)
+  if (!(await loginInput.isVisible().catch(() => false))) {
+    await page.locator('.landing-cta-primary').click()
+  }
+  await expect(loginInput).toBeVisible()
+}
+
 async function loginAs(username: string, password: string): Promise<void> {
+  await openLoginFromLanding()
   await page.getByLabel(/Tên đăng nhập/i).fill(username)
   await page.getByLabel(/^Mật khẩu/i).fill(password)
   await page.getByRole('button', { name: 'Đăng nhập' }).click()
@@ -54,13 +63,40 @@ test.describe('MAIN Smart Parking Desktop — Mock E2E Suite', () => {
     }
   })
 
-  test('1-2. Authentication & Dashboard (KPIs, Recharts Donut, Quick Actions)', async () => {
-    await expect(page.locator('h1')).toContainText('Đăng nhập')
+  test('1-2. Standalone Landing, Authentication & Dashboard (KPIs, Recharts Donut, Quick Actions)', async () => {
+    await expect(page.locator('h1')).toContainText('Quản lý bãi đỗ xe')
+    await expect(page.locator('.landing-illustration')).toBeVisible()
+    await expect(page.locator('.brand-logo')).toHaveCount(1)
+    await expect(page.getByLabel(/Tên đăng nhập/i)).toHaveCount(0)
+    expect(mockServer.occupancyHits).toBe(0)
+
+    // Theme toggle on Landing Page
+    await page.locator('label:has(#landing-theme-dark)').click()
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+    await page.locator('label:has(#landing-theme-light)').click()
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+
+    // Register navigation & back to Landing Page
+    await page.getByRole('button', { name: 'Tạo tài khoản' }).click()
+    await expect(page.locator('h1')).toHaveText('Đăng ký tài khoản')
+    await page.getByRole('link', { name: 'Quay lại', exact: true }).click()
+    await expect(page.locator('h1')).toContainText('Quản lý bãi đỗ xe')
+
+    // Login navigation & back to Landing Page
+    await page.locator('.landing-cta-primary').click()
+    await expect(page.locator('h1')).toHaveText('Đăng nhập')
+    await expect(page.getByText('Điều hành bãi đỗ xe')).toBeVisible()
+    await expect(page.locator('.brand-logo')).toHaveCount(1)
+    await page.getByRole('link', { name: 'Quay lại', exact: true }).click()
+    await expect(page.locator('h1')).toContainText('Quản lý bãi đỗ xe')
+
     await loginAs('e2e_admin', 'mock-pass')
 
     await expect(page.locator('.dashboard-donut')).toBeVisible()
     await expect(page.getByText('ESP32-01')).toBeVisible()
     await expect(page.getByText('Thao tác nhanh')).toBeVisible()
+    await page.locator('.dashboard-primary button.parking-slot').first().click()
+    await expect(page.locator('.dashboard-slot-detail')).toBeVisible()
     const permission = await page.evaluate(async () => {
       const status = await navigator.permissions.query({ name: 'geolocation' })
       return status.state
@@ -80,7 +116,7 @@ test.describe('MAIN Smart Parking Desktop — Mock E2E Suite', () => {
 
     await page.getByRole('link', { name: 'Báo cáo' }).first().click()
     await expect(page.locator('h1')).toHaveText('Báo cáo')
-    await expect(page.getByRole('heading', { name: 'Phiên vào trong kỳ', exact: true })).toBeVisible()
+    await expect(page.getByText('Phiên vào trong kỳ', { exact: true }).first()).toBeVisible()
     expect(mockServer.occupancyHits - hitsBefore).toBeLessThanOrEqual(1)
 
     await page.getByRole('button', { name: /Tạm dừng/i }).click()
@@ -225,7 +261,8 @@ test.describe('MAIN Smart Parking Desktop — Mock E2E Suite', () => {
   test('13. Cache isolation & RBAC when switching from ADMIN to USER', async () => {
     await loginAs('e2e_admin', 'mock-pass')
     await page.getByRole('button', { name: 'Đăng xuất' }).first().click()
-    await expect(page.locator('h1')).toContainText('Đăng nhập')
+    await expect(page.locator('h1')).toContainText('Quản lý bãi đỗ xe')
+    await expect(page.getByLabel(/Tên đăng nhập/i)).toHaveCount(0)
 
     await loginAs('e2e_user', 'mock-pass')
     await expect(page.getByRole('link', { name: 'Người dùng' })).toHaveCount(0)
@@ -233,6 +270,7 @@ test.describe('MAIN Smart Parking Desktop — Mock E2E Suite', () => {
     await expect(page.getByRole('link', { name: 'Nhật ký hệ thống' })).toHaveCount(0)
   })
   test('login reports an unavailable backend and succeeds after recovery', async () => {
+    await openLoginFromLanding()
     await expect(page.locator('h1')).toHaveText('Đăng nhập')
     mockServer.setDisconnected(true)
     try {
@@ -244,6 +282,63 @@ test.describe('MAIN Smart Parking Desktop — Mock E2E Suite', () => {
       mockServer.setDisconnected(false)
     }
     await loginAs('e2e_user', 'mock-pass')
+  })
+
+  test('landing page fits supported resolutions and active session restores straight to dashboard', async () => {
+    const cdp = await page.context().newCDPSession(page)
+    try {
+      const sizes = [
+        [1024, 700],
+        [1366, 768],
+        [1536, 864],
+        [1920, 1080],
+        [2560, 1440]
+      ]
+      for (const theme of ['light', 'dark'] as const) {
+        await page.locator(`label:has(#landing-theme-${theme})`).click()
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+        for (const [width, height] of sizes) {
+          await cdp.send('Emulation.setDeviceMetricsOverride', {
+            width,
+            height,
+            deviceScaleFactor: 1,
+            mobile: false
+          })
+          const result = await page.evaluate(() => {
+            const overflowX = document.documentElement.scrollWidth > window.innerWidth + 1
+            const selectors = [
+              '.landing-header .brand-logo',
+              '.landing-title',
+              '.landing-description',
+              '.landing-cta-primary',
+              '.landing-cta-secondary',
+              '.landing-illustration',
+              '.landing-footer'
+            ]
+            const clipped = selectors.filter((sel) => {
+              const el = document.querySelector(sel)
+              if (!el) return true
+              const r = el.getBoundingClientRect()
+              return r.top < -1 || r.bottom > window.innerHeight + 2
+            })
+            return { overflowX, clipped }
+          })
+          expect(result.overflowX, `overflowX ${theme} ${width}x${height}`).toBe(false)
+          if (width === 1366 && height === 768) {
+            expect(result.clipped, `1366x768 fold ${theme}`).toEqual([])
+          }
+        }
+      }
+    } finally {
+      await cdp.send('Emulation.clearDeviceMetricsOverride')
+      await cdp.detach()
+    }
+
+    // Active session restore goes directly to Dashboard without showing Landing Page
+    await loginAs('e2e_admin', 'mock-pass')
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await expect(page.locator('h1')).toHaveText('Tổng quan')
+    await expect(page.locator('.landing-shell')).toHaveCount(0)
   })
 
   test('redesign fits the supported viewports in both themes', async () => {
@@ -258,6 +353,7 @@ test.describe('MAIN Smart Parking Desktop — Mock E2E Suite', () => {
     const cdp = await page.context().newCDPSession(page)
     try {
       const sizes = [
+        [2560, 1440],
         [1920, 1080],
         [1600, 900],
         [1440, 900],
@@ -326,5 +422,74 @@ test.describe('MAIN Smart Parking Desktop — Mock E2E Suite', () => {
       await cdp.send('Emulation.clearDeviceMetricsOverride')
       await cdp.detach()
     }
+  })
+
+  test('15. Functional-First 10-page workflow checks', async () => {
+    mockServer.setDeviceOffline(true)
+    await loginAs('e2e_admin', 'mock-pass')
+
+    // 1. Dashboard triage -> Offline device -> DetailPane -> filter preserved
+    await expect(page.getByRole('heading', { name: 'Cần kiểm tra', exact: true })).toBeVisible()
+    await page.getByRole('link', { name: /ESP32-02 ngoại tuyến/i }).click()
+    await expect(page.locator('h1')).toHaveText('Thiết bị IoT')
+    await expect(page.getByRole('button', { name: /Ngoại tuyến/i }).first()).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByText('ESP32-02')).toBeVisible()
+    await page.getByRole('button', { name: 'Chi tiết' }).first().click()
+    await expect(page.getByText(/Tải lại danh sách thiết bị/i)).toBeVisible()
+
+    // 2. Parking search -> Map/List sync
+    await page.getByRole('link', { name: 'Bãi đỗ xe', exact: true }).first().click()
+    await page.getByLabel('Tìm mã vị trí').fill('S1')
+    await page.getByRole('button', { name: /S1.*Còn trống/i }).click()
+    await expect(page.getByText('Kiểm tra đặt chỗ khung giờ tới')).toBeVisible()
+    await page.getByRole('button', { name: 'Danh sách' }).click()
+    await expect(page.getByText('Kiểm tra đặt chỗ khung giờ tới')).toBeVisible()
+
+    // 3. Bookings: check availability -> book -> confirm
+    await page.getByRole('link', { name: 'Đặt chỗ đỗ xe', exact: true }).first().click()
+    await page.getByRole('button', { name: /Kiểm tra chỗ trống/i }).click()
+    await expect(page.getByRole('button', { name: /Gửi yêu cầu giữ chỗ/i })).toBeVisible()
+    await page.getByRole('button', { name: /Gửi yêu cầu giữ chỗ/i }).click()
+    await expect(page.getByRole('button', { name: 'Xác nhận' }).first()).toBeVisible()
+
+    // 4. Entry/Exit: DENY scan reason + correction validation
+    await page.getByRole('link', { name: 'Xe vào / ra', exact: true }).first().click()
+    await page.getByRole('button', { name: 'Lượt quét RFID' }).click()
+    await page.getByRole('button', { name: 'Chi tiết' }).last().click()
+    await expect(page.getByText(/CARD_EXPIRED/i).first()).toBeVisible()
+    await page.getByRole('button', { name: 'Phiên gửi xe' }).click()
+    await page.getByRole('button', { name: 'Chi tiết' }).first().click()
+    await expect(page.getByRole('button', { name: 'Xác nhận hiệu chỉnh' })).toBeDisabled()
+
+    // 5. RFID: select card -> mock renewal order (PENDING, not PAID)
+    await page.getByRole('link', { name: 'Thẻ RFID', exact: true }).first().click()
+    await page.getByRole('button', { name: 'Gia hạn' }).first().click()
+    await expect(page.getByRole('button', { name: /Tạo đơn gia hạn/i })).toBeVisible()
+    await page.getByRole('button', { name: /Tạo đơn gia hạn/i }).click()
+    await expect(page.getByText('PENDING').first()).toBeVisible()
+
+    // 6. Users: failed save preserves draft -> retry succeeds
+    mockServer.setFailNextUserUpdate(true)
+    await page.getByRole('link', { name: 'Người dùng', exact: true }).first().click()
+    await page.getByRole('button', { name: 'Chi tiết' }).first().click()
+    const nameField = page.getByLabel(/Họ tên/i)
+    await nameField.fill('E2E User Edited')
+    await page.getByRole('button', { name: 'Lưu thay đổi' }).click()
+    await expect(page.getByText(/Chưa xác định kết quả trên máy chủ|Bản nháp đã nhập vẫn được giữ lại/i).first()).toBeVisible()
+    await expect(nameField).toHaveValue('E2E User Edited')
+    await page.getByRole('button', { name: 'Lưu thay đổi' }).click()
+    await expect(page.getByText(/Đã lưu thay đổi tài khoản từ máy chủ/i)).toBeVisible()
+
+    // 7. Transactions, Reports (separated Cash tab), and Logs details + CSV enabled
+    await page.getByRole('link', { name: 'Giao dịch', exact: true }).first().click()
+    await expect(page.getByRole('button', { name: /Xuất CSV/i })).toBeEnabled()
+    await page.getByRole('link', { name: 'Báo cáo', exact: true }).first().click()
+    await expect(page.getByRole('tab', { name: /Báo cáo vận hành/i })).toBeVisible()
+    await expect(page.getByRole('tab', { name: /Tiền mặt & Thu phí/i })).toBeVisible()
+    await expect(page.getByText('Số liệu nguồn trong kỳ')).toBeVisible()
+    await page.getByRole('link', { name: 'Nhật ký hệ thống', exact: true }).first().click()
+    await expect(page.getByRole('button', { name: /Xuất CSV/i })).toBeEnabled()
+    await page.getByRole('button', { name: 'Chi tiết' }).first().click()
+    await expect(page.getByText('E2E Audit')).toBeVisible()
   })
 })

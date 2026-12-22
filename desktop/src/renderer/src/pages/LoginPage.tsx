@@ -5,10 +5,19 @@ import { useBackendConnection } from '../api/useBackendConnection'
 import { useAuth } from '../auth/authStore'
 import { LoginForm } from '../auth/LoginForm'
 import { BackendStatus } from '../components/BackendStatus'
+import { BrandLogo } from '../components/BrandLogo'
 import { Button, Input } from '../components/ui/Controls'
 import { routes } from '../routes/routeConfig'
 
-function ServerEditor({ url, timeout }: { url: string; timeout: number }): React.JSX.Element {
+function ServerEditor({
+  url,
+  timeout,
+  defaultOpen = false
+}: {
+  url: string
+  timeout: number
+  defaultOpen?: boolean
+}): React.JSX.Element {
   const [address, setAddress] = useState(url)
   const [timeoutMs, setTimeoutMs] = useState(String(timeout))
   const [busy, setBusy] = useState(false)
@@ -29,7 +38,7 @@ function ServerEditor({ url, timeout }: { url: string; timeout: number }): React
   }
 
   return (
-    <details>
+    <details open={defaultOpen}>
       <summary>Cấu hình máy chủ</summary>
       <form className="auth-form" onSubmit={(event) => void save(event)}>
         <Input label="URL máy chủ" value={address} onChange={(e) => setAddress(e.target.value)}
@@ -56,6 +65,7 @@ export function LoginPage(): React.JSX.Element {
   const available = configured && canSendLogin(config.baseUrl)
   return (
     <div className="auth-login">
+      <BrandLogo variant="symbol" size="lg" theme="auto" showText className="auth-login-brand" />
       <h1 id="login-title">{routes.login.title}</h1>
       <p className="auth-login-description">{routes.login.description}</p>
       {registered && (
@@ -88,7 +98,11 @@ export function LoginPage(): React.JSX.Element {
         {configured && <p className="auth-server-address">{config.baseUrl}</p>}
         {config?.managedByEnvironment && <p>Cấu hình kết nối do môi trường khởi chạy quản lý.</p>}
         {config && !config.managedByEnvironment && (
-          <ServerEditor url={config.baseUrl ?? ''} timeout={config.timeoutMs} />
+          <ServerEditor
+            url={config.baseUrl ?? ''}
+            timeout={config.timeoutMs}
+            defaultOpen={!configured}
+          />
         )}
         {configured && !available && <p>Dùng địa chỉ HTTPS để đăng nhập vào máy chủ từ xa.</p>}
         {backend.message && <p>{backend.message}</p>}

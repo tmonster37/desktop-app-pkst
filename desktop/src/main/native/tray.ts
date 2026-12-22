@@ -26,8 +26,7 @@ export class TrayService {
     if (this.tray) return
     try {
       const image = nativeImage.createFromPath(this.iconPath)
-      const resized = image.isEmpty() ? image : image.resize({ width: 16, height: 16 })
-      this.tray = new Tray(resized)
+      this.tray = new Tray(image)
       this.tray.setToolTip('MAIN Smart Parking')
       this.tray.on('double-click', () => this.callbacks.onOpenWindow())
       this.rebuildMenu()

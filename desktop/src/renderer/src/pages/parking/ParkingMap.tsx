@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { CarFront } from 'lucide-react'
 import type { BackendData } from '../../../../shared/apiContracts'
 import { Badge, type Tone } from '../../components/ui/Display'
@@ -17,23 +18,33 @@ export function SlotStatus({ state }: { state: Slot['state'] }): React.JSX.Eleme
 function ParkingSlot({
   slot,
   selected,
+  highlighted,
   onSelect
 }: {
   slot: Slot
   selected: boolean
+  highlighted: boolean
   onSelect: (id: string) => void
 }): React.JSX.Element {
+  const ref = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (highlighted && ref.current && typeof ref.current.scrollIntoView === 'function') {
+      ref.current.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    }
+  }, [highlighted])
+
   return (
     <button
+      ref={ref}
       type="button"
-      className="parking-slot"
+      className={`parking-slot${highlighted ? ' is-highlighted' : ''}`}
       data-state={slot.state}
       aria-pressed={selected}
       onClick={() => onSelect(slot.slotId)}
     >
       <strong>{slot.slotId}</strong>
       <span className="parking-slot-mark" aria-hidden="true">
-        {slot.state === 'OCCUPIED' ? <CarFront size={28} /> : slot.state === 'UNKNOWN' ? '?' : 'P'}
+        {slot.state === 'OCCUPIED' ? <CarFront size={26} /> : slot.state === 'UNKNOWN' ? '?' : 'P'}
       </span>
       <SlotStatus state={slot.state} />
     </button>
@@ -44,11 +55,13 @@ export function ParkingMap({
   slots,
   visibleIds,
   selectedId,
+  highlightedId = null,
   onSelect
 }: {
   slots: Slot[]
   visibleIds: Set<string>
   selectedId: string | null
+  highlightedId?: string | null
   onSelect: (id: string) => void
 }): React.JSX.Element {
   return (
@@ -62,7 +75,12 @@ export function ParkingMap({
         {slots.map((slot) => (
           <li key={slot.slotId}>
             {visibleIds.has(slot.slotId) ? (
-              <ParkingSlot slot={slot} selected={selectedId === slot.slotId} onSelect={onSelect} />
+              <ParkingSlot
+                slot={slot}
+                selected={selectedId === slot.slotId}
+                highlighted={highlightedId === slot.slotId}
+                onSelect={onSelect}
+              />
             ) : (
               <div className="parking-slot parking-slot-filtered" aria-hidden="true">
                 {slot.slotId}

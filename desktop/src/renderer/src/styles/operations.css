@@ -36,18 +36,19 @@
 }
 .operations-bars {
   display: grid;
-  gap: 12px;
+  gap: 10px;
 }
 .operations-bar-row {
   display: grid;
-  grid-template-columns: 130px 1fr 36px;
+  grid-template-columns: 124px 1fr 36px;
   align-items: center;
   gap: 12px;
+  font-size: var(--text-sm);
 }
 .operations-bar-track {
-  height: 14px;
+  height: 12px;
   overflow: hidden;
-  border-radius: 7px;
+  border-radius: 6px;
   background: var(--subtle);
   border: 1px solid var(--border);
 }
@@ -64,11 +65,6 @@
 .operations-bar-track [data-kind='unknown'] {
   background: var(--brand-secondary);
 }
-@media (max-width: 1100px) {
-  .operations-toolbar .ds-field {
-    flex-basis: 220px;
-  }
-}
 .operations-view {
   display: flex;
   flex-wrap: wrap;
@@ -79,20 +75,29 @@
 }
 .operations-note {
   color: var(--muted);
-  font-size: var(--text-sm);
+  font-size: var(--text-xs);
+}
+.operations-subtext {
+  color: var(--muted);
+  font-size: var(--text-xs);
+  margin-top: 2px;
 }
 .operations-device-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: var(--space-3);
 }
 .operations-device-card {
   display: grid;
   gap: var(--space-3);
-  padding: var(--space-4);
+  padding: var(--space-3) var(--space-4);
   border: 1px solid var(--border);
   border-radius: var(--radius-3);
   background: var(--subtle);
+}
+.operations-device-card.is-selected {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 22%, transparent);
 }
 .operations-device-head {
   display: flex;

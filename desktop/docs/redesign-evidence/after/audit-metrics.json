@@ -1,0 +1,147 @@
+{
+  "blockedUrls": [],
+  "fontInfo": {
+    "loaded": [
+      {
+        "family": "Be Vietnam Pro",
+        "weight": "400",
+        "style": "normal"
+      },
+      {
+        "family": "Be Vietnam Pro",
+        "weight": "400",
+        "style": "normal"
+      },
+      {
+        "family": "Be Vietnam Pro",
+        "weight": "400",
+        "style": "normal"
+      },
+      {
+        "family": "Be Vietnam Pro",
+        "weight": "500",
+        "style": "normal"
+      },
+      {
+        "family": "Be Vietnam Pro",
+        "weight": "500",
+        "style": "normal"
+      },
+      {
+        "family": "Be Vietnam Pro",
+        "weight": "500",
+        "style": "normal"
+      },
+      {
+        "family": "Be Vietnam Pro",
+        "weight": "600",
+        "style": "normal"
+      },
+      {
+        "family": "Be Vietnam Pro",
+        "weight": "600",
+        "style": "normal"
+      },
+      {
+        "family": "Be Vietnam Pro",
+        "weight": "600",
+        "style": "normal"
+      },
+      {
+        "family": "Be Vietnam Pro",
+        "weight": "700",
+        "style": "normal"
+      },
+      {
+        "family": "Be Vietnam Pro",
+        "weight": "700",
+        "style": "normal"
+      },
+      {
+        "family": "Be Vietnam Pro",
+        "weight": "700",
+        "style": "normal"
+      }
+    ],
+    "checks": [
+      {
+        "label": "Tiêu đề landing",
+        "fontFamily": "\"Be Vietnam Pro\", \"Segoe UI\", system-ui, sans-serif",
+        "fontWeight": "700",
+        "fontSize": "41.04px"
+      },
+      {
+        "label": "Tiêu đề đăng nhập",
+        "fontFamily": "\"Be Vietnam Pro\", \"Segoe UI\", system-ui, sans-serif",
+        "fontWeight": "700",
+        "fontSize": "30px"
+      },
+      {
+        "label": "Nhãn form",
+        "fontFamily": "\"Be Vietnam Pro\", \"Segoe UI\", system-ui, sans-serif",
+        "fontWeight": "500",
+        "fontSize": "13px"
+      },
+      {
+        "label": "Nút Đăng nhập",
+        "fontFamily": "\"Be Vietnam Pro\", \"Segoe UI\", system-ui, sans-serif",
+        "fontWeight": "600",
+        "fontSize": "14px"
+      }
+    ],
+    "overflowX": false
+  },
+  "landingTitleFonts": [
+    {
+      "familyName": "Be Vietnam Pro",
+      "postScriptName": "BeVietnamPro-Bold",
+      "isCustomFont": true,
+      "glyphCount": 19
+    }
+  ],
+  "loginBtnFonts": [
+    {
+      "familyName": "Be Vietnam Pro SemiBold",
+      "postScriptName": "BeVietnamPro-SemiBold",
+      "isCustomFont": true,
+      "glyphCount": 9
+    }
+  ],
+  "lightContrast": {
+    "bodyTextVsSurface": 14.79,
+    "mutedVsSurface": 7.58,
+    "primaryBtnTextVsBg": 5.47,
+    "linkVsSurface": 7.58,
+    "inputBorderVsSurface": 4.12,
+    "brandTitleVsPanel": 16.04,
+    "raw": {
+      "bodyColor": "rgb(23, 43, 45)",
+      "surfaceBg": "rgb(255, 255, 255)",
+      "btnColor": "rgb(255, 255, 255)",
+      "btnBg": "rgb(15, 118, 110)",
+      "inputBorder": "rgb(107, 129, 132)"
+    }
+  },
+  "darkContrast": {
+    "bodyTextVsSurface": 14.86,
+    "mutedVsSurface": 6.48,
+    "primaryBtnTextVsBg": 10.01,
+    "linkVsSurface": 10.9,
+    "inputBorderVsSurface": 3.23,
+    "raw": {
+      "bodyColor": "rgb(240, 247, 247)",
+      "surfaceBg": "rgb(22, 35, 38)",
+      "btnColor": "rgb(12, 20, 22)",
+      "btnBg": "rgb(45, 212, 191)",
+      "inputBorder": "rgb(90, 116, 120)"
+    }
+  },
+  "extraFonts": {
+    "loadedWeights": [
+      "400",
+      "500",
+      "600",
+      "700"
+    ]
+  }
+}

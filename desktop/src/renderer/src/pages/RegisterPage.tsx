@@ -12,6 +12,7 @@ import { useBackendConnection } from '../api/useBackendConnection'
 import { useAuth } from '../auth/authStore'
 import { PasswordInput } from '../auth/PasswordInput'
 import { BackendStatus } from '../components/BackendStatus'
+import { BrandLogo } from '../components/BrandLogo'
 import { Button, Input } from '../components/ui/Controls'
 import { routes } from '../routes/routeConfig'
 
@@ -105,7 +106,8 @@ export function RegisterPage(): React.JSX.Element {
   }
 
   return (
-    <div className="auth-login">
+    <div className="auth-login auth-register">
+      <BrandLogo variant="symbol" size="sm" theme="auto" showText className="auth-register-brand" />
       <h1 id="login-title">{routes.register.title}</h1>
       <p className="auth-login-description">{routes.register.description}</p>
       <form className="auth-form" noValidate onSubmit={(e) => void handleSubmit(e)} aria-busy={busy}>

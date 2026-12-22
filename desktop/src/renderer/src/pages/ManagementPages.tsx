@@ -1,7 +1,8 @@
 import { BookingConsole } from './CloseoutPanels'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Download } from 'lucide-react'
+import { CalendarCheck, Download, Plus, RefreshCw, RotateCcw } from 'lucide-react'
+import { useSearchParams } from 'react-router'
 import { useAuth } from '../auth/authStore'
 import {
   ApiRequestError,
@@ -17,8 +18,9 @@ import { exportRowsToCsv } from '../utils/exportCsv'
 import type { ManagementQuery } from '../../../shared/apiTypes'
 import type { BackendData } from '../../../shared/apiContracts'
 import { Button, Input, Select } from '../components/ui/Controls'
-import { Badge, Card } from '../components/ui/Display'
+import { Badge, EmptyState } from '../components/ui/Display'
 import { DataTable } from '../components/ui/DataTable'
+import { DetailPane } from '../components/ui/DetailPane'
 import { Modal } from '../components/ui/Modal'
 import { PageHeader, Pagination, Toast } from '../components/ui/Extras'
 import '../styles/management.css'
@@ -27,6 +29,7 @@ type Session = BackendData['parkingSessions']['items'][number]
 type Scan = BackendData['scanLogs']['items'][number]
 type ParkingCard = BackendData['cards']['items'][number]
 type User = BackendData['users']['items'][number]
+
 const date = (value: string | null): string =>
   value
     ? new Intl.DateTimeFormat('vi-VN', {
@@ -35,7 +38,15 @@ const date = (value: string | null): string =>
         timeZone: 'Asia/Ho_Chi_Minh'
       }).format(new Date(value))
     : '—'
+
 const friendlyError = 'Không tải được dữ liệu. Kiểm tra kết nối hoặc quyền truy cập.'
+
+const correctionConsequences: Record<'CLOSE' | 'VOID_ENTRY' | 'REOPEN', string> = {
+  CLOSE: 'Đóng phiên đang mở thủ công (closureType = ADMIN) và giải phóng thẻ khỏi phiên hiện tại.',
+  VOID_ENTRY: 'Hủy bỏ lượt vào sai lệch; phiên chuyển VOIDED và không còn hiệu lực tính phí.',
+  REOPEN: 'Mở lại phiên đã đóng (cần còn chỗ trống và thẻ chưa có phiên OPEN khác).'
+}
+
 function useFeedback(): {
   message: string
   setMessage: (message: string) => void
@@ -48,6 +59,7 @@ function useFeedback(): {
     toast: <Toast message={message} onDismiss={() => setMessage('')} />
   }
 }
+
 function PageControls({
   page,
   total,
@@ -59,24 +71,8 @@ function PageControls({
 }): React.JSX.Element | null {
   return <Pagination page={page + 1} pageCount={total} onChange={(next) => setPage(next - 1)} />
 }
-function Detail({
-  title,
-  open,
-  close,
-  children
-}: {
-  title: string
-  open: boolean
-  close: () => void
-  children: React.ReactNode
-}): React.JSX.Element {
-  return (
-    <Modal title={title} open={open} onClose={close}>
-      <dl className="management-detail">{children}</dl>
-    </Modal>
-  )
-}
-function Item({ label, value }: { label: string; value: React.ReactNode }): React.JSX.Element {
+
+function KvItem({ label, value }: { label: string; value: React.ReactNode }): React.JSX.Element {
   return (
     <>
       <dt>{label}</dt>
@@ -84,13 +80,21 @@ function Item({ label, value }: { label: string; value: React.ReactNode }): Reac
     </>
   )
 }
+
 export function EntryExitPage(): React.JSX.Element {
-  const [tab, setTab] = useState<'sessions' | 'scans'>('sessions')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const { session } = useAuth()
+  const admin = session.status === 'authenticated' && session.user.role === 'ADMIN'
+  const tab: 'sessions' | 'scans' =
+    searchParams.get('tab') === 'scans' && admin ? 'scans' : 'sessions'
+  const paramDecision = searchParams.get('decision') ?? ''
+  const decision = ['ALLOW', 'DENY'].includes(paramDecision) ? paramDecision : ''
+
+  const [showBookings, setShowBookings] = useState(false)
   const [page, setPage] = useState(0)
   const [status, setStatus] = useState('')
   const [cardId, setCardId] = useState('')
   const [gate, setGate] = useState('')
-  const [decision, setDecision] = useState('')
   const [uid, setUid] = useState('')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
@@ -98,18 +102,21 @@ export function EntryExitPage(): React.JSX.Element {
   const [selectedScan, setSelectedScan] = useState<Scan | null>(null)
   const [correctionAction, setCorrectionAction] = useState<'CLOSE' | 'VOID_ENTRY' | 'REOPEN'>('CLOSE')
   const [correctionReason, setCorrectionReason] = useState('')
+  const [confirmCorrection, setConfirmCorrection] = useState(false)
+  const [correctionError, setCorrectionError] = useState('')
   const [sessionBusy, setSessionBusy] = useState(false)
   const client = useQueryClient()
-  const { session } = useAuth()
-  const admin = session.status === 'authenticated' && session.user.role === 'ADMIN'
+
   const resource = tab === 'sessions' || !admin ? 'sessions' : 'scans'
   const invalidCardId =
-    !!cardId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cardId)
+    Boolean(cardId) && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cardId)
+  const hasFilters = Boolean(from || to || (resource === 'sessions' ? status || cardId : gate || uid || decision))
+
   const query: ManagementQuery = {
     page,
     size: 20,
-    ...(from ? { from: new Date(from + 'T00:00:00+07:00').toISOString() } : {}),
-    ...(to ? { to: new Date(Date.parse(to + 'T00:00:00+07:00') + 86_400_000).toISOString() } : {}),
+    ...(from ? { from: new Date(`${from}T00:00:00+07:00`).toISOString() } : {}),
+    ...(to ? { to: new Date(Date.parse(`${to}T00:00:00+07:00`) + 86_400_000).toISOString() } : {}),
     ...(resource === 'sessions'
       ? { ...(status ? { status } : {}), ...(cardId ? { cardId } : {}) }
       : { ...(gate ? { gate } : {}), ...(uid ? { uid } : {}), ...(decision ? { decision } : {}) })
@@ -129,10 +136,39 @@ export function EntryExitPage(): React.JSX.Element {
   const scans = useManagementPage<Scan>('scans', query, resource === 'scans', polling)
   const active = resource === 'sessions' ? sessions : scans
   const feedback = useFeedback()
+
+  const switchTab = (next: 'sessions' | 'scans'): void => {
+    setPage(0)
+    setSelectedSession(null)
+    setSelectedScan(null)
+    setCorrectionError('')
+    const params = new URLSearchParams(searchParams)
+    if (next === 'scans') params.set('tab', 'scans')
+    else {
+      params.delete('tab')
+      params.delete('decision')
+    }
+    setSearchParams(params, { replace: true })
+  }
+
+  const clearFilters = (): void => {
+    setStatus('')
+    setCardId('')
+    setGate('')
+    setUid('')
+    setFrom('')
+    setTo('')
+    setPage(0)
+    const params = new URLSearchParams()
+    if (resource === 'scans') params.set('tab', 'scans')
+    setSearchParams(params, { replace: true })
+  }
+
   const handleExportResult = (result: Awaited<ReturnType<typeof exportRowsToCsv>>): void => {
-    if (result.status === 'saved') feedback.setMessage('Đã xuất tập tin CSV.')
+    if (result.status === 'saved') feedback.setMessage('Đã xuất tập tin CSV (trang hiện tại).')
     else if (result.status === 'error') feedback.setMessage(result.message)
   }
+
   const exportEntryExit = async (): Promise<void> => {
     if (resource === 'sessions' && sessions.data?.items.length) {
       handleExportResult(
@@ -152,22 +188,43 @@ export function EntryExitPage(): React.JSX.Element {
       )
     }
   }
-  function openSessionModal(row: Session): void {
+
+  function selectSessionRow(row: Session): void {
+    setSelectedScan(null)
     setSelectedSession(row)
     setCorrectionAction(row.status === 'CLOSED' ? 'REOPEN' : 'CLOSE')
     setCorrectionReason('')
+    setConfirmCorrection(false)
+    setCorrectionError('')
   }
+
+  function selectScanRow(row: Scan): void {
+    setSelectedSession(null)
+    setSelectedScan(row)
+  }
+
   async function submitCorrection(): Promise<void> {
-    if (!selectedSession || sessionBusy || correctionReason.trim().length < 10) return
+    if (!selectedSession || sessionBusy) return
+    const trimmed = correctionReason.trim()
+    if (trimmed.length < 10) {
+      setCorrectionError('Lý do hiệu chỉnh phải có tối thiểu 10 ký tự.')
+      return
+    }
+    if (!confirmCorrection) {
+      setCorrectionError('Hãy tick xác nhận trước khi thực hiện hiệu chỉnh.')
+      return
+    }
+    setCorrectionError('')
     setSessionBusy(true)
     try {
       const updated = await managementWrite<Session>('correctSession', {
         id: selectedSession.id,
         action: correctionAction,
-        reason: correctionReason.trim()
+        reason: trimmed
       })
       setSelectedSession(updated)
       setCorrectionReason('')
+      setConfirmCorrection(false)
       await Promise.all([
         client.invalidateQueries({ queryKey: ['management', 'sessions'] }),
         client.invalidateQueries({ queryKey: ['management', 'cards'] }),
@@ -178,17 +235,21 @@ export function EntryExitPage(): React.JSX.Element {
       const msg =
         error instanceof ApiRequestError && error.details.code === 'SESSION_CAPACITY_CONFLICT'
           ? 'Không thể mở lại vì chủ thẻ/thẻ đang có phiên mở khác hoặc bãi đã đầy.'
-          : 'Không hiệu chỉnh được phiên. Kiểm tra trạng thái phiên, lý do (≥ 10 ký tự) hoặc quyền.'
+          : error instanceof ApiRequestError && error.details.kind === 'forbidden'
+            ? 'Bạn không có quyền thực hiện hiệu chỉnh phiên này.'
+            : 'Không hiệu chỉnh được phiên. Kiểm tra trạng thái phiên, lý do (≥ 10 ký tự) hoặc quyền.'
       const unconfirmed = unconfirmedWriteMessage(error)
       if (unconfirmed) {
         setSelectedSession(null)
         void client.invalidateQueries({ queryKey: ['management', 'sessions'] })
       }
+      setCorrectionError(unconfirmed ?? msg)
       feedback.setMessage(unconfirmed ?? msg)
     } finally {
       setSessionBusy(false)
     }
   }
+
   const hasExportRows =
     resource === 'sessions'
       ? Boolean(sessions.data?.items.length)
@@ -201,15 +262,30 @@ export function EntryExitPage(): React.JSX.Element {
         : active.isError
           ? { kind: 'error' as const, message: friendlyError, retry: () => void active.refetch() }
           : { kind: 'ready' as const }
+
+  const detailOpen = Boolean(selectedSession || selectedScan)
+
   return (
-    <div className="shell-page">
+    <div className="shell-page ws-page-compact">
       <PageHeader
         title="Xe vào / ra"
-        description="Phiên gửi xe và nhật ký quét là hai nguồn dữ liệu riêng."
+        description="Tra cứu phiên gửi xe và lý do từ chối tại cổng. Hai nguồn dữ liệu độc lập."
         actions={
-          <div style={{ display: 'flex', gap: '8px' }}>
+          <div className="ws-header-actions">
+            {admin && (
+              <Button
+                variant={showBookings ? 'secondary' : 'outline'}
+                size="sm"
+                icon={<CalendarCheck size={15} />}
+                aria-expanded={showBookings}
+                onClick={() => setShowBookings((prev) => !prev)}
+              >
+                Lịch đặt chỗ
+              </Button>
+            )}
             <Button
               variant="outline"
+              size="sm"
               data-export-csv="true"
               icon={<Download size={15} />}
               disabled={!hasExportRows}
@@ -217,271 +293,389 @@ export function EntryExitPage(): React.JSX.Element {
             >
               Xuất CSV
             </Button>
-            <Button variant="outline" onClick={() => void active.refetch()}>
+            <Button
+              variant="outline"
+              size="sm"
+              icon={<RefreshCw size={15} />}
+              loading={active.isFetching}
+              onClick={() => void active.refetch()}
+            >
               Làm mới
             </Button>
           </div>
         }
       />
+
       {feedback.toast}
-      {admin && <BookingConsole />}
-      <Card>
-        <div className="management-toolbar">
-          <div className="management-tabs" role="group" aria-label="Loại dữ liệu">
-            <Button
-              variant={resource === 'sessions' ? 'primary' : 'outline'}
-              onClick={() => {
-                setTab('sessions')
-                setPage(0)
-              }}
-            >
-              Phiên gửi xe
-            </Button>
-            {admin && (
-              <Button
-                variant={resource === 'scans' ? 'primary' : 'outline'}
-                onClick={() => {
-                  setTab('scans')
+      {admin && showBookings && <BookingConsole />}
+
+      <div className={`ws-split${detailOpen ? ' has-detail' : ''}`}>
+        <div className="ws-main">
+          <div className="ws-panel">
+            <div className="ws-toolbar">
+              <div className="ws-tabs" role="group" aria-label="Loại dữ liệu">
+                <button
+                  type="button"
+                  className="ws-tab"
+                  aria-pressed={resource === 'sessions'}
+                  onClick={() => switchTab('sessions')}
+                >
+                  Phiên gửi xe
+                </button>
+                {admin && (
+                  <button
+                    type="button"
+                    className="ws-tab"
+                    aria-pressed={resource === 'scans'}
+                    onClick={() => switchTab('scans')}
+                  >
+                    Lượt quét RFID
+                  </button>
+                )}
+              </div>
+
+              {resource === 'sessions' ? (
+                <>
+                  <Input
+                    label="ID thẻ (UUID)"
+                    value={cardId}
+                    error={invalidCardId ? 'ID thẻ phải là UUID hợp lệ.' : undefined}
+                    onChange={(e) => {
+                      setCardId(e.target.value)
+                      setPage(0)
+                    }}
+                  />
+                  <Select
+                    label="Trạng thái phiên"
+                    value={status}
+                    onChange={(e) => {
+                      setStatus(e.target.value)
+                      setPage(0)
+                    }}
+                    options={[
+                      { value: '', label: 'Tất cả' },
+                      { value: 'OPEN', label: 'Đang mở' },
+                      { value: 'CLOSED', label: 'Đã đóng' },
+                      { value: 'VOIDED', label: 'Đã hủy' }
+                    ]}
+                  />
+                </>
+              ) : (
+                <>
+                  <Input
+                    label="UID chính xác"
+                    value={uid}
+                    onChange={(e) => {
+                      setUid(e.target.value)
+                      setPage(0)
+                    }}
+                  />
+                  <Select
+                    label="Hướng quét"
+                    value={gate}
+                    onChange={(e) => {
+                      setGate(e.target.value)
+                      setPage(0)
+                    }}
+                    options={[
+                      { value: '', label: 'Tất cả' },
+                      { value: 'IN', label: 'Vào' },
+                      { value: 'OUT', label: 'Ra' }
+                    ]}
+                  />
+                  <Select
+                    label="Quyết định"
+                    value={decision}
+                    onChange={(e) => {
+                      const next = new URLSearchParams(searchParams)
+                      if (e.target.value) next.set('decision', e.target.value)
+                      else next.delete('decision')
+                      setSearchParams(next, { replace: true })
+                      setPage(0)
+                    }}
+                    options={[
+                      { value: '', label: 'Tất cả' },
+                      { value: 'ALLOW', label: 'Cho phép' },
+                      { value: 'DENY', label: 'Từ chối' }
+                    ]}
+                  />
+                </>
+              )}
+
+              <Input
+                label="Từ ngày"
+                type="date"
+                value={from}
+                max={to || undefined}
+                onChange={(e) => {
+                  setFrom(e.target.value)
                   setPage(0)
                 }}
-              >
-                Lượt quét RFID
-              </Button>
+              />
+              <Input
+                label="Đến ngày"
+                type="date"
+                value={to}
+                min={from || undefined}
+                onChange={(e) => {
+                  setTo(e.target.value)
+                  setPage(0)
+                }}
+              />
+              {hasFilters && (
+                <Button variant="ghost" size="sm" icon={<RotateCcw size={14} />} onClick={clearFilters}>
+                  Xóa bộ lọc
+                </Button>
+              )}
+            </div>
+
+            {resource === 'sessions' ? (
+              <DataTable
+                caption="Phiên gửi xe"
+                state={state}
+                rows={sessions.data?.items ?? []}
+                rowKey={(r) => r.id}
+                selectedKey={selectedSession?.id ?? null}
+                onRowSelect={selectSessionRow}
+                empty={
+                  <EmptyState
+                    title={hasFilters ? 'Không tìm thấy phiên phù hợp' : 'Chưa có phiên gửi xe'}
+                    action={
+                      hasFilters ? (
+                        <Button variant="outline" size="sm" onClick={clearFilters}>
+                          Xóa bộ lọc
+                        </Button>
+                      ) : undefined
+                    }
+                  />
+                }
+                columns={[
+                  { id: 'entry', header: 'Vào lúc', cell: (r) => date(r.entryAt) },
+                  { id: 'uid', header: 'UID', cell: (r) => <span className="ws-mono">{r.cardUid}</span> },
+                  { id: 'owner', header: 'Chủ thẻ', cell: (r) => r.ownerName },
+                  {
+                    id: 'status',
+                    header: 'Trạng thái',
+                    cell: (r) => (
+                      <Badge
+                        tone={r.status === 'OPEN' ? 'success' : r.status === 'VOIDED' ? 'danger' : 'neutral'}
+                      >
+                        {r.status}
+                      </Badge>
+                    )
+                  },
+                  { id: 'exit', header: 'Ra lúc', cell: (r) => date(r.exitAt) },
+                  {
+                    id: 'details',
+                    header: '',
+                    cell: (r) => (
+                      <Button size="sm" variant="ghost" onClick={() => selectSessionRow(r)}>
+                        Chi tiết
+                      </Button>
+                    )
+                  }
+                ]}
+              />
+            ) : (
+              <DataTable
+                caption="Lượt quét RFID"
+                state={state}
+                rows={scans.data?.items ?? []}
+                rowKey={(r) => r.id}
+                selectedKey={selectedScan?.id ?? null}
+                onRowSelect={selectScanRow}
+                empty={
+                  <EmptyState
+                    title={hasFilters ? 'Không tìm thấy lượt quét phù hợp' : 'Chưa có lượt quét'}
+                    action={
+                      hasFilters ? (
+                        <Button variant="outline" size="sm" onClick={clearFilters}>
+                          Xóa bộ lọc
+                        </Button>
+                      ) : undefined
+                    }
+                  />
+                }
+                columns={[
+                  { id: 'time', header: 'Thời gian', cell: (r) => date(r.receivedAt) },
+                  { id: 'uid', header: 'UID', cell: (r) => <span className="ws-mono">{r.cardUid}</span> },
+                  { id: 'gate', header: 'Hướng', cell: (r) => r.gate },
+                  {
+                    id: 'decision',
+                    header: 'Quyết định',
+                    cell: (r) => (
+                      <Badge tone={r.decision === 'ALLOW' ? 'success' : 'danger'}>{r.decision}</Badge>
+                    )
+                  },
+                  { id: 'reason', header: 'Lý do', cell: (r) => r.reason },
+                  {
+                    id: 'details',
+                    header: '',
+                    cell: (r) => (
+                      <Button size="sm" variant="ghost" onClick={() => selectScanRow(r)}>
+                        Chi tiết
+                      </Button>
+                    )
+                  }
+                ]}
+              />
             )}
+
+            <PageControls page={page} total={active.data?.totalPages ?? 0} setPage={setPage} />
           </div>
-          {resource === 'sessions' ? (
+        </div>
+
+        <DetailPane
+          open={Boolean(selectedSession)}
+          title={selectedSession ? `Phiên ${selectedSession.cardUid}` : 'Chi tiết phiên'}
+          subtitle={selectedSession ? `Trạng thái: ${selectedSession.status}` : undefined}
+          onClose={() => setSelectedSession(null)}
+        >
+          {selectedSession && (
             <>
-              <Input
-                label="ID thẻ (UUID)"
-                value={cardId}
-                error={invalidCardId ? 'ID thẻ phải là UUID hợp lệ.' : undefined}
-                onChange={(e) => {
-                  setCardId(e.target.value)
-                  setPage(0)
-                }}
-              />
-              <Select
-                label="Trạng thái phiên"
-                value={status}
-                onChange={(e) => {
-                  setStatus(e.target.value)
-                  setPage(0)
-                }}
-                options={[
-                  { value: '', label: 'Tất cả' },
-                  { value: 'OPEN', label: 'Đang mở' },
-                  { value: 'CLOSED', label: 'Đã đóng' },
-                  { value: 'VOIDED', label: 'Đã hủy' }
-                ]}
-              />
-            </>
-          ) : (
-            <>
-              <Input
-                label="UID chính xác"
-                value={uid}
-                onChange={(e) => {
-                  setUid(e.target.value)
-                  setPage(0)
-                }}
-              />
-              <Select
-                label="Hướng quét"
-                value={gate}
-                onChange={(e) => {
-                  setGate(e.target.value)
-                  setPage(0)
-                }}
-                options={[
-                  { value: '', label: 'Tất cả' },
-                  { value: 'IN', label: 'Vào' },
-                  { value: 'OUT', label: 'Ra' }
-                ]}
-              />
-              <Select
-                label="Quyết định"
-                value={decision}
-                onChange={(e) => {
-                  setDecision(e.target.value)
-                  setPage(0)
-                }}
-                options={[
-                  { value: '', label: 'Tất cả' },
-                  { value: 'ALLOW', label: 'Cho phép' },
-                  { value: 'DENY', label: 'Từ chối' }
-                ]}
-              />
+              <dl className="ws-kv">
+                <KvItem label="ID phiên" value={<code className="ws-mono">{selectedSession.id}</code>} />
+                <KvItem label="UID thẻ" value={<span className="ws-mono">{selectedSession.cardUid}</span>} />
+                <KvItem label="Chủ thẻ" value={selectedSession.ownerName} />
+                <KvItem label="Vào lúc" value={date(selectedSession.entryAt)} />
+                <KvItem label="Ra lúc" value={date(selectedSession.exitAt)} />
+                <KvItem label="Cách đóng" value={selectedSession.closureType ?? '—'} />
+              </dl>
+              <p className="ds-hint">
+                Phiên gửi xe và lượt quét là hai bảng dữ liệu riêng. Quyết định ALLOW tại cổng không
+                xác nhận barrier đã mở hay xe đã đi qua.
+              </p>
+
+              {admin && (selectedSession.status === 'OPEN' || selectedSession.status === 'CLOSED') && (
+                <div className="ws-section-divider">
+                  <h3>Hiệu chỉnh phiên đỗ xe (Admin)</h3>
+                  <Select
+                    label="Thao tác hiệu chỉnh"
+                    value={correctionAction}
+                    onChange={(e) => {
+                      setCorrectionAction(e.target.value as 'CLOSE' | 'VOID_ENTRY' | 'REOPEN')
+                      setConfirmCorrection(false)
+                    }}
+                    options={
+                      selectedSession.status === 'OPEN'
+                        ? [
+                            { value: 'CLOSE', label: 'Đóng phiên cưỡng bức (CLOSE)' },
+                            { value: 'VOID_ENTRY', label: 'Hủy lượt vào (VOID_ENTRY)' }
+                          ]
+                        : [{ value: 'REOPEN', label: 'Mở lại phiên (REOPEN)' }]
+                    }
+                  />
+                  <div className="ds-banner" data-tone={correctionAction === 'VOID_ENTRY' ? 'warning' : 'info'}>
+                    <span>{correctionConsequences[correctionAction]}</span>
+                  </div>
+                  <Input
+                    label="Lý do hiệu chỉnh (≥ 10 ký tự)"
+                    value={correctionReason}
+                    maxLength={500}
+                    hint={`${correctionReason.trim().length}/10 ký tự tối thiểu`}
+                    error={
+                      correctionReason.length > 0 && correctionReason.trim().length < 10
+                        ? 'Cần ít nhất 10 ký tự mô tả lý do.'
+                        : undefined
+                    }
+                    onChange={(e) => {
+                      setCorrectionReason(e.target.value)
+                      if (correctionError) setCorrectionError('')
+                    }}
+                  />
+                  <label className="ws-checkbox">
+                    <input
+                      type="checkbox"
+                      checked={confirmCorrection}
+                      onChange={(e) => setConfirmCorrection(e.target.checked)}
+                    />
+                    <span>Tôi xác nhận hiệu chỉnh phiên {selectedSession.cardUid}</span>
+                  </label>
+                  {correctionError && (
+                    <div role="alert" className="ds-banner" data-tone="danger">
+                      <span>{correctionError}</span>
+                    </div>
+                  )}
+                  <div>
+                    <Button
+                      size="sm"
+                      variant={correctionAction === 'VOID_ENTRY' ? 'danger' : 'primary'}
+                      loading={sessionBusy}
+                      disabled={sessionBusy || correctionReason.trim().length < 10 || !confirmCorrection}
+                      onClick={() => void submitCorrection()}
+                    >
+                      Xác nhận hiệu chỉnh
+                    </Button>
+                  </div>
+                </div>
+              )}
             </>
           )}
-          <Input
-            label="Từ ngày"
-            type="date"
-            value={from}
-            max={to || undefined}
-            onChange={(e) => {
-              setFrom(e.target.value)
-              setPage(0)
-            }}
-          />
-          <Input
-            label="Đến ngày"
-            type="date"
-            value={to}
-            min={from || undefined}
-            onChange={(e) => {
-              setTo(e.target.value)
-              setPage(0)
-            }}
-          />
-        </div>
-        {resource === 'sessions' ? (
-          <DataTable
-            caption="Phiên gửi xe"
-            state={state}
-            rows={sessions.data?.items ?? []}
-            rowKey={(r) => r.id}
-            columns={[
-              { id: 'entry', header: 'Vào lúc', cell: (r) => date(r.entryAt) },
-              { id: 'uid', header: 'UID', cell: (r) => r.cardUid },
-              { id: 'owner', header: 'Chủ thẻ', cell: (r) => r.ownerName },
-              {
-                id: 'status',
-                header: 'Trạng thái',
-                cell: (r) => (
-                  <Badge tone={r.status === 'OPEN' ? 'success' : 'neutral'}>{r.status}</Badge>
-                )
-              },
-              { id: 'exit', header: 'Ra lúc', cell: (r) => date(r.exitAt) },
-              {
-                id: 'details',
-                header: '',
-                cell: (r) => (
-                  <Button size="sm" variant="ghost" onClick={() => openSessionModal(r)}>
-                    Chi tiết
-                  </Button>
-                )
-              }
-            ]}
-          />
-        ) : (
-          <DataTable
-            caption="Lượt quét RFID"
-            state={state}
-            rows={scans.data?.items ?? []}
-            rowKey={(r) => r.id}
-            columns={[
-              { id: 'time', header: 'Thời gian', cell: (r) => date(r.receivedAt) },
-              { id: 'uid', header: 'UID', cell: (r) => r.cardUid },
-              { id: 'gate', header: 'Hướng', cell: (r) => r.gate },
-              {
-                id: 'decision',
-                header: 'Quyết định',
-                cell: (r) => (
-                  <Badge tone={r.decision === 'ALLOW' ? 'success' : 'danger'}>{r.decision}</Badge>
-                )
-              },
-              {
-                id: 'details',
-                header: '',
-                cell: (r) => (
-                  <Button size="sm" variant="ghost" onClick={() => setSelectedScan(r)}>
-                    Chi tiết
-                  </Button>
-                )
-              }
-            ]}
-          />
-        )}
-        <PageControls page={page} total={active.data?.totalPages ?? 0} setPage={setPage} />
-      </Card>
-      <Modal
-        title="Chi tiết phiên"
-        open={!!selectedSession}
-        onClose={() => setSelectedSession(null)}
-      >
-        {selectedSession && (
-          <div className="management-form">
-            <dl className="management-detail">
-              <Item label="ID phiên" value={selectedSession.id} />
-              <Item label="UID" value={selectedSession.cardUid} />
-              <Item label="Chủ thẻ" value={selectedSession.ownerName} />
-              <Item label="Vào" value={date(selectedSession.entryAt)} />
-              <Item label="Ra" value={date(selectedSession.exitAt)} />
-              <Item label="Trạng thái" value={selectedSession.status} />
-              <Item label="Cách đóng" value={selectedSession.closureType ?? '—'} />
-            </dl>
-            {admin && (selectedSession.status === 'OPEN' || selectedSession.status === 'CLOSED') && (
-              <div className="management-section">
-                <strong>Hiệu chỉnh phiên đỗ xe (Admin)</strong>
-                <Select
-                  label="Thao tác hiệu chỉnh"
-                  value={correctionAction}
-                  onChange={(e) =>
-                    setCorrectionAction(e.target.value as 'CLOSE' | 'VOID_ENTRY' | 'REOPEN')
-                  }
-                  options={
-                    selectedSession.status === 'OPEN'
-                      ? [
-                          { value: 'CLOSE', label: 'Đóng phiên cưỡng bức (CLOSE)' },
-                          { value: 'VOID_ENTRY', label: 'Hủy lượt vào (VOID_ENTRY)' }
-                        ]
-                      : [{ value: 'REOPEN', label: 'Mở lại phiên (REOPEN)' }]
-                  }
-                />
-                <Input
-                  label="Lý do hiệu chỉnh (≥ 10 ký tự)"
-                  value={correctionReason}
-                  maxLength={500}
-                  onChange={(e) => setCorrectionReason(e.target.value)}
-                />
-                <div>
-                  <Button
-                    size="sm"
-                    variant={correctionAction === 'VOID_ENTRY' ? 'danger' : 'primary'}
-                    loading={sessionBusy}
-                    disabled={correctionReason.trim().length < 10}
-                    onClick={() => void submitCorrection()}
-                  >
-                    Xác nhận hiệu chỉnh
-                  </Button>
-                </div>
+        </DetailPane>
+
+        <DetailPane
+          open={Boolean(selectedScan)}
+          title={selectedScan ? `Lượt quét ${selectedScan.cardUid}` : 'Chi tiết lượt quét'}
+          subtitle={selectedScan ? date(selectedScan.receivedAt) : undefined}
+          onClose={() => setSelectedScan(null)}
+        >
+          {selectedScan && (
+            <>
+              <div
+                role="status"
+                className="ds-banner"
+                data-tone={selectedScan.decision === 'DENY' ? 'danger' : 'success'}
+              >
+                <span>
+                  <strong>{selectedScan.decision === 'DENY' ? 'Từ chối' : 'Cho phép'}</strong> · Lý do:{' '}
+                  <strong>{selectedScan.reason}</strong>
+                </span>
               </div>
-            )}
-          </div>
-        )}
-      </Modal>
-      <Detail title="Chi tiết lượt quét" open={!!selectedScan} close={() => setSelectedScan(null)}>
-        {selectedScan && (
-          <>
-            <Item label="UID" value={selectedScan.cardUid} />
-            <Item label="Hướng" value={selectedScan.gate} />
-            <Item label="Quyết định" value={selectedScan.decision} />
-            <Item label="Lý do" value={selectedScan.reason} />
-            <Item label="Thời gian" value={date(selectedScan.receivedAt)} />
-          </>
-        )}
-      </Detail>
+              <dl className="ws-kv">
+                <KvItem label="UID thẻ" value={<span className="ws-mono">{selectedScan.cardUid}</span>} />
+                <KvItem label="Hướng cổng" value={selectedScan.gate} />
+                <KvItem label="Thiết bị" value={selectedScan.deviceCode} />
+                <KvItem label="ID sự kiện" value={<code className="ws-mono">{selectedScan.eventId}</code>} />
+                <KvItem
+                  label="ID phiên liên kết"
+                  value={selectedScan.sessionId ? <code className="ws-mono">{selectedScan.sessionId}</code> : '—'}
+                />
+                <KvItem label="Thời điểm nhận" value={date(selectedScan.receivedAt)} />
+              </dl>
+              <p className="ds-hint">
+                Quyết định ALLOW chỉ là kết quả kiểm tra thẻ tại Backend, không xác nhận barrier đã
+                mở hoặc xe đã đi qua.
+              </p>
+            </>
+          )}
+        </DetailPane>
+      </div>
     </div>
   )
 }
+
 export function RfidPage(): React.JSX.Element {
-  const [page, setPage] = useState(0),
-    [search, setSearch] = useState(''),
-    [filter, setFilter] = useState('')
-  const [selected, setSelected] = useState<ParkingCard | null>(null),
-    [create, setCreate] = useState(false),
-    [uid, setUid] = useState(''),
-    [ownerId, setOwnerId] = useState(''),
-    [reason, setReason] = useState(''),
-    [renewCard, setRenewCard] = useState<ParkingCard | null>(null),
-    [selectedPackageId, setSelectedPackageId] = useState(''),
-    [activeOrder, setActiveOrder] = useState<RenewalOrder | null>(null),
-    [renewBusy, setRenewBusy] = useState(false)
+  const [page, setPage] = useState(0)
+  const [search, setSearch] = useState('')
+  const [filter, setFilter] = useState('')
+  const [selected, setSelected] = useState<ParkingCard | null>(null)
+  const [create, setCreate] = useState(false)
+  const [uid, setUid] = useState('')
+  const [ownerId, setOwnerId] = useState('')
+  const [reason, setReason] = useState('')
+  const [confirmStatus, setConfirmStatus] = useState(false)
+  const [selectedPackageId, setSelectedPackageId] = useState('')
+  const [activeOrder, setActiveOrder] = useState<RenewalOrder | null>(null)
+  const [renewBusy, setRenewBusy] = useState(false)
   const [busy, setBusy] = useState(false)
-  const feedback = useFeedback(),
-    client = useQueryClient()
+  const renewKeyRef = useRef<string>('')
+  const renewSectionRef = useRef<HTMLDivElement>(null)
+  const feedback = useFeedback()
+  const client = useQueryClient()
   const { session } = useAuth()
   const admin = session.status === 'authenticated' && session.user.role === 'ADMIN'
+  const hasFilters = Boolean(search || filter)
+
   const cards = useManagementPage<ParkingCard>('cards', {
     page,
     size: 20,
@@ -493,28 +687,42 @@ export function RfidPage(): React.JSX.Element {
     queryFn: ({ signal }) => transactionService.packages(signal),
     retry: false
   })
-  function openRenewModal(card: ParkingCard): void {
-    setRenewCard(card)
-    setActiveOrder(null)
-    setSelectedPackageId((current) => current || packages.data?.[0]?.id || '')
+
+  function selectCard(card: ParkingCard, focusRenew = false): void {
+    if (selected?.id !== card.id) {
+      setActiveOrder(null)
+      setReason('')
+      setConfirmStatus(false)
+      renewKeyRef.current = ''
+      setSelectedPackageId((current) => current || packages.data?.[0]?.id || '')
+    }
+    setSelected(card)
+    if (focusRenew) {
+      window.setTimeout(() => {
+        renewSectionRef.current?.scrollIntoView?.({ block: 'nearest' })
+      }, 60)
+    }
   }
+
   async function createOrder(): Promise<void> {
     const pkgId = selectedPackageId || packages.data?.[0]?.id
-    if (!renewCard || !pkgId || renewBusy) return
+    if (!selected || selected.status !== 'ENABLED' || !pkgId || renewBusy) return
     setRenewBusy(true)
+    renewKeyRef.current ||= crypto.randomUUID()
     try {
       const created = await managementWrite<RenewalOrder>('createRenewalOrder', {
-        cardId: renewCard.id,
+        cardId: selected.id,
         packageId: pkgId,
-        idempotencyKey: crypto.randomUUID()
+        idempotencyKey: renewKeyRef.current
       })
+      renewKeyRef.current = ''
       setActiveOrder(created)
       await Promise.all([
         client.invalidateQueries({ queryKey: ['management', 'orders'] }),
         client.invalidateQueries({ queryKey: ['management', 'cards'] }),
         client.invalidateQueries({ queryKey: ['api'] })
       ])
-      feedback.setMessage(`Đã tạo đơn gia hạn (${created.status}).`)
+      feedback.setMessage(`Đã tạo đơn gia hạn (${created.status}). Chưa xác nhận thanh toán.`)
     } catch (error) {
       const code = error instanceof ApiRequestError ? error.details.code : undefined
       const msg =
@@ -525,7 +733,6 @@ export function RfidPage(): React.JSX.Element {
             : 'Không tạo được đơn gia hạn.'
       const unconfirmed = unconfirmedWriteMessage(error)
       if (unconfirmed) {
-        setRenewCard(null)
         void client.invalidateQueries({ queryKey: ['management', 'orders'] })
       }
       feedback.setMessage(
@@ -535,27 +742,36 @@ export function RfidPage(): React.JSX.Element {
       setRenewBusy(false)
     }
   }
+
   const validUid = /^(?:[0-9a-f]{8}|[0-9a-f]{14}|[0-9a-f]{20})$/i.test(uid.replace(/[\s:-]/g, ''))
   const validOwner = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(ownerId)
+
   async function submit(action: 'createCard' | 'cardStatus'): Promise<void> {
     if (busy) return
     setBusy(true)
     try {
-      if (action === 'createCard')
+      if (action === 'createCard') {
         await managementWrite('createCard', { uid: uid.trim(), ownerId: ownerId.trim() })
-      else if (selected)
+        setCreate(false)
+        setUid('')
+        setOwnerId('')
+      } else if (selected) {
+        const nextStatus = selected.status === 'BLOCKED' ? 'ENABLED' : 'BLOCKED'
         await managementWrite('cardStatus', {
           id: selected.id,
-          status: selected.status === 'BLOCKED' ? 'ENABLED' : 'BLOCKED',
+          status: nextStatus,
           reason: reason.trim()
         })
+        setSelected({
+          ...selected,
+          status: nextStatus,
+          effectiveStatus: nextStatus === 'BLOCKED' ? 'BLOCKED' : selected.effectiveStatus
+        })
+        setReason('')
+        setConfirmStatus(false)
+      }
       await client.invalidateQueries({ queryKey: ['management', 'cards'] })
       await client.invalidateQueries({ queryKey: ['api'] })
-      setCreate(false)
-      setSelected(null)
-      setUid('')
-      setOwnerId('')
-      setReason('')
       feedback.setMessage('Đã lưu thay đổi từ máy chủ.')
     } catch (error) {
       feedback.setMessage(
@@ -565,6 +781,7 @@ export function RfidPage(): React.JSX.Element {
       setBusy(false)
     }
   }
+
   const exportCards = async (): Promise<void> => {
     if (!cards.data?.items.length) return
     const result = await exportRowsToCsv(
@@ -580,18 +797,26 @@ export function RfidPage(): React.JSX.Element {
         r.createdAt
       ])
     )
-    if (result.status === 'saved') feedback.setMessage('Đã xuất danh sách thẻ RFID.')
+    if (result.status === 'saved') feedback.setMessage('Đã xuất danh sách thẻ RFID (trang hiện tại).')
     else if (result.status === 'error') feedback.setMessage(result.message)
   }
+
+  const clearFilters = (): void => {
+    setSearch('')
+    setFilter('')
+    setPage(0)
+  }
+
   return (
-    <div className="shell-page">
+    <div className="shell-page ws-page-compact">
       <PageHeader
         title="Thẻ RFID"
-        description="Tra cứu UID, chủ thẻ và trạng thái hiệu lực."
+        description="Tìm thẻ, gán thẻ mới, khóa/mở khóa và tạo đơn gia hạn có mã QR."
         actions={
-          <div style={{ display: 'flex', gap: '8px' }}>
+          <div className="ws-header-actions">
             <Button
               variant="outline"
+              size="sm"
               data-export-csv="true"
               icon={<Download size={15} />}
               disabled={!cards.data?.items.length}
@@ -599,298 +824,426 @@ export function RfidPage(): React.JSX.Element {
             >
               Xuất CSV
             </Button>
-            <Button variant="outline" onClick={() => void cards.refetch()}>
+            <Button
+              variant="outline"
+              size="sm"
+              icon={<RefreshCw size={15} />}
+              loading={cards.isFetching}
+              onClick={() => void cards.refetch()}
+            >
               Làm mới
             </Button>
-            {admin && <Button onClick={() => setCreate(true)}>Thêm thẻ</Button>}
+            {admin && (
+              <Button size="sm" icon={<Plus size={15} />} onClick={() => setCreate(true)}>
+                Gán thẻ mới
+              </Button>
+            )}
           </div>
         }
       />
-      <Card>
-        <div className="management-toolbar">
-          <Input
-            label="Tìm UID"
-            value={search}
-            maxLength={100}
-            onChange={(e) => {
-              setSearch(e.target.value)
-              setPage(0)
-            }}
-          />
-          <Select
-            label="Trạng thái hiệu lực"
-            value={filter}
-            onChange={(e) => {
-              setFilter(e.target.value)
-              setPage(0)
-            }}
-            options={[
-              { value: '', label: 'Tất cả' },
-              { value: 'ACTIVE', label: 'Hoạt động' },
-              { value: 'EXPIRED', label: 'Hết hạn' },
-              { value: 'BLOCKED', label: 'Bị khóa' },
-              { value: 'NOT_ACTIVATED', label: 'Chưa kích hoạt' }
-            ]}
-          />
-        </div>
-        <DataTable
-          caption="Danh sách thẻ RFID"
-          state={
-            cards.isPending
-              ? { kind: 'loading' }
-              : cards.isError
-                ? { kind: 'error', message: friendlyError, retry: () => void cards.refetch() }
-                : { kind: 'ready' }
-          }
-          rows={cards.data?.items ?? []}
-          rowKey={(r) => r.id}
-          columns={[
-            { id: 'uid', header: 'UID', cell: (r) => r.uid },
-            { id: 'owner', header: 'Chủ thẻ', cell: (r) => r.ownerName },
-            {
-              id: 'status',
-              header: 'Trạng thái',
-              cell: (r) => (
-                <Badge
-                  tone={
-                    r.effectiveStatus === 'ACTIVE'
-                      ? 'success'
-                      : r.effectiveStatus === 'BLOCKED'
-                        ? 'danger'
-                        : 'warning'
-                  }
-                >
-                  {r.effectiveStatus}
-                </Badge>
-              )
-            },
-            { id: 'expiry', header: 'Hạn', cell: (r) => date(r.expiresAt) },
-            {
-              id: 'details',
-              header: '',
-              cell: (r) => (
-                <div className="management-actions">
-                  {r.status === 'ENABLED' && (
-                    <Button size="sm" variant="outline" onClick={() => openRenewModal(r)}>
-                      Gia hạn
-                    </Button>
-                  )}
-                  <Button size="sm" variant="ghost" onClick={() => setSelected(r)}>
-                    Chi tiết
-                  </Button>
-                </div>
-              )
-            }
-          ]}
-        />
-        <PageControls page={page} total={cards.data?.totalPages ?? 0} setPage={setPage} />
-      </Card>
-      <Modal
-        open={create}
-        title="Gán thẻ mới"
-        onClose={() => setCreate(false)}
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setCreate(false)}>
-              Hủy
-            </Button>
-            <Button
-              loading={busy}
-              disabled={!validUid || !validOwner}
-              onClick={() => void submit('createCard')}
-            >
-              Tạo thẻ
-            </Button>
-          </>
-        }
-      >
-        <div className="management-form">
-          <Input
-            label="UID"
-            required
-            value={uid}
-            onChange={(e) => setUid(e.target.value)}
-            maxLength={64}
-            hint="UID hex 4, 7 hoặc 10 byte."
-          />
-          <Input
-            label="ID chủ thẻ"
-            required
-            value={ownerId}
-            onChange={(e) => setOwnerId(e.target.value)}
-            hint="UUID người dùng từ màn Người dùng."
-          />
-        </div>
-      </Modal>
-      <Modal
-        open={!!selected}
-        title="Chi tiết thẻ"
-        onClose={() => setSelected(null)}
-        footer={
-          admin && selected ? (
-            <>
-              <Button variant="outline" onClick={() => setSelected(null)}>
-                Đóng
-              </Button>
-              <Button
-                variant={selected.status === 'BLOCKED' ? 'primary' : 'danger'}
-                loading={busy}
-                disabled={reason.trim().length < 10}
-                onClick={() => void submit('cardStatus')}
-              >
-                {selected.status === 'BLOCKED' ? 'Mở khóa' : 'Khóa thẻ'}
-              </Button>
-            </>
-          ) : undefined
-        }
-      >
-        {selected && (
-          <>
-            <dl className="management-detail">
-              <Item label="UID" value={selected.uid} />
-              <Item label="Chủ thẻ" value={selected.ownerName} />
-              <Item label="ID chủ thẻ" value={selected.ownerId} />
-              <Item label="Trạng thái" value={selected.effectiveStatus} />
-              <Item label="Hạn" value={date(selected.expiresAt)} />
-            </dl>
-            {admin && (
+
+      <div className={`ws-split${selected ? ' has-detail' : ''}`}>
+        <div className="ws-main">
+          <div className="ws-panel">
+            <div className="ws-toolbar">
               <Input
-                label="Lý do thay đổi trạng thái"
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-                maxLength={500}
+                label="Tìm UID"
+                value={search}
+                maxLength={100}
+                placeholder="Nhập UID thẻ…"
+                onChange={(e) => {
+                  setSearch(e.target.value)
+                  setPage(0)
+                }}
               />
-            )}
-          </>
-        )}
-      </Modal>
-      <Modal
-        open={!!renewCard}
-        title={renewCard ? `Gia hạn thẻ ${renewCard.uid}` : 'Gia hạn thẻ'}
-        onClose={() => {
-          setRenewCard(null)
-          setActiveOrder(null)
-        }}
-        footer={
-          <Button
-            variant="outline"
-            onClick={() => {
-              setRenewCard(null)
-              setActiveOrder(null)
-            }}
-          >
-            Đóng
-          </Button>
-        }
-      >
-        {renewCard && (
-          <div className="management-form">
-            <dl className="management-detail">
-              <Item label="UID" value={renewCard.uid} />
-              <Item label="Chủ thẻ" value={renewCard.ownerName} />
-              <Item label="Hạn hiện tại" value={date(renewCard.expiresAt)} />
-            </dl>
-            {!activeOrder ? (
-              packages.isPending ? (
-                <p>Đang tải danh sách gói gia hạn…</p>
-              ) : packages.isError ? (
-                <p>Không tải được danh sách gói gia hạn.</p>
-              ) : !packages.data?.length ? (
-                <p>Chưa có gói gia hạn nào được kích hoạt trên hệ thống.</p>
-              ) : (
-                <>
-                  <Select
-                    label="Chọn gói gia hạn"
-                    value={selectedPackageId || packages.data[0].id}
-                    onChange={(e) => setSelectedPackageId(e.target.value)}
-                    options={packages.data.map((p) => ({
-                      value: p.id,
-                      label: `${p.code} — ${p.name} (${p.durationDays} ngày · ${new Intl.NumberFormat('vi-VN').format(p.priceVnd)} ${p.currency})`
-                    }))}
+              <Select
+                label="Trạng thái hiệu lực"
+                value={filter}
+                onChange={(e) => {
+                  setFilter(e.target.value)
+                  setPage(0)
+                }}
+                options={[
+                  { value: '', label: 'Tất cả' },
+                  { value: 'ACTIVE', label: 'Hoạt động' },
+                  { value: 'EXPIRED', label: 'Hết hạn' },
+                  { value: 'BLOCKED', label: 'Bị khóa' },
+                  { value: 'NOT_ACTIVATED', label: 'Chưa kích hoạt' }
+                ]}
+              />
+              {hasFilters && (
+                <Button variant="ghost" size="sm" icon={<RotateCcw size={14} />} onClick={clearFilters}>
+                  Xóa bộ lọc
+                </Button>
+              )}
+            </div>
+
+            <DataTable
+              caption="Danh sách thẻ RFID"
+              state={
+                cards.isPending
+                  ? { kind: 'loading' }
+                  : cards.isError
+                    ? { kind: 'error', message: friendlyError, retry: () => void cards.refetch() }
+                    : { kind: 'ready' }
+              }
+              rows={cards.data?.items ?? []}
+              rowKey={(r) => r.id}
+              selectedKey={selected?.id ?? null}
+              onRowSelect={(r) => selectCard(r)}
+              empty={
+                <EmptyState
+                  title={hasFilters ? 'Không tìm thấy thẻ phù hợp' : 'Chưa có thẻ RFID'}
+                  action={
+                    hasFilters ? (
+                      <Button variant="outline" size="sm" onClick={clearFilters}>
+                        Xóa bộ lọc
+                      </Button>
+                    ) : undefined
+                  }
+                />
+              }
+              columns={[
+                { id: 'uid', header: 'UID', cell: (r) => <span className="ws-mono">{r.uid}</span> },
+                { id: 'owner', header: 'Chủ thẻ', cell: (r) => r.ownerName },
+                {
+                  id: 'status',
+                  header: 'Trạng thái',
+                  cell: (r) => (
+                    <Badge
+                      tone={
+                        r.effectiveStatus === 'ACTIVE'
+                          ? 'success'
+                          : r.effectiveStatus === 'BLOCKED'
+                            ? 'danger'
+                            : 'warning'
+                      }
+                    >
+                      {r.effectiveStatus}
+                    </Badge>
+                  )
+                },
+                { id: 'expiry', header: 'Hạn', cell: (r) => date(r.expiresAt) },
+                {
+                  id: 'details',
+                  header: '',
+                  cell: (r) => (
+                    <div className="management-actions">
+                      {r.status === 'ENABLED' && (
+                        <Button size="sm" variant="outline" onClick={() => selectCard(r, true)}>
+                          Gia hạn
+                        </Button>
+                      )}
+                      <Button size="sm" variant="ghost" onClick={() => selectCard(r)}>
+                        Chi tiết
+                      </Button>
+                    </div>
+                  )
+                }
+              ]}
+            />
+
+            <PageControls page={page} total={cards.data?.totalPages ?? 0} setPage={setPage} />
+          </div>
+        </div>
+
+        <DetailPane
+          open={Boolean(selected)}
+          title={selected ? `Thẻ ${selected.uid}` : 'Chi tiết thẻ'}
+          subtitle={selected ? selected.ownerName : undefined}
+          onClose={() => {
+            setSelected(null)
+            setActiveOrder(null)
+          }}
+        >
+          {selected && (
+            <>
+              <dl className="ws-kv">
+                <KvItem label="UID" value={<span className="ws-mono">{selected.uid}</span>} />
+                <KvItem label="Chủ thẻ" value={selected.ownerName} />
+                <KvItem label="ID chủ thẻ" value={<code className="ws-mono">{selected.ownerId}</code>} />
+                <KvItem
+                  label="Trạng thái"
+                  value={
+                    <Badge
+                      tone={
+                        selected.effectiveStatus === 'ACTIVE'
+                          ? 'success'
+                          : selected.effectiveStatus === 'BLOCKED'
+                            ? 'danger'
+                            : 'warning'
+                      }
+                    >
+                      {selected.effectiveStatus}
+                    </Badge>
+                  }
+                />
+                <KvItem label="Hạn dùng" value={date(selected.expiresAt)} />
+                <KvItem label="Phiên đang mở" value={selected.hasOpenSession ? 'Có' : 'Không'} />
+              </dl>
+
+              {/* Section 1: Renewal & QR Order */}
+              <div className="ws-section-divider" ref={renewSectionRef}>
+                <h3>Gia hạn thẻ & Mã QR</h3>
+                {selected.status === 'BLOCKED' ? (
+                  <div className="ds-banner" data-tone="warning">
+                    <span>
+                      Thẻ đang bị khóa nên không thể gia hạn. Cần mở khóa thẻ trước khi tạo đơn.
+                    </span>
+                  </div>
+                ) : !activeOrder ? (
+                  packages.isPending ? (
+                    <p className="ds-hint">Đang tải danh sách gói gia hạn…</p>
+                  ) : packages.isError ? (
+                    <p className="ds-hint">Không tải được danh sách gói gia hạn.</p>
+                  ) : !packages.data?.length ? (
+                    <p className="ds-hint">Chưa có gói gia hạn nào được kích hoạt trên hệ thống.</p>
+                  ) : (
+                    <div className="management-form">
+                      <Select
+                        label="Chọn gói gia hạn"
+                        value={selectedPackageId || packages.data[0].id}
+                        onChange={(e) => setSelectedPackageId(e.target.value)}
+                        options={packages.data.map((p) => ({
+                          value: p.id,
+                          label: `${p.code} — ${p.name} (${p.durationDays} ngày · ${new Intl.NumberFormat('vi-VN').format(p.priceVnd)} ${p.currency})`
+                        }))}
+                      />
+                      <p className="ds-hint">
+                        Tạo đơn sẽ sinh trạng thái <strong>PENDING (chờ thanh toán)</strong>; chưa
+                        đánh dấu đã thanh toán cho đến khi Backend xác nhận.
+                      </p>
+                      <div>
+                        <Button
+                          size="sm"
+                          loading={renewBusy}
+                          disabled={renewBusy}
+                          onClick={() => void createOrder()}
+                        >
+                          Tạo đơn gia hạn & lấy mã QR
+                        </Button>
+                      </div>
+                    </div>
+                  )
+                ) : (
+                  <OrderPaymentPanel
+                    order={activeOrder}
+                    admin={admin}
+                    onUpdated={(updated) => setActiveOrder(updated)}
+                    onNotify={(msg) => feedback.setMessage(msg)}
                   />
+                )}
+              </div>
+
+              {/* Section 2: Lock / Unlock (Admin) */}
+              {admin && (
+                <div className="ws-section-divider">
+                  <h3>{selected.status === 'BLOCKED' ? 'Mở khóa thẻ (Admin)' : 'Khóa thẻ (Admin)'}</h3>
+                  <Input
+                    label="Lý do thay đổi trạng thái (≥ 10 ký tự)"
+                    value={reason}
+                    maxLength={500}
+                    hint={`${reason.trim().length}/10 ký tự tối thiểu`}
+                    error={
+                      reason.length > 0 && reason.trim().length < 10
+                        ? 'Lý do cần tối thiểu 10 ký tự.'
+                        : undefined
+                    }
+                    onChange={(e) => setReason(e.target.value)}
+                  />
+                  <label className="ws-checkbox">
+                    <input
+                      type="checkbox"
+                      checked={confirmStatus}
+                      onChange={(e) => setConfirmStatus(e.target.checked)}
+                    />
+                    <span>
+                      Xác nhận {selected.status === 'BLOCKED' ? 'mở khóa' : 'khóa'} thẻ{' '}
+                      <strong>{selected.uid}</strong>
+                    </span>
+                  </label>
                   <div>
-                    <Button loading={renewBusy} onClick={() => void createOrder()}>
-                      Tạo đơn gia hạn & lấy mã QR
+                    <Button
+                      size="sm"
+                      variant={selected.status === 'BLOCKED' ? 'primary' : 'danger'}
+                      loading={busy}
+                      disabled={busy || reason.trim().length < 10 || !confirmStatus}
+                      onClick={() => void submit('cardStatus')}
+                    >
+                      {selected.status === 'BLOCKED' ? 'Mở khóa thẻ' : 'Khóa thẻ'}
                     </Button>
                   </div>
-                </>
-              )
-            ) : (
-              <OrderPaymentPanel
-                order={activeOrder}
-                admin={admin}
-                onUpdated={(updated) => setActiveOrder(updated)}
-                onNotify={(msg) => feedback.setMessage(msg)}
-              />
-            )}
+                </div>
+              )}
+            </>
+          )}
+        </DetailPane>
+      </div>
+
+      {create && (
+        <Modal
+          open
+          title="Gán thẻ mới"
+          onClose={() => setCreate(false)}
+          footer={
+            <>
+              <Button variant="outline" onClick={() => setCreate(false)}>
+                Hủy
+              </Button>
+              <Button
+                loading={busy}
+                disabled={!validUid || !validOwner}
+                onClick={() => void submit('createCard')}
+              >
+                Tạo thẻ
+              </Button>
+            </>
+          }
+        >
+          <div className="management-form">
+            <Input
+              label="UID"
+              required
+              value={uid}
+              onChange={(e) => setUid(e.target.value)}
+              maxLength={64}
+              error={uid && !validUid ? 'Nhập UID hex hợp lệ (4, 7 hoặc 10 byte).' : undefined}
+              hint="UID hex 4, 7 hoặc 10 byte."
+            />
+            <Input
+              label="ID chủ thẻ"
+              required
+              value={ownerId}
+              onChange={(e) => setOwnerId(e.target.value)}
+              error={ownerId && !validOwner ? 'ID chủ thẻ phải là UUID hợp lệ.' : undefined}
+              hint="UUID người dùng từ màn Người dùng."
+            />
           </div>
-        )}
-      </Modal>
+        </Modal>
+      )}
       {feedback.toast}
     </div>
   )
 }
+
 export function UsersPage(): React.JSX.Element {
-  const [page, setPage] = useState(0),
-    [search, setSearch] = useState(''),
-    [status, setStatus] = useState('')
-  const [selected, setSelected] = useState<User | null>(null),
-    [creating, setCreating] = useState(false)
-  const [username, setUsername] = useState(''),
-    [password, setPassword] = useState(''),
-    [name, setName] = useState(''),
-    [phone, setPhone] = useState(''),
-    [editStatus, setEditStatus] = useState<'ACTIVE' | 'DISABLED'>('ACTIVE'),
-    [busy, setBusy] = useState(false)
-  const feedback = useFeedback(),
-    client = useQueryClient()
+  const [page, setPage] = useState(0)
+  const [search, setSearch] = useState('')
+  const [status, setStatus] = useState('')
+  const [selected, setSelected] = useState<User | null>(null)
+  const [pendingSwitch, setPendingSwitch] = useState<User | 'close' | null>(null)
+  const [creating, setCreating] = useState(false)
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
+  const [name, setName] = useState('')
+  const [phone, setPhone] = useState('')
+  const [editStatus, setEditStatus] = useState<'ACTIVE' | 'DISABLED'>('ACTIVE')
+  const [saveError, setSaveError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const feedback = useFeedback()
+  const client = useQueryClient()
+  const hasFilters = Boolean(search || status)
+
   const validUsername = /^[a-z0-9._-]{3,50}$/i.test(username.trim())
   const passwordBytes = new TextEncoder().encode(password).length
   const validPassword = passwordBytes >= 10 && passwordBytes <= 72
   const validProfile = name.trim().length > 0 && name.length <= 100 && phone.length <= 20
+
+  const isDirty = Boolean(
+    selected &&
+      (name !== selected.fullName ||
+        phone !== (selected.phone ?? '') ||
+        editStatus !== selected.status)
+  )
+
   const users = useManagementPage<User>('users', {
     page,
     size: 20,
     ...(search ? { search } : {}),
     ...(status ? { status } : {})
   })
-  function select(user: User): void {
+
+  function applySelection(user: User): void {
     setSelected(user)
     setName(user.fullName)
     setPhone(user.phone ?? '')
     setEditStatus(user.status)
+    setSaveError('')
+    setPendingSwitch(null)
   }
-  async function save(): Promise<void> {
+
+  function requestSelect(user: User): void {
+    if (selected?.id === user.id) return
+    if (isDirty) {
+      setPendingSwitch(user)
+      return
+    }
+    applySelection(user)
+  }
+
+  function requestClose(): void {
+    if (isDirty) {
+      setPendingSwitch('close')
+      return
+    }
+    setSelected(null)
+    setSaveError('')
+    setPendingSwitch(null)
+  }
+
+  function confirmDiscard(): void {
+    if (pendingSwitch === 'close') {
+      setSelected(null)
+      setSaveError('')
+    } else if (pendingSwitch) {
+      applySelection(pendingSwitch)
+    }
+    setPendingSwitch(null)
+  }
+
+  async function save(mode: 'create' | 'edit'): Promise<void> {
     if (busy) return
     setBusy(true)
+    setSaveError('')
     try {
-      if (creating)
+      if (mode === 'create') {
         await managementWrite('createUser', {
           username: username.trim(),
           initialPassword: password,
           fullName: name.trim(),
           phone: phone.trim() || null
         })
-      else if (selected)
-        await managementWrite('updateUser', {
-          id: selected.id,
+        await client.invalidateQueries({ queryKey: ['management', 'users'] })
+        setCreating(false)
+        setPassword('')
+        feedback.setMessage('Đã tạo tài khoản người dùng mới.')
+      } else if (selected) {
+        const savedId = selected.id
+        const updated = await managementWrite<User>('updateUser', {
+          id: savedId,
           fullName: name.trim(),
           phone: phone.trim() || null,
           status: editStatus
         })
-      await client.invalidateQueries({ queryKey: ['management', 'users'] })
-      setCreating(false)
-      setSelected(null)
-      setPassword('')
-      feedback.setMessage('Đã lưu thay đổi từ máy chủ.')
+        await client.invalidateQueries({ queryKey: ['management', 'users'] })
+        applySelection(updated)
+        feedback.setMessage('Đã lưu thay đổi tài khoản từ máy chủ.')
+        window.setTimeout(() => {
+          document.querySelector<HTMLElement>(`tr[data-row-id="${savedId}"]`)?.focus()
+        }, 60)
+      }
     } catch (error) {
-      feedback.setMessage(
-        unconfirmedWriteMessage(error) ?? 'Không lưu được. Kiểm tra dữ liệu, quyền hoặc kết nối.'
-      )
+      const msg =
+        unconfirmedWriteMessage(error) ??
+        'Không lưu được. Bản nháp đã nhập vẫn được giữ lại — kiểm tra dữ liệu hoặc thử lại.'
+      // Preserve draft edits on failure!
+      setSaveError(msg)
+      feedback.setMessage(msg)
     } finally {
       setBusy(false)
     }
   }
+
   const exportUsers = async (): Promise<void> => {
     if (!users.data?.items.length) return
     const result = await exportRowsToCsv(
@@ -898,18 +1251,26 @@ export function UsersPage(): React.JSX.Element {
       ['ID', 'Tài khoản', 'Họ tên', 'Vai trò', 'Trạng thái', 'Tạo lúc'],
       users.data.items.map((r) => [r.id, r.username, r.fullName, r.role, r.status, r.createdAt])
     )
-    if (result.status === 'saved') feedback.setMessage('Đã xuất danh sách người dùng.')
+    if (result.status === 'saved') feedback.setMessage('Đã xuất danh sách người dùng (trang hiện tại).')
     else if (result.status === 'error') feedback.setMessage(result.message)
   }
+
+  const clearFilters = (): void => {
+    setSearch('')
+    setStatus('')
+    setPage(0)
+  }
+
   return (
-    <div className="shell-page">
+    <div className="shell-page ws-page-compact">
       <PageHeader
         title="Người dùng"
-        description="Quản lý tài khoản USER; Backend không cho tạo hoặc đổi vai trò ADMIN tại đây."
+        description="Tìm tài khoản và chỉnh sửa thông tin được phép (không đổi vai trò hay xóa tài khoản tại đây)."
         actions={
-          <div style={{ display: 'flex', gap: '8px' }}>
+          <div className="ws-header-actions">
             <Button
               variant="outline"
+              size="sm"
               data-export-csv="true"
               icon={<Download size={15} />}
               disabled={!users.data?.items.length}
@@ -917,16 +1278,25 @@ export function UsersPage(): React.JSX.Element {
             >
               Xuất CSV
             </Button>
-            <Button variant="outline" onClick={() => void users.refetch()}>
+            <Button
+              variant="outline"
+              size="sm"
+              icon={<RefreshCw size={15} />}
+              loading={users.isFetching}
+              onClick={() => void users.refetch()}
+            >
               Làm mới
             </Button>
             <Button
+              size="sm"
+              icon={<Plus size={15} />}
               onClick={() => {
                 setCreating(true)
                 setUsername('')
                 setPassword('')
                 setName('')
                 setPhone('')
+                setSaveError('')
               }}
             >
               Thêm người dùng
@@ -934,150 +1304,264 @@ export function UsersPage(): React.JSX.Element {
           </div>
         }
       />
-      <Card>
-        <div className="management-toolbar">
-          <Input
-            label="Tìm tên hoặc tài khoản"
-            value={search}
-            maxLength={100}
-            onChange={(e) => {
-              setSearch(e.target.value)
-              setPage(0)
-            }}
-          />
-          <Select
-            label="Trạng thái"
-            value={status}
-            onChange={(e) => {
-              setStatus(e.target.value)
-              setPage(0)
-            }}
-            options={[
-              { value: '', label: 'Tất cả' },
-              { value: 'ACTIVE', label: 'Hoạt động' },
-              { value: 'DISABLED', label: 'Vô hiệu hóa' }
-            ]}
-          />
-        </div>
-        <DataTable
-          caption="Danh sách người dùng"
-          state={
-            users.isPending
-              ? { kind: 'loading' }
-              : users.isError
-                ? { kind: 'error', message: friendlyError, retry: () => void users.refetch() }
-                : { kind: 'ready' }
-          }
-          rows={users.data?.items ?? []}
-          rowKey={(r) => r.id}
-          columns={[
-            { id: 'username', header: 'Tài khoản', cell: (r) => r.username },
-            {
-              id: 'name',
-              header: 'Họ tên',
-              cell: (r) => (
-                <span className="management-user">
-                  <span className="management-avatar" aria-hidden="true">
-                    {r.fullName.trim().charAt(0).toUpperCase() || 'U'}
-                  </span>
-                  <span>{r.fullName}</span>
-                </span>
-              )
-            },
-            { id: 'role', header: 'Vai trò', cell: (r) => r.role },
-            {
-              id: 'status',
-              header: 'Trạng thái',
-              cell: (r) => (
-                <Badge tone={r.status === 'ACTIVE' ? 'success' : 'danger'}>{r.status}</Badge>
-              )
-            },
-            {
-              id: 'details',
-              header: '',
-              cell: (r) => (
-                <Button size="sm" variant="ghost" onClick={() => select(r)}>
-                  Chi tiết
+
+      <div className={`ws-split${selected ? ' has-detail' : ''}`}>
+        <div className="ws-main">
+          <div className="ws-panel">
+            <div className="ws-toolbar">
+              <Input
+                label="Tìm tên hoặc tài khoản"
+                value={search}
+                maxLength={100}
+                placeholder="Nhập họ tên hoặc username…"
+                onChange={(e) => {
+                  setSearch(e.target.value)
+                  setPage(0)
+                }}
+              />
+              <Select
+                label="Trạng thái"
+                value={status}
+                onChange={(e) => {
+                  setStatus(e.target.value)
+                  setPage(0)
+                }}
+                options={[
+                  { value: '', label: 'Tất cả' },
+                  { value: 'ACTIVE', label: 'Hoạt động' },
+                  { value: 'DISABLED', label: 'Vô hiệu hóa' }
+                ]}
+              />
+              {hasFilters && (
+                <Button variant="ghost" size="sm" icon={<RotateCcw size={14} />} onClick={clearFilters}>
+                  Xóa bộ lọc
                 </Button>
-              )
-            }
-          ]}
-        />
-        <PageControls page={page} total={users.data?.totalPages ?? 0} setPage={setPage} />
-      </Card>
-      <Modal
-        open={creating || !!selected}
-        title={creating ? 'Thêm người dùng' : 'Chi tiết người dùng'}
-        onClose={() => {
-          setCreating(false)
-          setSelected(null)
-          setPassword('')
-        }}
-        footer={
-          <>
-            <Button
-              variant="outline"
-              onClick={() => {
-                setCreating(false)
-                setSelected(null)
-              }}
-            >
-              Hủy
-            </Button>
-            <Button
-              loading={busy}
-              disabled={!validProfile || (creating && (!validUsername || !validPassword))}
-              onClick={() => void save()}
-            >
-              Lưu
-            </Button>
-          </>
-        }
-      >
-        <div className="management-form">
-          {creating ? (
-            <>
-              <Input
-                label="Tên đăng nhập"
-                required
-                value={username}
-                hint="3–50 ký tự: chữ, số, dấu chấm, gạch dưới hoặc gạch ngang."
-                onChange={(e) => setUsername(e.target.value)}
-              />
-              <Input
-                label="Mật khẩu ban đầu"
-                type="password"
-                required
-                value={password}
-                hint="10–72 byte UTF-8."
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </>
-          ) : (
-            selected && (
-              <>
-                <p>
-                  Tài khoản: {selected.username} · Vai trò: {selected.role}
-                </p>
-                <p>ID: {selected.id}</p>
-              </>
-            )
-          )}
-          <Input label="Họ tên" required value={name} onChange={(e) => setName(e.target.value)} />
-          <Input label="Số điện thoại" value={phone} onChange={(e) => setPhone(e.target.value)} />
-          {!creating && (
-            <Select
-              label="Trạng thái tài khoản"
-              value={editStatus}
-              onChange={(e) => setEditStatus(e.target.value as 'ACTIVE' | 'DISABLED')}
-              options={[
-                { value: 'ACTIVE', label: 'Hoạt động' },
-                { value: 'DISABLED', label: 'Vô hiệu hóa' }
+              )}
+            </div>
+
+            <DataTable
+              caption="Danh sách người dùng"
+              state={
+                users.isPending
+                  ? { kind: 'loading' }
+                  : users.isError
+                    ? { kind: 'error', message: friendlyError, retry: () => void users.refetch() }
+                    : { kind: 'ready' }
+              }
+              rows={users.data?.items ?? []}
+              rowKey={(r) => r.id}
+              selectedKey={selected?.id ?? null}
+              onRowSelect={requestSelect}
+              empty={
+                <EmptyState
+                  title={hasFilters ? 'Không tìm thấy tài khoản phù hợp' : 'Chưa có người dùng'}
+                  action={
+                    hasFilters ? (
+                      <Button variant="outline" size="sm" onClick={clearFilters}>
+                        Xóa bộ lọc
+                      </Button>
+                    ) : undefined
+                  }
+                />
+              }
+              columns={[
+                { id: 'username', header: 'Tài khoản', cell: (r) => r.username },
+                {
+                  id: 'name',
+                  header: 'Họ tên',
+                  cell: (r) => (
+                    <span className="management-user">
+                      <span className="management-avatar" aria-hidden="true">
+                        {r.fullName.trim().charAt(0).toUpperCase() || 'U'}
+                      </span>
+                      <span>{r.fullName}</span>
+                    </span>
+                  )
+                },
+                { id: 'role', header: 'Vai trò', cell: (r) => r.role },
+                {
+                  id: 'status',
+                  header: 'Trạng thái',
+                  cell: (r) => (
+                    <Badge tone={r.status === 'ACTIVE' ? 'success' : 'danger'}>{r.status}</Badge>
+                  )
+                },
+                { id: 'phone', header: 'Điện thoại', cell: (r) => r.phone ?? '—' },
+                {
+                  id: 'details',
+                  header: '',
+                  cell: (r) => (
+                    <Button size="sm" variant="ghost" onClick={() => requestSelect(r)}>
+                      Chi tiết
+                    </Button>
+                  )
+                }
               ]}
             />
-          )}
+
+            <PageControls page={page} total={users.data?.totalPages ?? 0} setPage={setPage} />
+          </div>
         </div>
-      </Modal>
+
+        <DetailPane
+          open={Boolean(selected)}
+          title={selected ? selected.username : 'Chi tiết người dùng'}
+          subtitle={selected ? `Vai trò: ${selected.role}${isDirty ? ' · Có thay đổi chưa lưu' : ''}` : undefined}
+          onClose={requestClose}
+          footer={
+            selected ? (
+              <>
+                <Button variant="outline" size="sm" onClick={requestClose}>
+                  Đóng
+                </Button>
+                <Button
+                  size="sm"
+                  loading={busy}
+                  disabled={!validProfile || busy || !isDirty}
+                  onClick={() => void save('edit')}
+                >
+                  Lưu thay đổi
+                </Button>
+              </>
+            ) : undefined
+          }
+        >
+          {selected && (
+            <div className="management-form">
+              {pendingSwitch && (
+                <div className="ws-dirty-guard" role="alert">
+                  <span>Bạn có thay đổi chưa lưu cho tài khoản <strong>{selected.username}</strong>.</span>
+                  <div className="management-actions">
+                    <Button size="sm" variant="danger" onClick={confirmDiscard}>
+                      Bỏ thay đổi
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={() => setPendingSwitch(null)}>
+                      Tiếp tục sửa
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              <dl className="ws-kv">
+                <KvItem label="Tài khoản" value={selected.username} />
+                <KvItem label="Vai trò" value={selected.role} />
+                <KvItem label="ID" value={<code className="ws-mono">{selected.id}</code>} />
+                <KvItem label="Ngày tạo" value={date(selected.createdAt)} />
+              </dl>
+
+              <div className="ws-section-divider">
+                <h3>Chỉnh sửa thông tin được phép</h3>
+                <Input
+                  label="Họ tên"
+                  required
+                  value={name}
+                  maxLength={100}
+                  error={name.trim().length === 0 ? 'Họ tên không được để trống.' : undefined}
+                  onChange={(e) => {
+                    setName(e.target.value)
+                    if (saveError) setSaveError('')
+                  }}
+                />
+                <Input
+                  label="Số điện thoại"
+                  value={phone}
+                  maxLength={25}
+                  error={phone.length > 20 ? 'Số điện thoại tối đa 20 ký tự.' : undefined}
+                  onChange={(e) => {
+                    setPhone(e.target.value)
+                    if (saveError) setSaveError('')
+                  }}
+                />
+                <Select
+                  label="Trạng thái tài khoản"
+                  value={editStatus}
+                  onChange={(e) => {
+                    setEditStatus(e.target.value as 'ACTIVE' | 'DISABLED')
+                    if (saveError) setSaveError('')
+                  }}
+                  options={[
+                    { value: 'ACTIVE', label: 'Hoạt động' },
+                    { value: 'DISABLED', label: 'Vô hiệu hóa' }
+                  ]}
+                />
+                {saveError && (
+                  <div role="alert" className="ds-banner" data-tone="danger">
+                    <span>{saveError}</span>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </DetailPane>
+      </div>
+
+      {creating && (
+        <Modal
+          open
+          title="Thêm người dùng"
+          onClose={() => {
+            setCreating(false)
+            setPassword('')
+            setSaveError('')
+          }}
+          footer={
+            <>
+              <Button variant="outline" onClick={() => setCreating(false)}>
+                Hủy
+              </Button>
+              <Button
+                loading={busy}
+                disabled={!validProfile || !validUsername || !validPassword || busy}
+                onClick={() => void save('create')}
+              >
+                Tạo tài khoản
+              </Button>
+            </>
+          }
+        >
+          <div className="management-form">
+            <Input
+              label="Tên đăng nhập"
+              required
+              value={username}
+              error={
+                username && !validUsername
+                  ? 'Dùng 3–50 ký tự gồm chữ, số, dấu chấm, gạch dưới hoặc gạch ngang.'
+                  : undefined
+              }
+              hint="3–50 ký tự: chữ, số, dấu chấm, gạch dưới hoặc gạch ngang."
+              onChange={(e) => setUsername(e.target.value)}
+            />
+            <Input
+              label="Mật khẩu ban đầu"
+              type="password"
+              required
+              value={password}
+              error={password && !validPassword ? 'Mật khẩu phải dài 10–72 byte UTF-8.' : undefined}
+              hint="10–72 byte UTF-8."
+              onChange={(e) => setPassword(e.target.value)}
+            />
+            <Input
+              label="Họ tên"
+              required
+              value={name}
+              error={name && name.trim().length === 0 ? 'Nhập họ và tên.' : undefined}
+              onChange={(e) => setName(e.target.value)}
+            />
+            <Input
+              label="Số điện thoại"
+              value={phone}
+              error={phone.length > 20 ? 'Số điện thoại tối đa 20 ký tự.' : undefined}
+              onChange={(e) => setPhone(e.target.value)}
+            />
+            {saveError && (
+              <div role="alert" className="ds-banner" data-tone="danger">
+                <span>{saveError}</span>
+              </div>
+            )}
+          </div>
+        </Modal>
+      )}
       {feedback.toast}
     </div>
   )

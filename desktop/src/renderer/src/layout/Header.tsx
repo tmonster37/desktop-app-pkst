@@ -1,4 +1,4 @@
-import { Activity, ChevronRight, PanelLeft, Pause, UserRound } from 'lucide-react'
+import { Activity, ChevronRight, Clock, PanelLeft, Pause, UserRound } from 'lucide-react'
 import { Link } from 'react-router'
 import { useAuth } from '../auth/authStore'
 import { Button } from '../components/ui/Controls'
@@ -7,6 +7,12 @@ import { routes } from '../routes/routeConfig'
 import { BackendStatus } from '../components/BackendStatus'
 import { useMonitoringStore } from '../stores/monitoringStore'
 import type { LayoutContext } from './layoutPreferences'
+
+const shortTime = new Intl.DateTimeFormat('vi-VN', {
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit'
+})
 
 export function Header({
   current,
@@ -18,6 +24,7 @@ export function Header({
   const { session, logout } = useAuth()
   const autoRefresh = useMonitoringStore((state) => state.autoRefresh)
   const parkingIntervalMs = useMonitoringStore((state) => state.parkingIntervalMs)
+  const lastUpdatedAt = useMonitoringStore((state) => state.lastUpdatedAt)
   const setAutoRefresh = useMonitoringStore((state) => state.setAutoRefresh)
 
   return (
@@ -39,9 +46,9 @@ export function Header({
           <ol>
             <li>
               {current === routes.dashboard.title ? (
-                <span>MAIN Desktop</span>
+                <span>Bãi đỗ MAIN</span>
               ) : (
-                <Link to={routes.dashboard.path}>MAIN Desktop</Link>
+                <Link to={routes.dashboard.path}>Bãi đỗ MAIN</Link>
               )}
             </li>
             <li>
@@ -71,17 +78,24 @@ export function Header({
           )}
           <span>{autoRefresh ? `Live · ${parkingIntervalMs / 1000}s` : 'Tạm dừng'}</span>
         </button>
+        {lastUpdatedAt !== null && (
+          <span className="shell-topbar-time" title="Thời điểm cập nhật dữ liệu thành công gần nhất">
+            <Clock size={14} aria-hidden="true" />
+            <span>{shortTime.format(new Date(lastUpdatedAt))}</span>
+          </span>
+        )}
         <ThemeToggle idPrefix="header-theme" value={layout.theme} onChange={layout.setTheme} />
         {session.status === 'authenticated' && (
-          <span
-            className="shell-connection"
+          <Link
+            to={routes.settings.path}
+            className="shell-connection shell-user-link"
             title={`${session.user.username} · ${session.user.role}`}
           >
-            <UserRound size={17} aria-hidden="true" />
+            <UserRound size={16} aria-hidden="true" />
             <span className="shell-user-name">
               {session.user.fullName} · {session.user.role}
             </span>
-          </span>
+          </Link>
         )}
         <Button variant="ghost" size="sm" onClick={() => void logout()}>
           Đăng xuất

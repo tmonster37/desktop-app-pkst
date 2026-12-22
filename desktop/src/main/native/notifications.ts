@@ -50,7 +50,8 @@ export class NotificationService {
   constructor(
     prefs: NativePreferencesService,
     logger: ApplicationLogger,
-    onNavigate: (route: string) => void
+    onNavigate: (route: string) => void,
+    private readonly icon?: string
   ) {
     this.prefs = prefs
     this.logger = logger
@@ -78,6 +79,7 @@ export class NotificationService {
       }
 
       const notification = new Notification({
+        icon: this.icon,
         title: redactLogText(request.title).slice(0, 120),
         body: redactLogText(request.body).slice(0, 300)
       })

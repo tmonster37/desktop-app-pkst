@@ -1,3 +1,4 @@
+import { BrandLogo } from '../components/BrandLogo'
 import { useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Activity, Bell, Info, Monitor, Palette, RotateCcw, Server, Shield } from 'lucide-react'
 import { useOutletContext } from 'react-router'
@@ -481,10 +482,13 @@ export function SettingsPage(): React.JSX.Element {
       {activeTab === 'about' && (
         <div role="tabpanel" id="panel-about" aria-labelledby="tab-about">
           <Card title="Thông tin ứng dụng">
+            <div className="shell-about-brand">
+              <BrandLogo variant="horizontal" size="lg" theme="auto" />
+            </div>
             <dl className="shell-settings-info">
               <div>
                 <dt>Tên ứng dụng</dt>
-                <dd>{systemInfo?.appName ?? 'MAIN Smart Parking Desktop'}</dd>
+                <dd>{systemInfo?.appName ?? 'MAIN Smart Parking'}</dd>
               </div>
               <div>
                 <dt>Phiên bản</dt>

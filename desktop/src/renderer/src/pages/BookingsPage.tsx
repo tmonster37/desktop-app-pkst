@@ -9,7 +9,8 @@ import {
 } from '../api/services'
 import { useAuth } from '../auth/authStore'
 import { Button, Input, Select } from '../components/ui/Controls'
-import { Badge, Card, type Tone } from '../components/ui/Display'
+import { Badge, Card, EmptyState, type Tone } from '../components/ui/Display'
+import { DataTable } from '../components/ui/DataTable'
 import { PageHeader, Toast } from '../components/ui/Extras'
 import { useMonitoringStore } from '../stores/monitoringStore'
 import '../styles/management.css'
@@ -87,7 +88,7 @@ function describeBookingError(error: unknown, fallback: string): string {
   if (unconfirmed) return unconfirmed
   if (error instanceof ApiRequestError) {
     if (error.details.kind === 'conflict') {
-      return 'Khung giờ hoặc vị trí này đã có đặt chỗ trùng lịch. Vui lòng kiểm tra lại chỗ trống.'
+      return 'Khung giờ hoặc vị trí này đã có đặt chỗ trùng lịch. Dữ liệu đã nhập được giữ lại để bạn chọn lại.'
     }
     if (error.details.kind === 'invalid-request') {
       return 'Dữ liệu chưa hợp lệ. Thời gian bắt đầu phải ở tương lai và trước thời gian kết thúc.'
@@ -113,6 +114,7 @@ export function BookingsPage(): React.JSX.Element {
   const [checkedWindow, setCheckedWindow] = useState<{ startAt: string; endAt: string } | null>(
     null
   )
+  const [dirtyWindow, setDirtyWindow] = useState(false)
   const [slots, setSlots] = useState<SlotAvailability[]>([])
   const [selectedSlotId, setSelectedSlotId] = useState<string>('')
   const [vehicleType, setVehicleType] = useState<'CAR' | 'MOTORCYCLE'>('CAR')
@@ -133,11 +135,23 @@ export function BookingsPage(): React.JSX.Element {
   })
 
   const availableSlots = slots.filter((slot) => slot.available)
+  const chosenSlot = slots.find((slot) => slot.id === selectedSlotId)
+
+  const invalidateWindow = (): void => {
+    if (checkedWindow || slots.length > 0) {
+      setCheckedWindow(null)
+      setSlots([])
+      setSelectedSlotId('')
+      setDirtyWindow(true)
+      requestKeyRef.current = ''
+    }
+  }
 
   const handleCheckAvailability = async (event: FormEvent): Promise<void> => {
     event.preventDefault()
     if (checking) return
     setErrorBanner('')
+    setDirtyWindow(false)
     setCheckedWindow(null)
     const startAt = toIsoString(startInput)
     const endAt = toIsoString(endInput)
@@ -171,8 +185,7 @@ export function BookingsPage(): React.JSX.Element {
     }
   }
 
-  const handleCreateBooking = async (event: FormEvent): Promise<void> => {
-    event.preventDefault()
+  const handleCreateBooking = async (): Promise<void> => {
     if (submitting || !checkedWindow || !selectedSlotId) return
     setErrorBanner('')
     setSubmitting(true)
@@ -188,8 +201,10 @@ export function BookingsPage(): React.JSX.Element {
       requestKeyRef.current = ''
       setCheckedWindow(null)
       setSlots([])
+      setSelectedSlotId('')
+      setDirtyWindow(false)
       setPage(0)
-      setToastMessage('Đã giữ chỗ. Vui lòng bấm Xác nhận trước khi hết hạn giữ chỗ.')
+      setToastMessage('Đã gửi yêu cầu giữ chỗ (PENDING). Hãy bấm Xác nhận trước khi hết hạn.')
       await Promise.all([
         client.invalidateQueries({ queryKey: ['management', 'myBookings'] }),
         client.invalidateQueries({ queryKey: ['management', 'bookings'] })
@@ -203,7 +218,10 @@ export function BookingsPage(): React.JSX.Element {
     }
   }
 
-  const handleTransition = async (id: string, action: 'confirmBooking' | 'cancelBooking'): Promise<void> => {
+  const handleTransition = async (
+    id: string,
+    action: 'confirmBooking' | 'cancelBooking'
+  ): Promise<void> => {
     if (actionId) return
     setErrorBanner('')
     setActionId(id)
@@ -233,13 +251,14 @@ export function BookingsPage(): React.JSX.Element {
   }
 
   return (
-    <div className="shell-page">
+    <div className="shell-page ws-page-compact">
       <PageHeader
         title="Đặt chỗ đỗ xe"
-        description="Kiểm tra chỗ trống theo khung giờ và giữ chỗ trước khi đến bãi MAIN."
+        description="Chọn khung giờ → kiểm tra chỗ trống → chọn vị trí → xem lại và gửi yêu cầu."
         actions={
           <Button
             variant="outline"
+            size="sm"
             icon={<RefreshCw size={15} />}
             loading={myBookings.isFetching}
             onClick={() => void myBookings.refetch()}
@@ -255,175 +274,233 @@ export function BookingsPage(): React.JSX.Element {
         </div>
       )}
 
-      <Card
-        title="Kiểm tra chỗ trống & giữ chỗ"
-        description="Bãi MAIN. Nhập khung giờ dự kiến theo giờ địa phương của thiết bị."
-      >
-        <form onSubmit={(event) => void handleCheckAvailability(event)} className="management-toolbar">
-          <Input
-            label="Bắt đầu"
-            type="datetime-local"
-            value={startInput}
-            onChange={(event) => setStartInput(event.target.value)}
-            required
-          />
-          <Input
-            label="Kết thúc"
-            type="datetime-local"
-            value={endInput}
-            onChange={(event) => setEndInput(event.target.value)}
-            required
-          />
-          <Button type="submit" loading={checking} icon={<CalendarCheck size={15} />}>
-            Kiểm tra chỗ trống
-          </Button>
-        </form>
-
-        {checkedWindow && availableSlots.length === 0 && (
-          <p role="status" className="ds-hint" style={{ marginTop: 12 }}>
-            Không còn vị trí trống trong khung giờ đã chọn. Hãy chọn khung giờ khác.
-          </p>
-        )}
-
-        {checkedWindow && availableSlots.length > 0 && (
-          <form
-            onSubmit={(event) => void handleCreateBooking(event)}
-            className="management-toolbar"
-            style={{ marginTop: 16, paddingTop: 16, borderTop: '1px solid var(--border)' }}
-          >
-            <Select
-              label="Vị trí đỗ trống"
-              value={selectedSlotId}
-              onChange={(event) => setSelectedSlotId(event.target.value)}
-              options={availableSlots.map((slot) => ({
-                value: slot.id,
-                label: `${slot.code} — Trống`
-              }))}
-              required
-            />
-            <Select
-              label="Loại xe"
-              value={vehicleType}
-              onChange={(event) =>
-                setVehicleType(event.target.value === 'MOTORCYCLE' ? 'MOTORCYCLE' : 'CAR')
-              }
-              options={[
-                { value: 'CAR', label: 'Ô tô' },
-                { value: 'MOTORCYCLE', label: 'Xe máy' }
-              ]}
-            />
-            <Button type="submit" loading={submitting} disabled={!selectedSlotId}>
-              Giữ chỗ ({availableSlots.length}/{slots.length} vị trí trống)
-            </Button>
+      <div className="ws-booking-grid">
+        {/* LEFT: Seamless Booking Form -> Slot Picker -> Review Summary */}
+        <Card
+          title="Tạo yêu cầu đặt chỗ"
+          description="Bãi MAIN · Giờ địa phương thiết bị."
+        >
+          <form onSubmit={(event) => void handleCheckAvailability(event)} className="management-form">
+            <div className="ws-booking-dates">
+              <Input
+                label="Bắt đầu"
+                type="datetime-local"
+                value={startInput}
+                onChange={(event) => {
+                  setStartInput(event.target.value)
+                  invalidateWindow()
+                }}
+                required
+              />
+              <Input
+                label="Kết thúc"
+                type="datetime-local"
+                value={endInput}
+                onChange={(event) => {
+                  setEndInput(event.target.value)
+                  invalidateWindow()
+                }}
+                required
+              />
+            </div>
+            <div className="ws-toolbar" style={{ alignItems: 'end' }}>
+              <Select
+                label="Loại xe"
+                value={vehicleType}
+                onChange={(event) =>
+                  setVehicleType(event.target.value === 'MOTORCYCLE' ? 'MOTORCYCLE' : 'CAR')
+                }
+                options={[
+                  { value: 'CAR', label: 'Ô tô' },
+                  { value: 'MOTORCYCLE', label: 'Xe máy' }
+                ]}
+              />
+              <Button type="submit" loading={checking} icon={<CalendarCheck size={15} />}>
+                Kiểm tra chỗ trống
+              </Button>
+            </div>
           </form>
-        )}
-      </Card>
 
-      <Card
-        title="Đặt chỗ của tôi"
-        description="Theo dõi trạng thái giữ chỗ, xác nhận trước khi hết hạn và hủy khi thay đổi kế hoạch."
-      >
-        {myBookings.isPending && (
-          <p role="status" className="ds-hint">
-            Đang tải danh sách đặt chỗ…
-          </p>
-        )}
-        {myBookings.isError && (
-          <div role="alert" className="ds-banner" data-tone="danger">
-            <span>Không tải được danh sách đặt chỗ của bạn. Kiểm tra kết nối Backend.</span>
-          </div>
-        )}
-        {myBookings.data && myBookings.data.items.length === 0 && (
-          <p className="ds-hint">Bạn chưa có lượt đặt chỗ nào.</p>
-        )}
-        {myBookings.data && myBookings.data.items.length > 0 && (
-          <div className="ds-table-wrap">
-            <table className="ds-table">
-              <thead>
-                <tr>
-                  <th>Mã đặt chỗ</th>
-                  <th>Loại xe</th>
-                  <th>Khung giờ</th>
-                  <th>Hết hạn giữ chỗ</th>
-                  <th>Trạng thái</th>
-                  <th>Thao tác</th>
-                </tr>
-              </thead>
-              <tbody>
-                {myBookings.data.items.map((item) => {
+          {dirtyWindow && !checkedWindow && (
+            <div role="status" className="ds-banner" data-tone="warning" style={{ marginTop: 12 }}>
+              <span>Khung giờ đã thay đổi — kết quả cũ đã bị hủy. Vui lòng kiểm tra lại chỗ trống.</span>
+            </div>
+          )}
+
+          {checkedWindow && (
+            <div className="ws-section-divider" style={{ marginTop: 14 }}>
+              <h3>
+                Chọn vị trí ({availableSlots.length}/{slots.length} vị trí trống)
+              </h3>
+              {availableSlots.length === 0 ? (
+                <p role="status" className="ds-hint">
+                  Không còn vị trí trống trong khung giờ đã chọn. Dữ liệu đã nhập được giữ để bạn đổi khung giờ.
+                </p>
+              ) : (
+                <>
+                  <div className="ws-slot-grid" role="group" aria-label="Danh sách vị trí theo khung giờ">
+                    {slots.map((slot) => (
+                      <button
+                        key={slot.id}
+                        type="button"
+                        className="ws-slot-pick"
+                        disabled={!slot.available}
+                        aria-pressed={selectedSlotId === slot.id}
+                        onClick={() => setSelectedSlotId(slot.id)}
+                      >
+                        <strong>{slot.code}</strong>
+                        <Badge tone={slot.available ? 'success' : 'neutral'}>
+                          {slot.available ? 'Trống' : 'Đã có lịch'}
+                        </Badge>
+                      </button>
+                    ))}
+                  </div>
+
+                  {chosenSlot && (
+                    <div className="ws-booking-review">
+                      <dl className="ws-kv">
+                        <dt>Bãi đỗ</dt>
+                        <dd>MAIN</dd>
+                        <dt>Vị trí chọn</dt>
+                        <dd>
+                          <strong>{chosenSlot.code}</strong>
+                        </dd>
+                        <dt>Loại xe</dt>
+                        <dd>{vehicleLabels[vehicleType]}</dd>
+                        <dt>Khung giờ</dt>
+                        <dd>
+                          {formatDate(checkedWindow.startAt)} – {formatDate(checkedWindow.endAt)}
+                        </dd>
+                      </dl>
+                      <p className="ds-hint">
+                        Gửi yêu cầu tạo trạng thái giữ chỗ tạm thời (<strong>Chờ xác nhận</strong>); cần bấm{' '}
+                        <strong>Xác nhận</strong> ở mục Đặt chỗ của tôi trước khi hết hạn.
+                      </p>
+                      <div className="management-actions">
+                        <Button
+                          loading={submitting}
+                          disabled={!selectedSlotId}
+                          onClick={() => void handleCreateBooking()}
+                        >
+                          Gửi yêu cầu giữ chỗ
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+        </Card>
+
+        {/* RIGHT: Personal Bookings List */}
+        <Card
+          title="Đặt chỗ của tôi"
+          description="Xác nhận giữ chỗ trước khi hết hạn hoặc hủy khi đổi kế hoạch."
+        >
+          <DataTable
+            caption="Đặt chỗ của tôi"
+            state={
+              myBookings.isPending
+                ? { kind: 'loading' }
+                : myBookings.isError
+                  ? {
+                      kind: 'error',
+                      message: 'Không tải được danh sách đặt chỗ. Kiểm tra kết nối Backend.',
+                      retry: () => void myBookings.refetch()
+                    }
+                  : { kind: 'ready' }
+            }
+            rows={myBookings.data?.items ?? []}
+            rowKey={(item) => item.id}
+            empty={<EmptyState title="Bạn chưa có lượt đặt chỗ nào." />}
+            columns={[
+              {
+                id: 'window',
+                header: 'Khung giờ',
+                cell: (item) => (
+                  <span>
+                    {formatDate(item.startAt)} – {formatDate(item.endAt)}
+                  </span>
+                )
+              },
+              {
+                id: 'vehicle',
+                header: 'Xe',
+                cell: (item) => (
+                  <span style={{ whiteSpace: 'nowrap' }}>
+                    {item.vehicleType ? (vehicleLabels[item.vehicleType] ?? item.vehicleType) : '—'}
+                  </span>
+                )
+              },
+              {
+                id: 'status',
+                header: 'Trạng thái',
+                cell: (item) => (
+                  <Badge tone={statusTones[item.status] ?? 'neutral'}>
+                    {statusLabels[item.status] ?? item.status}
+                  </Badge>
+                )
+              },
+              {
+                id: 'actions',
+                header: 'Thao tác',
+                cell: (item) => {
                   const busy = actionId === item.id
                   return (
-                    <tr key={item.id}>
-                      <td>
-                        <code>{item.id}</code>
-                      </td>
-                      <td>{item.vehicleType ? (vehicleLabels[item.vehicleType] ?? item.vehicleType) : '—'}</td>
-                      <td>
-                        {formatDate(item.startAt)} – {formatDate(item.endAt)}
-                      </td>
-                      <td>{formatDate(item.expiresAt)}</td>
-                      <td>
-                        <Badge tone={statusTones[item.status] ?? 'neutral'}>
-                          {statusLabels[item.status] ?? item.status}
-                        </Badge>
-                      </td>
-                      <td>
-                        <div className="management-actions">
-                          {item.status === 'PENDING' && (
-                            <Button
-                              size="sm"
-                              loading={busy}
-                              disabled={Boolean(actionId)}
-                              onClick={() => void handleTransition(item.id, 'confirmBooking')}
-                            >
-                              Xác nhận
-                            </Button>
-                          )}
-                          {(item.status === 'PENDING' || item.status === 'CONFIRMED') && (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              loading={busy}
-                              disabled={Boolean(actionId)}
-                              onClick={() => void handleTransition(item.id, 'cancelBooking')}
-                            >
-                              Hủy
-                            </Button>
-                          )}
-                          {item.status !== 'PENDING' && item.status !== 'CONFIRMED' && (
-                            <span className="ds-hint">—</span>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
+                    <div className="management-actions">
+                      {item.status === 'PENDING' && (
+                        <Button
+                          size="sm"
+                          loading={busy}
+                          disabled={Boolean(actionId)}
+                          onClick={() => void handleTransition(item.id, 'confirmBooking')}
+                        >
+                          Xác nhận
+                        </Button>
+                      )}
+                      {(item.status === 'PENDING' || item.status === 'CONFIRMED') && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          loading={busy}
+                          disabled={Boolean(actionId)}
+                          onClick={() => void handleTransition(item.id, 'cancelBooking')}
+                        >
+                          Hủy
+                        </Button>
+                      )}
+                      {item.status !== 'PENDING' && item.status !== 'CONFIRMED' && (
+                        <span className="ds-hint">—</span>
+                      )}
+                    </div>
                   )
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {myBookings.data && (
-          <div className="management-actions" style={{ marginTop: 12 }}>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page === 0}
-              onClick={() => setPage((current) => Math.max(0, current - 1))}
-            >
-              Trang trước
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={myBookings.data.items.length < 20}
-              onClick={() => setPage((current) => current + 1)}
-            >
-              Trang sau
-            </Button>
-          </div>
-        )}
-      </Card>
+                }
+              }
+            ]}
+          />
+          {myBookings.data && (
+            <div className="management-actions" style={{ marginTop: 10 }}>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={page === 0}
+                onClick={() => setPage((current) => Math.max(0, current - 1))}
+              >
+                Trang trước
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={myBookings.data.items.length < 20}
+                onClick={() => setPage((current) => current + 1)}
+              >
+                Trang sau
+              </Button>
+            </div>
+          )}
+        </Card>
+      </div>
 
       <Toast message={toastMessage} onDismiss={() => setToastMessage('')} />
     </div>

@@ -5,6 +5,9 @@ directories:
   output: release
 asar: true
 files:
+  - resources/icon.png
+  - resources/icons/icon-32.png
+  - resources/icons/tray-icon.png
   - out/**/*
   - '!out/**/*.map'
 win:
@@ -16,6 +19,9 @@ win:
     - target: portable
       arch: x64
 nsis:
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+  installerHeaderIcon: build/icon.ico
   artifactName: MAIN-Smart-Parking-Setup-${version}-${arch}.${ext}
   oneClick: false
   perMachine: false

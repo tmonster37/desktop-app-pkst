@@ -22,6 +22,10 @@ export function useManagementPage<T>(
   return useQuery({
     queryKey: ['management', resource, query, account],
     queryFn: ({ signal }) => managementRead<Page<T>>(resource, query, signal),
+    placeholderData: (previousData, previousQuery) =>
+      previousQuery?.queryKey[3] === account && previousQuery?.queryKey[1] === resource
+        ? previousData
+        : undefined,
     retry: false,
     enabled: active,
     refetchInterval: polling

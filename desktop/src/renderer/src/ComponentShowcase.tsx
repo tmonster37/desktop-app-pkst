@@ -49,7 +49,7 @@ const actions: [ButtonVariant, string][] = [
   ['danger', 'Xóa']
 ]
 const samples = [
-  ['primary', 'Chính', '#4F46E5'],
+  ['primary', 'Chính', '#0F766E'],
   ['success', 'Thành công', '#16A34A'],
   ['warning', 'Cảnh báo', '#D97706'],
   ['danger', 'Nguy hiểm', '#DC2626'],
@@ -81,10 +81,10 @@ export default function ComponentShowcase(): React.JSX.Element {
       ? { kind: 'loading' }
       : view === 'error'
         ? {
-            kind: 'error',
-            message: 'Lỗi được mô phỏng cho bản xem thử.',
-            retry: () => setView('data')
-          }
+          kind: 'error',
+          message: 'Lỗi được mô phỏng cho bản xem thử.',
+          retry: () => setView('data')
+        }
         : { kind: 'ready' }
 
   return (

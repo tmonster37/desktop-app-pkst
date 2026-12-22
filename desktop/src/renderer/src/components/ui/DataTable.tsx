@@ -12,13 +12,17 @@ export type Column<T> = {
 export type TableState =
   { kind: 'ready' } | { kind: 'loading' } | { kind: 'error'; message?: string; retry?: () => void }
 
+const INTERACTIVE_SELECTOR = 'button, a, input, select, textarea, label, [role="button"]'
+
 export function DataTable<T>({
   caption,
   columns,
   rows,
   rowKey,
   state = { kind: 'ready' },
-  empty
+  empty,
+  selectedKey,
+  onRowSelect
 }: {
   caption: string
   columns: readonly Column<T>[]
@@ -26,6 +30,8 @@ export function DataTable<T>({
   rowKey: (row: T) => Key
   state?: TableState
   empty?: ReactNode
+  selectedKey?: Key | null
+  onRowSelect?: (row: T) => void
 }): React.JSX.Element {
   return (
     <div className="ds-table-wrap" role="region" aria-label={caption} tabIndex={0}>
@@ -68,15 +74,47 @@ export function DataTable<T>({
               </td>
             </tr>
           ) : (
-            rows.map((row) => (
-              <tr key={rowKey(row)}>
-                {columns.map((column) => (
-                  <td key={column.id} data-align={column.align}>
-                    {column.cell(row)}
-                  </td>
-                ))}
-              </tr>
-            ))
+            rows.map((row) => {
+              const key = rowKey(row)
+              const isSelected = selectedKey !== undefined && selectedKey !== null && key === selectedKey
+              return (
+                <tr
+                  key={key}
+                  data-row-id={String(key)}
+                  data-selected={isSelected ? 'true' : undefined}
+                  className={onRowSelect ? 'ds-row-selectable' : undefined}
+                  tabIndex={onRowSelect ? 0 : undefined}
+                  aria-selected={onRowSelect ? isSelected : undefined}
+                  onClick={
+                    onRowSelect
+                      ? (event) => {
+                          if ((event.target as HTMLElement | null)?.closest(INTERACTIVE_SELECTOR)) {
+                            return
+                          }
+                          onRowSelect(row)
+                        }
+                      : undefined
+                  }
+                  onKeyDown={
+                    onRowSelect
+                      ? (event) => {
+                          if ((event.target as HTMLElement | null) !== event.currentTarget) return
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault()
+                            onRowSelect(row)
+                          }
+                        }
+                      : undefined
+                  }
+                >
+                  {columns.map((column) => (
+                    <td key={column.id} data-align={column.align}>
+                      {column.cell(row)}
+                    </td>
+                  ))}
+                </tr>
+              )
+            })
           )}
         </tbody>
       </table>

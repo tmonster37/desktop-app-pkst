@@ -2,6 +2,12 @@ import { matchRoutes } from 'react-router'
 export { canAccessRoute } from '../../../shared/routePermissions'
 
 export const routes = {
+  landing: {
+    path: '/',
+    title: 'MAIN Smart Parking',
+    description: 'Hệ thống quản lý bãi đỗ xe thông minh.',
+    pending: ''
+  },
   dashboard: {
     path: '/dashboard',
     title: 'Tổng quan',

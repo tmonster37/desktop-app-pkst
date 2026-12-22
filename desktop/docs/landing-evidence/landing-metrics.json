@@ -1,0 +1,350 @@
+{
+  "blockedUrls": [],
+  "fontLoadedCount": 10,
+  "fontChecks": [
+    {
+      "label": "Landing Title",
+      "fontFamily": "\"Be Vietnam Pro\", \"Segoe UI\", system-ui, sans-serif",
+      "fontWeight": "700",
+      "fontSize": "43.5052px"
+    },
+    {
+      "label": "Landing Accent",
+      "fontFamily": "\"Be Vietnam Pro\", \"Segoe UI\", system-ui, sans-serif",
+      "fontWeight": "700",
+      "fontSize": "43.5052px"
+    },
+    {
+      "label": "Description",
+      "fontFamily": "\"Be Vietnam Pro\", \"Segoe UI\", system-ui, sans-serif",
+      "fontWeight": "400",
+      "fontSize": "16.8315px"
+    },
+    {
+      "label": "Primary CTA",
+      "fontFamily": "\"Be Vietnam Pro\", \"Segoe UI\", system-ui, sans-serif",
+      "fontWeight": "600",
+      "fontSize": "15px"
+    }
+  ],
+  "titleFonts": [
+    {
+      "familyName": "Be Vietnam Pro",
+      "postScriptName": "BeVietnamPro-Bold",
+      "isCustomFont": true,
+      "glyphCount": 38
+    }
+  ],
+  "ctaFonts": [
+    {
+      "familyName": "Be Vietnam Pro SemiBold",
+      "postScriptName": "BeVietnamPro-SemiBold",
+      "isCustomFont": true,
+      "glyphCount": 9
+    }
+  ],
+  "lightContrast": {
+    "titleVsCanvas": 13.47,
+    "accentVsCanvas": 4.98,
+    "descVsCanvas": 6.9,
+    "primaryBtnTextVsBg": 5.47,
+    "secondaryBtnTextVsBg": 14.79,
+    "secondaryBtnBorderVsBg": 4.12,
+    "raw": {
+      "titleColor": "rgb(23, 43, 45)",
+      "accentColor": "rgb(15, 118, 110)",
+      "descColor": "rgb(71, 85, 105)",
+      "canvasBg": "rgb(241, 245, 245)",
+      "btnColor": "rgb(255, 255, 255)",
+      "btnBg": "rgb(15, 118, 110)",
+      "secColor": "rgb(23, 43, 45)",
+      "secBg": "rgb(255, 255, 255)",
+      "secBorder": "rgb(107, 129, 132)",
+      "footerColor": "rgb(23, 43, 45)",
+      "footerBg": "rgb(255, 255, 255)"
+    }
+  },
+  "darkContrast": {
+    "titleVsCanvas": 17.17,
+    "accentVsCanvas": 10.01,
+    "descVsCanvas": 7.49,
+    "primaryBtnTextVsBg": 10.01,
+    "secondaryBtnTextVsBg": 14.86,
+    "secondaryBtnBorderVsBg": 3.23,
+    "raw": {
+      "titleColor": "rgb(240, 247, 247)",
+      "accentColor": "rgb(45, 212, 191)",
+      "descColor": "rgb(148, 168, 170)",
+      "canvasBg": "rgb(12, 20, 22)",
+      "btnColor": "rgb(12, 20, 22)",
+      "btnBg": "rgb(45, 212, 191)",
+      "secColor": "rgb(240, 247, 247)",
+      "secBg": "rgb(22, 35, 38)",
+      "secBorder": "rgb(90, 116, 120)",
+      "footerColor": "rgb(240, 247, 247)",
+      "footerBg": "rgb(22, 35, 38)"
+    }
+  },
+  "layoutChecks": {
+    "light-1024": {
+      "innerWidth": 1024,
+      "innerHeight": 700,
+      "scrollWidth": 1024,
+      "scrollHeight": 700,
+      "overflowX": false,
+      "overflowY": false,
+      "items": {
+        "logo": {
+          "top": 15,
+          "bottom": 51,
+          "height": 36,
+          "visibleInViewport": true
+        },
+        "title": {
+          "top": 257,
+          "bottom": 330,
+          "height": 73,
+          "visibleInViewport": true
+        },
+        "description": {
+          "top": 346,
+          "bottom": 395,
+          "height": 49,
+          "visibleInViewport": true
+        },
+        "ctaPrimary": {
+          "top": 415,
+          "bottom": 463,
+          "height": 48,
+          "visibleInViewport": true
+        },
+        "ctaSecondary": {
+          "top": 415,
+          "bottom": 463,
+          "height": 48,
+          "visibleInViewport": true
+        },
+        "illustration": {
+          "top": 209,
+          "bottom": 511,
+          "height": 302,
+          "visibleInViewport": true
+        },
+        "footer": {
+          "top": 653,
+          "bottom": 700,
+          "height": 47,
+          "visibleInViewport": true
+        }
+      }
+    },
+    "light-1366": {
+      "innerWidth": 1366,
+      "innerHeight": 768,
+      "scrollWidth": 1366,
+      "scrollHeight": 768,
+      "overflowX": false,
+      "overflowY": false,
+      "items": {
+        "logo": {
+          "top": 15,
+          "bottom": 51,
+          "height": 36,
+          "visibleInViewport": true
+        },
+        "title": {
+          "top": 275,
+          "bottom": 375,
+          "height": 100,
+          "visibleInViewport": true
+        },
+        "description": {
+          "top": 392,
+          "bottom": 444,
+          "height": 52,
+          "visibleInViewport": true
+        },
+        "ctaPrimary": {
+          "top": 465,
+          "bottom": 513,
+          "height": 48,
+          "visibleInViewport": true
+        },
+        "ctaSecondary": {
+          "top": 465,
+          "bottom": 513,
+          "height": 48,
+          "visibleInViewport": true
+        },
+        "illustration": {
+          "top": 192,
+          "bottom": 596,
+          "height": 405,
+          "visibleInViewport": true
+        },
+        "footer": {
+          "top": 721,
+          "bottom": 768,
+          "height": 47,
+          "visibleInViewport": true
+        }
+      }
+    },
+    "light-1536": {
+      "innerWidth": 1536,
+      "innerHeight": 864,
+      "scrollWidth": 1536,
+      "scrollHeight": 864,
+      "overflowX": false,
+      "overflowY": false,
+      "items": {
+        "logo": {
+          "top": 15,
+          "bottom": 51,
+          "height": 36,
+          "visibleInViewport": true
+        },
+        "title": {
+          "top": 317,
+          "bottom": 422,
+          "height": 106,
+          "visibleInViewport": true
+        },
+        "description": {
+          "top": 441,
+          "bottom": 496,
+          "height": 55,
+          "visibleInViewport": true
+        },
+        "ctaPrimary": {
+          "top": 519,
+          "bottom": 567,
+          "height": 48,
+          "visibleInViewport": true
+        },
+        "ctaSecondary": {
+          "top": 519,
+          "bottom": 567,
+          "height": 48,
+          "visibleInViewport": true
+        },
+        "illustration": {
+          "top": 241,
+          "bottom": 643,
+          "height": 403,
+          "visibleInViewport": true
+        },
+        "footer": {
+          "top": 817,
+          "bottom": 864,
+          "height": 47,
+          "visibleInViewport": true
+        }
+      }
+    },
+    "light-1920": {
+      "innerWidth": 1920,
+      "innerHeight": 1080,
+      "scrollWidth": 1920,
+      "scrollHeight": 1080,
+      "overflowX": false,
+      "overflowY": false,
+      "items": {
+        "logo": {
+          "top": 15,
+          "bottom": 51,
+          "height": 36,
+          "visibleInViewport": true
+        },
+        "title": {
+          "top": 420,
+          "bottom": 526,
+          "height": 106,
+          "visibleInViewport": true
+        },
+        "description": {
+          "top": 549,
+          "bottom": 604,
+          "height": 55,
+          "visibleInViewport": true
+        },
+        "ctaPrimary": {
+          "top": 632,
+          "bottom": 680,
+          "height": 48,
+          "visibleInViewport": true
+        },
+        "ctaSecondary": {
+          "top": 632,
+          "bottom": 680,
+          "height": 48,
+          "visibleInViewport": true
+        },
+        "illustration": {
+          "top": 349,
+          "bottom": 751,
+          "height": 401,
+          "visibleInViewport": true
+        },
+        "footer": {
+          "top": 1033,
+          "bottom": 1080,
+          "height": 47,
+          "visibleInViewport": true
+        }
+      }
+    },
+    "light-2560": {
+      "innerWidth": 2560,
+      "innerHeight": 1440,
+      "scrollWidth": 2560,
+      "scrollHeight": 1440,
+      "overflowX": false,
+      "overflowY": false,
+      "items": {
+        "logo": {
+          "top": 15,
+          "bottom": 51,
+          "height": 36,
+          "visibleInViewport": true
+        },
+        "title": {
+          "top": 600,
+          "bottom": 705,
+          "height": 106,
+          "visibleInViewport": true
+        },
+        "description": {
+          "top": 729,
+          "bottom": 784,
+          "height": 55,
+          "visibleInViewport": true
+        },
+        "ctaPrimary": {
+          "top": 812,
+          "bottom": 860,
+          "height": 48,
+          "visibleInViewport": true
+        },
+        "ctaSecondary": {
+          "top": 812,
+          "bottom": 860,
+          "height": 48,
+          "visibleInViewport": true
+        },
+        "illustration": {
+          "top": 529,
+          "bottom": 931,
+          "height": 401,
+          "visibleInViewport": true
+        },
+        "footer": {
+          "top": 1393,
+          "bottom": 1440,
+          "height": 47,
+          "visibleInViewport": true
+        }
+      }
+    }
+  }
+}

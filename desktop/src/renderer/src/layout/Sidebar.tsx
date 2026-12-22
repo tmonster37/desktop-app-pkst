@@ -1,3 +1,4 @@
+import { BrandLogo } from '../components/BrandLogo'
 import { Link } from 'react-router'
 import { navigationGroups } from '../routes/navigationConfig'
 import { routes } from '../routes/routeConfig'
@@ -21,16 +22,14 @@ export function Sidebar({
       <Link
         to={routes.dashboard.path}
         className="shell-brand"
+        title={collapsed ? 'MAIN Smart Parking' : undefined}
+        data-tooltip={collapsed ? 'MAIN Smart Parking' : undefined}
         aria-label="MAIN Smart Parking, tổng quan"
       >
-        <span className="shell-brand-mark" aria-hidden="true">
-          P
-        </span>
-        {!collapsed && (
-          <span className="shell-brand-name">
-            <strong>MAIN</strong>
-            <small>SMART PARKING</small>
-          </span>
+        {collapsed ? (
+          <BrandLogo variant="app-icon" size="sm" theme="dark" showText={false} />
+        ) : (
+          <BrandLogo variant="horizontal" size="custom" width={172} theme="dark" />
         )}
       </Link>
       <nav className="shell-navigation" aria-label="Điều hướng chính">
@@ -91,7 +90,7 @@ export function Sidebar({
               : '—'
             : version
               ? `Desktop · v${version}`
-              : 'MAIN Desktop'}
+              : 'MAIN Smart Parking'}
         </div>
       </div>
     </aside>

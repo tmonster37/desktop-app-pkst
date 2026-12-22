@@ -1,27 +1,13 @@
 .parking-page {
-  gap: var(--space-4);
-}
-.parking-meta,
-.parking-detail dt {
-  color: var(--muted);
+  gap: var(--space-3);
 }
 .parking-meta {
-  font-size: var(--text-sm);
-}
-.parking-notice {
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-2);
-  color: var(--warning-text);
-  background: var(--warning-bg);
-}
-.parking-stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
-  gap: var(--space-3);
+  color: var(--muted);
+  font-size: var(--text-xs);
 }
 .parking-workspace {
   display: grid;
-  grid-template-columns: minmax(0, 2.4fr) minmax(190px, 1fr);
+  grid-template-columns: minmax(0, 2.5fr) minmax(240px, 1fr);
   align-items: start;
   gap: var(--space-4);
 }
@@ -43,21 +29,23 @@
 }
 .parking-filters label {
   display: grid;
-  flex: 1 1 125px;
+  flex: 1 1 160px;
   gap: var(--space-1);
   color: var(--muted);
-  font-size: var(--text-sm);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
 }
 .parking-filters :is(input, select) {
   width: 100%;
   min-width: 0;
-  min-height: 38px;
-  padding: var(--space-1) var(--space-2);
+  min-height: 36px;
+  padding: var(--space-1) var(--space-3);
   border: 1px solid var(--control-border);
   border-radius: var(--radius-2);
   background: var(--surface);
   color: var(--text);
   font: inherit;
+  font-size: var(--text-sm);
 }
 .parking-lane {
   display: flex;
@@ -92,7 +80,7 @@
   justify-items: center;
   gap: var(--space-2);
   width: 100%;
-  min-height: 110px;
+  min-height: 106px;
   min-width: 0;
   padding: var(--space-2);
   border: 1px solid var(--control-border);
@@ -105,20 +93,24 @@ button.parking-slot {
   cursor: pointer;
   transition:
     background var(--transition),
-    border-color var(--transition);
+    border-color var(--transition),
+    box-shadow var(--transition);
 }
 button.parking-slot:hover {
   background: var(--surface-hover);
 }
-.parking-slot[aria-pressed='true'] {
+.parking-slot[aria-pressed='true'],
+.parking-slot.is-highlighted {
   border-color: var(--focus);
-  box-shadow: inset 0 0 0 1px var(--focus);
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--focus) 28%, transparent),
+    inset 0 0 0 1px var(--focus);
 }
 .parking-slot-mark {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 38px;
+  height: 38px;
   border-radius: var(--radius-2);
   background: var(--danger-bg);
   color: var(--danger-text);
@@ -138,6 +130,7 @@ button.parking-slot:hover {
   background: transparent;
   border-style: dashed;
   border-color: var(--border);
+  opacity: 0.45;
 }
 .parking-legend {
   display: flex;
@@ -147,16 +140,11 @@ button.parking-slot:hover {
   padding: 0;
   list-style: none;
 }
-.parking-detail {
+.parking-detail-body {
   display: grid;
-  gap: var(--space-1);
-  margin: 0;
+  gap: var(--space-3);
 }
-.parking-detail dd {
-  margin: 0 0 var(--space-3);
-  overflow-wrap: anywhere;
-}
-@media (max-width: 900px) {
+@media (max-width: 960px) {
   .parking-workspace {
     grid-template-columns: minmax(0, 1fr);
   }

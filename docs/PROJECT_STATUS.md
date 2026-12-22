@@ -227,3 +227,15 @@ Nhánh feature/day-27-35-iot từ 1446cec. Thay đổi infra/iot, firmware, back
 ## Day 35.1
 
 [Trải nghiệm và kiểm thử](day-35.1/preview.md). Thêm firmware/wokwi, hỗ trợ DNS cho simulator, cấu hình đóng gói preview và launcher START-DAY-35.1.cmd. Đã xác nhận S2 và RFID vào/ra trong Desktop đóng gói với backend riêng. Còn kiểm thử Windows sạch, phần cứng và VPS.
+
+## Desktop branding · 20/12/2026
+
+Xem [báo cáo và danh sách tệp](../desktop/docs/BRANDING_INTEGRATION_REPORT.md). Desktop 1.0.0 có logo mới, splash theo phiên và bộ cài NSIS/Portable x64 cục bộ. TypeScript, ESLint (còn cảnh báo), 33 unit test, 12 test API, khởi chạy EXE và Portable đạt. Chưa ký mã. Cần xác minh taskbar, shortcut, scaling và trình gỡ trên máy thử.
+
+## Desktop UI Redesign (Deep Teal & Graphite · Be Vietnam Pro) · 22/12/2026
+
+Nhánh `feature/desktop-branding` (bảo toàn toàn bộ tệp branding chưa commit). Áp dụng hệ màu Deep Teal & Graphite (`#0F766E` / `#2DD4BF` / Graphite `#1E293B`), bundle offline 12 tệp WOFF2 `Be Vietnam Pro` + `OFL.txt` (`font-src 'self'`), thiết kế lại Landing + Login (`#/`, `54fr/46fr`, 1 `BrandLogo`, sơ đồ SVG thuần) và không gian sau đăng nhập (Dashboard 2/3 `ParkingMap` tương tác + 1/3 donut/chi tiết ô, bỏ lặp trạng thái/logo ở Header/PageHeader/StatusBar, tooltip sidebar hỗ trợ `:focus-visible`).
+
+- **Kiểm chứng:** `typecheck` **PASS**, `lint -- --quiet` **0 lỗi** (`14,324` cảnh báo CRLF), `test:unit` **34/34 PASS**, `test:api` **12/12 PASS**, `build` **PASS**, `test:e2e:mock` **8/9** lượt gộp + Test 3 rerun **1/1 PASS** (`9/9` across runs, 7 viewport `2560×1440` → `1024×700` × Light/Dark).
+- **Đóng gói `desktop/release/ui-redesign-01/` (chưa ký mã):** Setup EXE (`126,984,675 B`), Portable EXE (`113,940,593 B` — smoke test mở cửa sổ `pid=31108` **PASS**), `win-unpacked/MainSmartParking.exe` (`247,796,224 B` — kiểm chứng offline `blockedUrls: []`, 12/12 WOFF2, tương phản đạt AA/AAA) + `SHA256SUMS.txt`.
+- **Còn mở:** Ký mã số, cài/gỡ NSIS Setup trên VM sạch và kiểm thử DPI Windows thực tế. Xem [DESKTOP_UI_REDESIGN_REPORT](../desktop/docs/DESKTOP_UI_REDESIGN_REPORT.md) và [DESIGN_SYSTEM](../desktop/docs/DESIGN_SYSTEM.md).

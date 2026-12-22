@@ -3,6 +3,7 @@ import { attachBackendIpc } from './api/ipc'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
+import trayIcon from '../../resources/icons/tray-icon.png?asset'
 import icon from '../../resources/icon.png?asset'
 import { attachNativeIpc, normalizeRendererUrl } from './native/ipc'
 import { ApplicationLogger } from './native/logger'
@@ -126,11 +127,11 @@ function createWindow(
     }
   }
 
-  const notifications = new NotificationService(preferences, logger, sendNavigate)
+  const notifications = new NotificationService(preferences, logger, sendNavigate, icon)
 
   if (!trayService) {
     trayService = new TrayService(
-      icon,
+      trayIcon,
       {
         onOpenWindow: () => focusOrRestoreWindow(window),
         onNavigate: sendNavigate,

@@ -6,6 +6,8 @@ export interface MockServerController {
   occupancyHits: number
   setDisconnected: (value: boolean) => void
   setFirstSlotOccupied: (value: boolean) => void
+  setDeviceOffline: (value: boolean) => void
+  setFailNextUserUpdate: (value: boolean) => void
   resetHits: () => void
   closeParkingSession: () => void
   close: () => Promise<void>
@@ -51,8 +53,12 @@ async function readBody(req: IncomingMessage): Promise<Record<string, unknown>> 
 export async function startMockBackend(): Promise<MockServerController> {
   let disconnected = false
   let firstSlotOccupied = false
+  let deviceOffline = false
+  let failNextUserUpdate = false
   let occupancyHits = 0
   let sessionClosed = false
+  let sessionStatus: 'OPEN' | 'CLOSED' | 'VOIDED' = 'OPEN'
+  let sessionClosure: 'SCAN' | 'ADMIN' | null = null
   let currentUser: typeof ADMIN_USER | typeof REGULAR_USER | null = null
 
   const cards = [
@@ -74,10 +80,43 @@ export async function startMockBackend(): Promise<MockServerController> {
       id: REGULAR_USER.id,
       username: REGULAR_USER.username,
       fullName: REGULAR_USER.fullName,
-      role: 'USER',
-      status: 'ACTIVE',
-      phone: '0900000001',
+      role: 'USER' as const,
+      status: 'ACTIVE' as 'ACTIVE' | 'DISABLED',
+      phone: '0900000001' as string | null,
       createdAt: NOW
+    }
+  ]
+
+  const bookings: Array<{
+    id: string
+    ownerId: string
+    slotId: string
+    vehicleType: string
+    startAt: string
+    endAt: string
+    expiresAt: string
+    status: string
+  }> = []
+
+  const orders: Array<Record<string, unknown>> = [
+    {
+      id: '88888888-8888-8888-8888-888888888888',
+      cardId: cards[0].id,
+      packageCode: 'MONTH',
+      durationDays: 30,
+      amountVnd: 100_000,
+      currency: 'VND',
+      paymentMode: 'mock',
+      status: 'PAID',
+      createdAt: NOW,
+      expiresAt: '2027-01-01T00:00:00Z',
+      serverTime: NOW,
+      qrPayload: null,
+      checkoutUrl: null,
+      paidAt: NOW,
+      renewalAppliedAt: NOW,
+      oldExpiresAt: NOW,
+      newExpiresAt: '2027-01-01T00:00:00Z'
     }
   ]
 
@@ -156,8 +195,8 @@ export async function startMockBackend(): Promise<MockServerController> {
     if (req.method === 'GET' && path === '/api/v1/devices/summary') {
       const now = new Date().toISOString()
       sendJson(res, 200, {
-        code: 'ESP32-01',
-        status: 'ONLINE',
+        code: deviceOffline ? 'ESP32-02' : 'ESP32-01',
+        status: deviceOffline ? 'OFFLINE' : 'ONLINE',
         lastSeenAt: now,
         serverTime: now
       })
@@ -172,6 +211,72 @@ export async function startMockBackend(): Promise<MockServerController> {
         totalPages: 1,
         totalElements: cards.length
       })
+      return
+    }
+
+    if (req.method === 'GET' && path === '/api/v1/renewal-packages') {
+      sendJson(res, 200, [
+        {
+          id: 'aaaaaaa1-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+          code: 'MONTH',
+          name: 'Gói tháng 30 ngày',
+          durationDays: 30,
+          priceVnd: 100_000,
+          currency: 'VND'
+        }
+      ])
+      return
+    }
+
+    if (req.method === 'POST' && path.startsWith('/api/v1/cards/') && path.endsWith('/renewal-orders')) {
+      const cardId = path.split('/')[4]
+      const body = await readBody(req)
+      const now = new Date().toISOString()
+      const created = {
+        id: randomUUID(),
+        cardId,
+        packageCode: 'MONTH',
+        durationDays: 30,
+        amountVnd: 100_000,
+        currency: 'VND',
+        paymentMode: 'mock',
+        status: 'PENDING',
+        createdAt: now,
+        expiresAt: '2027-01-01T00:00:00Z',
+        serverTime: now,
+        qrPayload: `MOCK-QR-${String(body.packageId ?? '').slice(0, 6)}`,
+        checkoutUrl: null,
+        paidAt: null,
+        renewalAppliedAt: null,
+        oldExpiresAt: '2027-01-01T00:00:00Z',
+        newExpiresAt: null
+      }
+      orders.unshift(created)
+      sendJson(res, 201, created)
+      return
+    }
+
+    if (req.method === 'POST' && path.startsWith('/api/v1/renewal-orders/') && path.endsWith('/simulate-payment')) {
+      const id = path.split('/')[4]
+      const target = orders.find((o) => o.id === id)
+      if (!target) {
+        sendJson(res, 404, { code: 'NOT_FOUND', message: 'Order not found' })
+        return
+      }
+      target.status = 'PAID'
+      target.paidAt = new Date().toISOString()
+      sendJson(res, 200, target)
+      return
+    }
+
+    if (req.method === 'POST' && path.startsWith('/api/v1/renewal-orders/') && path.endsWith('/reconcile')) {
+      const id = path.split('/')[4]
+      const target = orders.find((o) => o.id === id)
+      if (!target) {
+        sendJson(res, 404, { code: 'NOT_FOUND', message: 'Order not found' })
+        return
+      }
+      sendJson(res, 200, target)
       return
     }
 
@@ -212,6 +317,7 @@ export async function startMockBackend(): Promise<MockServerController> {
     }
 
     if (req.method === 'GET' && path === '/api/v1/parking/sessions') {
+      const effectiveStatus = sessionClosed ? 'CLOSED' : sessionStatus
       sendJson(res, 200, {
         items: [
           {
@@ -220,10 +326,10 @@ export async function startMockBackend(): Promise<MockServerController> {
             cardUid: cards[0].uid,
             ownerId: REGULAR_USER.id,
             ownerName: REGULAR_USER.fullName,
-            status: sessionClosed ? 'CLOSED' : 'OPEN',
+            status: effectiveStatus,
             entryAt: NOW,
-            exitAt: sessionClosed ? '2026-12-06T10:05:00Z' : null,
-            closureType: sessionClosed ? 'SCAN' : null
+            exitAt: effectiveStatus === 'OPEN' ? null : '2026-12-06T10:05:00Z',
+            closureType: sessionClosed ? 'SCAN' : sessionClosure
           }
         ],
         page: 0,
@@ -234,29 +340,71 @@ export async function startMockBackend(): Promise<MockServerController> {
       return
     }
 
+    if (req.method === 'POST' && path.startsWith('/api/v1/admin/parking/sessions/') && path.endsWith('/corrections')) {
+      if (currentUser.role !== 'ADMIN') {
+        sendJson(res, 403, { code: 'FORBIDDEN', message: 'Admin only' })
+        return
+      }
+      const body = await readBody(req)
+      const reason = String(body.reason ?? '').trim()
+      if (reason.length < 10) {
+        sendJson(res, 400, { code: 'INVALID_REQUEST', message: 'Reason too short' })
+        return
+      }
+      const action = String(body.action ?? 'CLOSE')
+      sessionStatus = action === 'VOID_ENTRY' ? 'VOIDED' : action === 'REOPEN' ? 'OPEN' : 'CLOSED'
+      sessionClosure = sessionStatus === 'OPEN' ? null : 'ADMIN'
+      sendJson(res, 200, {
+        id: '55555555-5555-5555-5555-555555555555',
+        cardId: cards[0].id,
+        cardUid: cards[0].uid,
+        ownerId: REGULAR_USER.id,
+        ownerName: REGULAR_USER.fullName,
+        status: sessionStatus,
+        entryAt: NOW,
+        exitAt: sessionStatus === 'OPEN' ? null : '2026-12-06T10:05:00Z',
+        closureType: sessionClosure
+      })
+      return
+    }
+
     if (req.method === 'GET' && path === '/api/v1/admin/access-events') {
       if (currentUser.role !== 'ADMIN') {
         sendJson(res, 403, { code: 'FORBIDDEN', message: 'Admin only' })
         return
       }
+      const dec = url.searchParams.get('decision') ?? ''
+      const allScans = [
+        {
+          id: '66666666-6666-6666-6666-666666666666',
+          eventId: 'evt-e2e-1',
+          deviceCode: 'ESP32-01',
+          cardUid: 'E2E-CARD-001',
+          gate: 'IN',
+          decision: 'ALLOW',
+          reason: 'VALID_CARD',
+          sessionId: '55555555-5555-5555-5555-555555555555',
+          receivedAt: NOW
+        },
+        {
+          id: '66666666-6666-6666-6666-666666666667',
+          eventId: 'evt-e2e-deny-2',
+          deviceCode: 'ESP32-01',
+          cardUid: 'DENY-CARD-02',
+          gate: 'IN',
+          decision: 'DENY',
+          reason: 'CARD_EXPIRED',
+          sessionId: null,
+          receivedAt: NOW
+        }
+      ]
+      const items = allScans.filter((s) => !dec || s.decision === dec)
       sendJson(res, 200, {
-        items: [
-          {
-            id: '66666666-6666-6666-6666-666666666666',
-            eventId: 'evt-e2e-1',
-            deviceCode: 'ESP32-01',
-            cardUid: 'E2E-CARD-001',
-            gate: 'IN',
-            decision: 'ALLOW',
-            reason: 'VALID_CARD',
-            sessionId: '55555555-5555-5555-5555-555555555555',
-            receivedAt: NOW
-          }
-        ],
+        items,
         page: 0,
         size: 20,
         totalPages: 1,
-        totalElements: 1
+        totalElements: items.length
       })
       return
     }
@@ -286,13 +434,37 @@ export async function startMockBackend(): Promise<MockServerController> {
         id: '77777777-7777-7777-7777-777777777777',
         username: String(body.username ?? 'newuser'),
         fullName: String(body.fullName ?? 'New User'),
-        role: 'USER',
-        status: 'ACTIVE',
+        role: 'USER' as const,
+        status: 'ACTIVE' as const,
         phone: (body.phone as string | null) ?? null,
         createdAt: new Date().toISOString()
       }
       users.push(created)
       sendJson(res, 201, created)
+      return
+    }
+
+    if (req.method === 'PATCH' && path.startsWith('/api/v1/admin/users/')) {
+      if (currentUser.role !== 'ADMIN') {
+        sendJson(res, 403, { code: 'FORBIDDEN', message: 'Admin only' })
+        return
+      }
+      if (failNextUserUpdate) {
+        failNextUserUpdate = false
+        sendJson(res, 500, { code: 'INTERNAL_ERROR', message: 'Simulated save failure' })
+        return
+      }
+      const id = path.split('/')[5]
+      const body = await readBody(req)
+      const target = users.find((u) => u.id === id)
+      if (!target) {
+        sendJson(res, 404, { code: 'NOT_FOUND', message: 'User not found' })
+        return
+      }
+      if (typeof body.fullName === 'string') target.fullName = body.fullName
+      if (body.phone === null || typeof body.phone === 'string') target.phone = body.phone
+      if (body.status === 'ACTIVE' || body.status === 'DISABLED') target.status = body.status
+      sendJson(res, 200, target)
       return
     }
 
@@ -311,6 +483,15 @@ export async function startMockBackend(): Promise<MockServerController> {
           firmwareVersion: '1.0.0',
           currentBootId: 'boot-1',
           uptimeMs: 120_000
+        },
+        {
+          code: 'ESP32-02',
+          status: 'OFFLINE',
+          lastSeenAt: NOW,
+          serverTime: now,
+          firmwareVersion: '1.0.0',
+          currentBootId: 'boot-2',
+          uptimeMs: 45_000
         }
       ])
       return
@@ -318,31 +499,11 @@ export async function startMockBackend(): Promise<MockServerController> {
 
     if (req.method === 'GET' && path === '/api/v1/renewal-orders') {
       sendJson(res, 200, {
-        items: [
-          {
-            id: '88888888-8888-8888-8888-888888888888',
-            cardId: cards[0].id,
-            packageCode: 'MONTH',
-            durationDays: 30,
-            amountVnd: 100_000,
-            currency: 'VND',
-            paymentMode: 'mock',
-            status: 'PAID',
-            createdAt: NOW,
-            expiresAt: '2027-01-01T00:00:00Z',
-            serverTime: NOW,
-            qrPayload: null,
-            checkoutUrl: null,
-            paidAt: NOW,
-            renewalAppliedAt: NOW,
-            oldExpiresAt: NOW,
-            newExpiresAt: '2027-01-01T00:00:00Z'
-          }
-        ],
+        items: orders,
         page: 0,
         size: 20,
         totalPages: 1,
-        totalElements: 1
+        totalElements: orders.length
       })
       return
     }
@@ -384,6 +545,85 @@ export async function startMockBackend(): Promise<MockServerController> {
       return
     }
 
+    if (req.method === 'GET' && path === '/api/v1/parking/availability') {
+      sendJson(res, 200, [
+        { id: 'c0000000-0000-0000-0000-000000000001', code: 'S1', available: true },
+        { id: 'c0000000-0000-0000-0000-000000000002', code: 'S2', available: false },
+        { id: 'c0000000-0000-0000-0000-000000000003', code: 'S3', available: true }
+      ])
+      return
+    }
+
+    if (req.method === 'GET' && path === '/api/v1/bookings/me') {
+      sendJson(res, 200, {
+        items: bookings,
+        page: 0,
+        size: 20,
+        totalPages: 1,
+        totalElements: bookings.length
+      })
+      return
+    }
+
+    if (req.method === 'GET' && path === '/api/v1/admin/bookings') {
+      sendJson(res, 200, {
+        items: bookings,
+        page: 0,
+        size: 20,
+        totalPages: 1,
+        totalElements: bookings.length
+      })
+      return
+    }
+
+    if (req.method === 'POST' && path === '/api/v1/bookings') {
+      const body = await readBody(req)
+      const created = {
+        id: randomUUID(),
+        ownerId: currentUser.id,
+        slotId: String(body.slotId ?? 'S1'),
+        vehicleType: String(body.vehicleType ?? 'CAR'),
+        startAt: String(body.startAt ?? NOW),
+        endAt: String(body.endAt ?? NOW),
+        expiresAt: String(body.startAt ?? NOW),
+        status: 'PENDING'
+      }
+      bookings.unshift(created)
+      sendJson(res, 201, created)
+      return
+    }
+
+    if (req.method === 'POST' && path.startsWith('/api/v1/bookings/') && path.endsWith('/confirm')) {
+      const id = path.split('/')[4]
+      const target = bookings.find((b) => b.id === id)
+      if (!target) {
+        sendJson(res, 404, { code: 'NOT_FOUND', message: 'Booking not found' })
+        return
+      }
+      target.status = 'CONFIRMED'
+      sendJson(res, 200, target)
+      return
+    }
+
+    if (req.method === 'POST' && path.startsWith('/api/v1/bookings/') && path.endsWith('/cancel')) {
+      const id = path.split('/')[4]
+      const target = bookings.find((b) => b.id === id)
+      if (!target) {
+        sendJson(res, 404, { code: 'NOT_FOUND', message: 'Booking not found' })
+        return
+      }
+      target.status = 'CANCELLED'
+      sendJson(res, 200, target)
+      return
+    }
+
+    if (req.method === 'GET' && path === '/api/v1/admin/reports/parking') {
+      sendJson(res, 200, {
+        days: [{ date: NOW.slice(0, 10), entries: 1, exits: 0, cashRevenueVnd: '0' }]
+      })
+      return
+    }
+
     sendJson(res, 404, { code: 'NOT_FOUND', message: `Unhandled route: ${path}` })
   })
 
@@ -403,6 +643,12 @@ export async function startMockBackend(): Promise<MockServerController> {
     },
     setFirstSlotOccupied: (value: boolean) => {
       firstSlotOccupied = value
+    },
+    setDeviceOffline: (value: boolean) => {
+      deviceOffline = value
+    },
+    setFailNextUserUpdate: (value: boolean) => {
+      failNextUserUpdate = value
     },
     closeParkingSession: () => {
       sessionClosed = true

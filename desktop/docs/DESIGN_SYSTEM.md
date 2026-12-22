@@ -2,7 +2,7 @@
 
 ## Nguyên tắc và nhận diện
 
-Ưu tiên đọc nhanh và thao tác bằng bàn phím. Sử dụng chữ MAIN từ nhận diện Web và tông indigo cho thao tác chính trên Desktop. Giữ xanh, vàng, đỏ và xanh dương theo ý nghĩa trạng thái. Thanh bên đậm và khu vực làm việc trung tính thuộc Showcase. Bố cục điều hướng sản phẩm sẽ được xây ở Day 04.
+Ưu tiên đọc nhanh, phân cấp rõ ràng và thao tác bằng bàn phím. Sử dụng logo thương hiệu MAIN Smart Parking và hệ màu **Deep Teal & Graphite** (`#0F766E` / `#2DD4BF` trên nền Graphite). Giữ xanh, vàng, đỏ và xám theo ý nghĩa trạng thái nghiệp vụ. Thanh bên tối Graphite dùng chung cho cả Light và Dark theme để tạo neo điều hướng rõ ràng.
 
 Tham khảo cách Web trình bày nhãn trạng thái, trường nhập và trạng thái trống trong [ParkingApp](../../frontend/src/components/ParkingApp.tsx). Desktop tự triển khai component trong renderer và dùng CSS hiện có của stack. Web tiếp tục sử dụng CSS và các component riêng.
 
@@ -10,13 +10,13 @@ Tham khảo cách Web trình bày nhãn trạng thái, trường nhập và tr�
 
 | Phần | Quy ước |
 | --- | --- |
-| Nhận diện | Indigo #4F46E5, slate #64748B, sidebar #111827, success #16A34A, warning #D97706, danger #DC2626, info #2563EB. |
-| Màu theo theme | Dùng các biến semantic như `--canvas`, `--surface`, `--text`, `--muted`, `--primary`, `--border`, `--control-border`, các cặp nền/chữ theo trạng thái. Màu chữ trạng thái được chọn riêng để giữ tương phản. |
-| Chữ | Inter, Segoe UI rồi sans-serif. Dùng font hệ thống khi Inter chưa có. Chữ 12/13/14/17/36 px, trọng lượng 500/600/700, mã dùng font mono. |
-| Khoảng cách | 4/8/12/16/24/32/48/64 px. Bo góc 4/8/12/16 px. |
-| Tương tác | Viền 1 px, vòng focus 2 px, chuyển trạng thái 150 ms, tôn trọng reduced motion. Dùng tokens cho bóng đổ, lớp sticky và tooltip. Dialog native nằm trên các lớp tài liệu. |
+| Nhận diện | Light primary `#0F766E` (hover `#115E59`, soft `#D9F3F0`, on-primary `#FFFFFF`); Dark primary `#2DD4BF` (hover `#5EEAD4`, soft `#143638`, on-primary `#0C1416`); Sidebar `#1E293B` (Dark `#101C1E`, active edge `#2DD4BF`); success `#16A34A`, warning `#D97706`, danger `#DC2626`, info `#2563EB`. |
+| Màu theo theme | Light: canvas `#F1F5F5`, surface `#FFFFFF`, subtle `#E7EFEF`, text `#172B2D`, muted `#475569`, border `#DCE5E5`, control border `#6B8184`. Dark: canvas `#0C1416`, surface `#162326`, subtle `#1D2E32`, text `#F0F7F7`, muted `#94A8AA`, border `#26383B`, control border `#5A7478`. |
+| Chữ | **Be Vietnam Pro** (bundled offline WOFF2 `400/500/600/700`, `vietnamese/latin-ext/latin` + `OFL.txt` trong `src/renderer/src/assets/fonts/`), fallback `'Segoe UI', system-ui, sans-serif`. Tiêu đề trang `26px`, tiêu đề display landing `38px`, số KPI `30px`, `line-height` tiêu đề `1.25` / body `1.5`, `tabular-nums` cho số liệu bảng. |
+| Khoảng cách | 4/8/12/16/24/32/48/64 px. Bo góc `6/8/12/14 px` (`--radius-1..4`). |
+| Tương tác | Viền 1 px, vòng focus 2 px (`--focus` trên nền sáng/tối, `--sidebar-active-edge` trong sidebar tối), chuyển trạng thái 150 ms, tôn trọng reduced motion. Dùng tokens cho bóng đổ, lớp sticky và tooltip. Dialog native nằm trên các lớp tài liệu. |
 
-`tokens.css` định nghĩa thang đo và màu thương hiệu. `themes.css` ánh xạ màu semantic. `global.css` nạp tokens, theme và kiểu component. Bố cục demo nằm riêng trong `showcase.css`.
+`fonts.css` khai báo `@font-face` cục bộ (kèm `font-src 'self'` trong CSP). `tokens.css` định nghĩa thang đo và màu thương hiệu. `themes.css` ánh xạ màu semantic. `global.css` nạp fonts, tokens, theme và kiểu component. Bố cục demo nằm riêng trong `showcase.css`.
 
 Gọi `useTheme()` một lần tại root cần quản lý theme. Hook trả `theme` và `setTheme`, đặt `data-theme` trên HTML, theo dõi hệ điều hành khi chọn Hệ thống và lưu tùy chọn vào `localStorage` với khóa `main-parking-theme`. Chỉ các giá trị theme được lưu. Nếu storage bị chặn, chuyển theme vẫn hoạt động trong phiên.
 
@@ -58,10 +58,12 @@ Từ `desktop`, chạy `npm.cmd run dev` rồi chọn **Phát triển → Bộ g
 
 Phông Inter lấy từ máy khi đã cài. Các ký hiệu minh họa dùng CSS/chữ, chưa có bộ icon là dependency. Kiểm tra cùng dữ liệu API, Windows installer và kiểm thử trình đọc màn hình toàn diện thuộc các công việc tiếp theo.
 
-## Bố cục Desktop redesign
+## Bố cục Desktop redesign (Deep Teal & Graphite)
 
-- Dùng Segoe UI, 28 px cho tiêu đề trang, 18 px cho tiêu đề panel và 32 px cho số KPI. Nội dung 14 px, nhãn phụ 12–13 px. Các mặt phẳng chính dùng semantic token, sidebar rộng 248 px hoặc 68 px khi thu gọn.
+- Dùng **Be Vietnam Pro** offline, `26px` cho tiêu đề trang, `38px` cho tiêu đề landing, `18px` cho tiêu đề panel và `30px` cho số KPI. Nội dung `14px`, nhãn phụ `12–13px`. Sidebar tối Graphite rộng `236px` (thu gọn `68px`), active bar Turquoise `#2DD4BF`, tooltip hoạt động cả `:hover` và `:focus-visible`.
+- Trang Landing + Login (`#/`) chia `54fr / 46fr` với duy nhất 1 `<BrandLogo theme="dark" />` và minh họa sơ đồ bãi đỗ SVG thuần; `ServerEditor` tự mở khi chưa cấu hình backend.
+- Dashboard dùng dải 4 KPI gọn + bố cục chính **2/3 + 1/3** (`ParkingMap` tương tác bên trái, `OccupancyChart` + `Phiên đang mở` + panel chi tiết ô đang chọn bên phải); không lặp `BrandLogo`, `BackendStatus` hay `LiveStatusBadge` giữa Header, PageHeader và StatusBar.
 - Màu vị trí đỗ thống nhất giữa KPI, sơ đồ, badge và biểu đồ. Còn trống dùng success, đang sử dụng dùng danger, chưa xác định dùng neutral. Trạng thái dữ liệu cũ hoặc gián đoạn vẫn có cảnh báo riêng.
-- DataTable giữ bảng native, cột có scope, cuộn ngang trong vùng bảng, skeleton khi tải và trạng thái lỗi có thao tác thử lại. Các modal giới hạn chiều cao theo viewport.
+- DataTable giữ bảng native, `th` sticky, `tabular-nums` trên `td`, cuộn ngang trong vùng bảng, skeleton khi tải và trạng thái lỗi có thao tác thử lại. Các modal giới hạn chiều cao theo viewport.
 - Sidebar sắp nhóm theo công việc và lọc mục theo quyền. Thông tin tài khoản dẫn về Cài đặt. Các tab Cài đặt hỗ trợ phím mũi tên trái/phải, Home và End.
-- Hai theme tiếp tục dùng khóa lưu hiện có. Chuyển động 150 ms cho thay đổi giao diện và hỗ trợ reduced motion.
+- Hai theme tiếp tục dùng khóa lưu `main-parking-theme`. Chuyển động 150 ms và hỗ trợ reduced motion. Xem [DESKTOP_UI_REDESIGN_REPORT](DESKTOP_UI_REDESIGN_REPORT.md).
