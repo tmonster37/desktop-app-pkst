@@ -109,6 +109,8 @@ Backend là nơi thực thi quyền truy cập và quyết định nghiệp vụ
 
 Mobile PWA được phục vụ từ cùng origin Next.js với Web. Service worker phục vụ trang báo mất kết nối khi điều hướng thất bại và để các yêu cầu `/api/` đi qua luồng mạng hiện tại. [Cách cài PWA](MOBILE_PWA.md).
 
+Chế độ Render của sketch ESP32 dùng HTTPS tới origin Web Next.js, nơi chuyển tiếp `/api/v1/device/*` tới Spring Boot. ESP32 xác thực chứng chỉ theo hostname qua ESP-TLS, đồng bộ giờ qua NTP và dùng cùng giao thức thiết bị với bản LAN. [Cấu hình ESP32 trên Render](RENDER_DEPLOY.md#kết-nối-esp32-qua-https).
+
 Compose khởi động db, backend, frontend và proxy. Host port 3000 chuyển vào Nginx, nhận kết nối ngoài loopback theo cấu hình hiện tại. Nginx chuyển `/api/` tới backend và các đường dẫn còn lại tới Next. Khi truy cập trực tiếp Web, Next có rewrite `/api/*` theo `API_INTERNAL_URL`. Host port PostgreSQL 5440 bind loopback. Nginx listener 8088 bind loopback trên host và chỉ chuyển POST webhook payOS. Actuator 8081 bind loopback trong backend, Compose không publish cổng này. Nguồn [Compose](../compose.yaml), [Nginx](../infra/nginx.conf), [Next rewrite](../frontend/next.config.ts) và [Spring config](../backend/src/main/resources/application.yml).
 
 ## 13. Kiểm thử

@@ -1,5 +1,9 @@
 # Quyết định kỹ thuật
 
+## Triển khai demo Render và Neon
+
+Blueprint dùng hai Web Service Free cho Next.js và Spring Boot. Neon giữ dữ liệu PostgreSQL qua các lần redeploy vì dịch vụ Render Free dùng hệ thống tệp tạm thời. Web giữ các yêu cầu `/api/*` cùng origin qua Next.js rewrite; webhook payOS đi trực tiếp vào Spring Boot. [Cấu hình và cách kiểm tra](RENDER_DEPLOY.md).
+
 ## Day 36 — PWA cho mobile
 
 Đóng gói Web Next.js hiện tại dưới dạng PWA cùng origin để dùng chung UI responsive, phiên đăng nhập và `/api/v1`. Service worker chỉ lưu trang thông báo mất kết nối. Xem [phạm vi và cách cài PWA](MOBILE_PWA.md).

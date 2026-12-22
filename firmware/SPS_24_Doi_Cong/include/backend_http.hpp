@@ -5,14 +5,31 @@
 #include <fcntl.h>
 #include <cerrno>
 #include "http_response.hpp"
+#ifdef PARKING_RENDER_BACKEND
+#include "render_ca.hpp"
+#endif
+#ifdef PARKING_BACKEND_TLS_CA
+#include "backend_https.hpp"
+#endif
 
 namespace parking {
-// No DNS or blocking Stream reads. One monotonic budget covers connect, write,
-// headers and body, including a server that sends one byte at a time.
+// One monotonic budget covers connect, write, headers and body.
 inline HttpReply postJson(const char* path, const std::string& body, uint32_t budgetMs, bool& mayHaveSent) {
-    HttpReply reply;
-    if (WiFi.status() != WL_CONNECTED || !budgetMs) return reply;
+    if (WiFi.status() != WL_CONNECTED || !budgetMs) return {};
     const uint32_t started = millis();
+#ifdef PARKING_BACKEND_TLS_CA
+    const char* host = PARKING_BACKEND_HOST;
+#else
+    const char* host = PARKING_BACKEND_IP;
+#endif
+    std::string request = std::string("POST ") + path + " HTTP/1.1\r\nHost: " + host +
+        ":" + std::to_string(PARKING_BACKEND_PORT) + "\r\nContent-Type: application/json\r\nAccept: application/json\r\n"
+        "Connection: close\r\nX-Device-Id: " + PARKING_DEVICE_ID + "\r\nX-Device-Key: " + PARKING_DEVICE_KEY +
+        "\r\nContent-Length: " + std::to_string(body.size()) + "\r\n\r\n" + body;
+#ifdef PARKING_BACKEND_TLS_CA
+    return postHttps(request, started, budgetMs, mayHaveSent);
+#else
+    HttpReply reply;
     sockaddr_in target{};
     target.sin_family = AF_INET;
     target.sin_port = htons(PARKING_BACKEND_PORT);
@@ -41,10 +58,6 @@ inline HttpReply postJson(const char* path, const std::string& body, uint32_t bu
         int error = 0; socklen_t size = sizeof(error);
         if (getsockopt(fd, SOL_SOCKET, SO_ERROR, &error, &size) != 0 || error) return reply;
     }
-    std::string request = std::string("POST ") + path + " HTTP/1.1\r\nHost: " + PARKING_BACKEND_IP +
-        ":" + std::to_string(PARKING_BACKEND_PORT) + "\r\nContent-Type: application/json\r\nAccept: application/json\r\n"
-        "Connection: close\r\nX-Device-Id: " + PARKING_DEVICE_ID + "\r\nX-Device-Key: " + PARKING_DEVICE_KEY +
-        "\r\nContent-Length: " + std::to_string(body.size()) + "\r\n\r\n" + body;
     size_t offset = 0;
     while (offset < request.size()) {
         if (!ready(true)) return {};
@@ -66,5 +79,6 @@ inline HttpReply postJson(const char* path, const std::string& body, uint32_t bu
         if (state == HttpParse::Invalid || count == 0) return {};
     }
     return {};
+#endif
 }
 }
