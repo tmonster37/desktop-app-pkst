@@ -223,6 +223,7 @@ test('login verifies a new session and clears it on failed authentication', asyn
     phone: null,
     role: 'USER',
     status: 'ACTIVE',
+    licensePlates: [],
     createdAt: '2026-12-04T04:00:00Z'
   }
   let signedIn = false

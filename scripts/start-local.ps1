@@ -10,8 +10,13 @@ New-Item -ItemType Directory -Force -Path '.runtime' | Out-Null
 $maven = Join-Path $projectRoot 'backend/mvnw.cmd'
 if (Test-Path -LiteralPath '.tools/apache-maven-3.9.11/bin/mvn.cmd') { $maven = Join-Path $projectRoot '.tools/apache-maven-3.9.11/bin/mvn.cmd' }
 if (!$SkipBuild) {
-    & $maven -f backend/pom.xml "-Dmaven.repo.local=$projectRoot/.tools/m2" test-compile dependency:build-classpath '-Dmdep.includeScope=test' "-Dmdep.outputFile=$projectRoot/.runtime/classpath.txt" -q
-    if ($LASTEXITCODE -ne 0) { throw 'Backend build failed' }
+    Push-Location backend
+    try {
+        & $maven "-Dmaven.repo.local=$projectRoot/.tools/m2" test-compile dependency:build-classpath '-Dmdep.includeScope=test' "-Dmdep.outputFile=$projectRoot/.runtime/classpath.txt" -q
+        if ($LASTEXITCODE -ne 0) { throw 'Backend build failed' }
+    } finally {
+        Pop-Location
+    }
     Push-Location frontend
     npm ci --no-fund
     if ($LASTEXITCODE -ne 0) { Pop-Location; throw 'Frontend dependency installation failed' }

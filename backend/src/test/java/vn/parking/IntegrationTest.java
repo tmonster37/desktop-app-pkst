@@ -269,7 +269,9 @@ class IntegrationTest {
                 "password",
                 "Registration-12345",
                 "fullName",
-                "Người mới"));
+                "Người mới",
+                "phone",
+                "0912345678"));
     mvc.perform(post("/api/v1/auth/register").contentType("application/json").content(body))
         .andExpect(status().isForbidden());
     mvc.perform(
@@ -307,7 +309,7 @@ class IntegrationTest {
             10,
             () -> {
               try {
-                users.create(username, "Concurrent-12345", "Test", null, null);
+                users.create(username, "Concurrent-12345", "Test", "0912345678", null);
                 return "OK";
               } catch (Problem p) {
                 return p.code;
@@ -1198,6 +1200,256 @@ class IntegrationTest {
                     "{\"currentPassword\":\"Integration-user-12345\",\"newPassword\":\"Updated-password-12345\"}"))
         .andExpect(status().isNoContent());
     mvc.perform(get("/api/v1/me").session(sessions.getLast())).andExpect(status().isUnauthorized());
+  }
+
+  @Test
+  void registrationRequiresPhoneNumber() throws Exception {
+    String username = "nophone" + UUID.randomUUID().toString().substring(0, 8);
+    String missingPhone =
+        Util.json(
+            Util.map(
+                "username", username, "password", "Registration-12345", "fullName", "Thiếu SĐT"));
+    mvc.perform(
+            post("/api/v1/auth/register")
+                .with(r -> {
+                  r.setRemoteAddr("198.51.100.81");
+                  return r;
+                })
+                .with(csrf())
+                .contentType("application/json")
+                .content(missingPhone))
+        .andExpect(status().isBadRequest());
+
+    String blankPhone =
+        Util.json(
+            Util.map(
+                "username",
+                username,
+                "password",
+                "Registration-12345",
+                "fullName",
+                "Thiếu SĐT",
+                "phone",
+                "   "));
+    mvc.perform(
+            post("/api/v1/auth/register")
+                .with(r -> {
+                  r.setRemoteAddr("198.51.100.82");
+                  return r;
+                })
+                .with(csrf())
+                .contentType("application/json")
+                .content(blankPhone))
+        .andExpect(status().isBadRequest());
+
+    String validBody =
+        Util.json(
+            Util.map(
+                "username",
+                username,
+                "password",
+                "Registration-12345",
+                "fullName",
+                "Đủ SĐT",
+                "phone",
+                "0988777666"));
+    mvc.perform(
+            post("/api/v1/auth/register")
+                .with(r -> {
+                  r.setRemoteAddr("198.51.100.83");
+                  return r;
+                })
+                .with(csrf())
+                .contentType("application/json")
+                .content(validBody))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.phone").value("0988777666"))
+        .andExpect(jsonPath("$.licensePlates").isArray());
+  }
+
+  @Test
+  void multiLicensePlatesSearchAndCardRequestPaymentFlow() throws Exception {
+    // Login as admin and create two users
+    var adminLogin =
+        mvc.perform(
+                post("/api/v1/auth/login")
+                    .with(csrf())
+                    .contentType("application/json")
+                    .content(
+                        "{\"username\":\"testadmin\",\"password\":\"Integration-admin-12345\"}"))
+            .andExpect(status().isOk())
+            .andReturn();
+    var adminSession = (MockHttpSession) adminLogin.getRequest().getSession(false);
+
+    UUID u1Id = user();
+    UUID u2Id = user();
+    User u1 = db.get(User.class, u1Id);
+    User u2 = db.get(User.class, u2Id);
+
+    var u1Login =
+        mvc.perform(
+                post("/api/v1/auth/login")
+                    .with(csrf())
+                    .contentType("application/json")
+                    .content(
+                        Util.json(
+                            Util.map("username", u1.username, "password", "Integration-user-12345"))))
+            .andExpect(status().isOk())
+            .andReturn();
+    var u1Session = (MockHttpSession) u1Login.getRequest().getSession(false);
+
+    var u2Login =
+        mvc.perform(
+                post("/api/v1/auth/login")
+                    .with(csrf())
+                    .contentType("application/json")
+                    .content(
+                        Util.json(
+                            Util.map("username", u2.username, "password", "Integration-user-12345"))))
+            .andExpect(status().isOk())
+            .andReturn();
+    var u2Session = (MockHttpSession) u2Login.getRequest().getSession(false);
+
+    // Step 1: Card request with empty license plates must be rejected (400)
+    mvc.perform(
+            post("/api/v1/card-requests")
+                .session(u1Session)
+                .with(csrf())
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .contentType("application/json")
+                .content("{\"licensePlates\":[]}"))
+        .andExpect(status().isBadRequest());
+
+    // Step 1b: Invalid license plate format must be rejected (400)
+    mvc.perform(
+            post("/api/v1/card-requests")
+                .session(u1Session)
+                .with(csrf())
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .contentType("application/json")
+                .content("{\"licensePlates\":[\"29B1-678.90\"]}"))
+        .andExpect(status().isBadRequest());
+
+    mvc.perform(
+            post("/api/v1/me/license-plates")
+                .session(u1Session)
+                .with(csrf())
+                .contentType("application/json")
+                .content("{\"plateNumber\":\"30A25634\"}"))
+        .andExpect(status().isBadRequest());
+
+    // Step 2: Create pending card request with 2 valid license plates
+    String idemKey = UUID.randomUUID().toString();
+    var createdRes =
+        mvc.perform(
+                post("/api/v1/card-requests")
+                    .session(u1Session)
+                    .with(csrf())
+                    .header("Idempotency-Key", idemKey)
+                    .contentType("application/json")
+                    .content("{\"licensePlates\":[\"30A-256.34\",\"29B-678.90\"]}"))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.status").value("PENDING"))
+            .andExpect(jsonPath("$.licensePlates.length()").value(2))
+            .andReturn();
+    String reqId = json.readTree(createdRes.getResponse().getContentAsString()).get("id").asText();
+
+    // Pending order is NOT payment: plates are not yet attached to user
+    mvc.perform(get("/api/v1/me/license-plates").session(u1Session))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(0));
+
+    // Ownership check: u2 cannot pay u1's card request
+    mvc.perform(
+            post("/api/v1/card-requests/" + reqId + "/pay")
+                .session(u2Session)
+                .with(csrf())
+                .contentType("application/json")
+                .content("{\"scenario\":\"SUCCESS\"}"))
+        .andExpect(status().isNotFound());
+
+    // Step 3: Payment succeeds -> status PAID, message contains "Cảm ơn quý khách!", plates saved on User
+    mvc.perform(
+            post("/api/v1/card-requests/" + reqId + "/pay")
+                .session(u1Session)
+                .with(csrf())
+                .contentType("application/json")
+                .content("{\"scenario\":\"SUCCESS\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("PAID"))
+        .andExpect(jsonPath("$.message").value("Yêu cầu cấp thẻ thành công. Cảm ơn quý khách!"));
+
+    // Verify User u1 has both license plates and can search own license plates
+    mvc.perform(get("/api/v1/me/license-plates?search=30a-256").session(u1Session))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.items[0].plateNumber").value("30A-256.34"));
+
+    // User u2 cannot see u1's license plates
+    mvc.perform(get("/api/v1/me/license-plates?search=30A-256").session(u2Session))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(0));
+
+    // Admin searches users by licensePlate parameter and by general search parameter
+    mvc.perform(get("/api/v1/admin/users?licensePlate=29B-678").session(adminSession))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.items[0].id").value(u1Id.toString()))
+        .andExpect(jsonPath("$.items[0].licensePlates.length()").value(2));
+
+    mvc.perform(get("/api/v1/admin/users?search=30A-256.34").session(adminSession))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.items[0].id").value(u1Id.toString()));
+
+    // Rule 1: User already has license plates -> card request with empty plates succeeds and reuses existing plates
+    mvc.perform(
+            post("/api/v1/card-requests")
+                .session(u1Session)
+                .with(csrf())
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .contentType("application/json")
+                .content("{\"licensePlates\":[]}"))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.status").value("PENDING"))
+        .andExpect(jsonPath("$.licensePlates.length()").value(2));
+
+    // Rule 2: Give u1 an active (non-expired) card -> deleting down to 1 plate works, deleting the last plate is blocked (409)
+    UUID u1CardId = card(u1Id);
+    Card u1Card = db.get(Card.class, u1CardId);
+    jdbc.update(
+        "update cards set status='ENABLED', expires_at=? where id=?",
+        java.sql.Timestamp.from(clock.instant().plusSeconds(86400)),
+        u1Card.id);
+
+    var platesRes =
+        mvc.perform(get("/api/v1/me/license-plates").session(u1Session))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.hasActiveCard").value(true))
+            .andExpect(jsonPath("$.totalCount").value(2))
+            .andReturn();
+    var plateNodes = json.readTree(platesRes.getResponse().getContentAsString()).get("items");
+    String firstPlateId = plateNodes.get(0).get("id").asText();
+    String secondPlateId = plateNodes.get(1).get("id").asText();
+
+    // Deleting 1 of 2 plates is allowed
+    mvc.perform(delete("/api/v1/me/license-plates/" + firstPlateId).session(u1Session).with(csrf()))
+        .andExpect(status().isNoContent());
+
+    // Deleting the last remaining plate while card is active must fail with 409
+    mvc.perform(delete("/api/v1/me/license-plates/" + secondPlateId).session(u1Session).with(csrf()))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("ACTIVE_CARD_REQUIRES_LICENSE_PLATE"));
+
+    // Admin clearing all plates while card is active must also fail with 409
+    mvc.perform(
+            patch("/api/v1/admin/users/" + u1Id)
+                .session(adminSession)
+                .with(csrf())
+                .contentType("application/json")
+                .content("{\"fullName\":\"Updated Name\",\"phone\":\"0912345678\",\"status\":\"ACTIVE\",\"licensePlates\":[]}"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("ACTIVE_CARD_REQUIRES_LICENSE_PLATE"));
   }
 
   static <T> List<T> parallel(int n, Callable<T> job) throws Exception {

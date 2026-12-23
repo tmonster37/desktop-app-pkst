@@ -51,6 +51,10 @@ public class Store {
     return entity;
   }
 
+  public void remove(Object entity) {
+    em.remove(entity);
+  }
+
   public void flush() {
     em.flush();
   }

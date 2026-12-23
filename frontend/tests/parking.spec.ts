@@ -37,6 +37,7 @@ test("public registration, USER empty state, ADMIN assignment, payment, parking 
   await page.getByLabel("Họ và tên", { exact: true }).fill("Khách kiểm thử");
   await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
   await page.getByLabel("Xác nhận mật khẩu").fill(password);
+  await page.getByLabel("Số điện thoại", { exact: true }).fill("0912345678");
   await page.getByRole("button", { name: "Tạo tài khoản" }).click();
   await expect(page).toHaveURL(/\/login/);
   await page.getByLabel("Tên đăng nhập", { exact: true }).fill(username);
@@ -233,6 +234,7 @@ test("customer checks availability, holds, confirms and cancels a parking reserv
     await page.getByLabel("Họ và tên", { exact: true }).fill("Khách đặt chỗ");
     await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
     await page.getByLabel("Xác nhận mật khẩu").fill(password);
+    await page.getByLabel("Số điện thoại", { exact: true }).fill("0987654321");
     await page.getByRole("button", { name: "Tạo tài khoản" }).click();
     await expect(page).toHaveURL(/\/login/);
     await page.getByLabel("Tên đăng nhập", { exact: true }).fill(username);

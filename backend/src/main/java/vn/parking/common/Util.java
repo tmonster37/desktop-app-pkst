@@ -60,4 +60,39 @@ public final class Util {
     if (s == null || s.strip().length() < 10 || s.length() > 500)
       throw Problem.bad("Lý do phải có 10–500 ký tự");
   }
+
+  public static String phone(String s, boolean required) {
+    if (s == null || s.isBlank()) {
+      if (required) throw Problem.bad("Số điện thoại là bắt buộc");
+      return null;
+    }
+    String clean = s.strip();
+    if (clean.length() > 20 || !clean.matches("^[+0-9][0-9 .()-]{6,19}$"))
+      throw Problem.bad("Số điện thoại không hợp lệ");
+    return clean;
+  }
+
+  public static String licensePlate(String s) {
+    if (s == null || s.isBlank()) throw Problem.bad("Biển số xe không hợp lệ");
+    String clean = s.strip().toUpperCase(Locale.ROOT);
+    if (!clean.matches("^[0-9]{2}[A-Z]-[0-9]{3}\\.[0-9]{2}$"))
+      throw Problem.bad("Biển số xe phải đúng định dạng ví dụ: 30A-256.34");
+    return clean;
+  }
+
+  public static List<String> licensePlates(List<String> raw, boolean requireAtLeastOne) {
+    if (raw == null) {
+      if (requireAtLeastOne) throw Problem.bad("Vui lòng nhập ít nhất 1 biển số xe");
+      return List.of();
+    }
+    Set<String> unique = new LinkedHashSet<>();
+    for (String item : raw) {
+      if (item == null || item.isBlank()) continue;
+      unique.add(licensePlate(item));
+    }
+    if (requireAtLeastOne && unique.isEmpty())
+      throw Problem.bad("Vui lòng nhập ít nhất 1 biển số xe");
+    if (unique.size() > 20) throw Problem.bad("Tối đa 20 biển số xe");
+    return List.copyOf(unique);
+  }
 }

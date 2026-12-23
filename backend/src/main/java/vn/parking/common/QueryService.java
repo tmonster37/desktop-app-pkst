@@ -49,12 +49,24 @@ public class QueryService {
       case "users" -> {
         type = User.class;
         parts.add("e.role='USER'");
-        if (search != null)
+        if (search != null && !search.isBlank())
           add(
               parts,
               args,
-              "(locate(?%d,e.username)>0 or locate(?%d,lower(e.fullName))>0)",
-              search.toLowerCase(Locale.ROOT));
+              "(locate(?%d,e.username)>0 or locate(?%d,lower(e.fullName))>0 or"
+                  + " exists(select p.id from UserLicensePlate p where p.user.id=e.id and"
+                  + " locate(?%d,lower(p.plateNumber))>0))",
+              search.strip().toLowerCase(Locale.ROOT));
+        String licensePlate = filters.get("licensePlate");
+        if (licensePlate != null && !licensePlate.isBlank()) {
+          if (licensePlate.length() > 100) throw Problem.bad("Từ khóa biển số xe quá dài");
+          add(
+              parts,
+              args,
+              "exists(select p.id from UserLicensePlate p where p.user.id=e.id and"
+                  + " locate(?%d,lower(p.plateNumber))>0)",
+              licensePlate.strip().toLowerCase(Locale.ROOT));
+        }
         enumFilter(filters, parts, args, "status", "ACTIVE", "DISABLED");
         view = o -> UserService.view((User) o);
       }

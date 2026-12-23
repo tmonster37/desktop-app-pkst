@@ -41,6 +41,7 @@ function createAuthStore(
               role: 'ADMIN',
               status: 'ACTIVE',
               phone: null,
+              licensePlates: [],
               createdAt: '2026-12-01T00:00:00Z'
             }
           }

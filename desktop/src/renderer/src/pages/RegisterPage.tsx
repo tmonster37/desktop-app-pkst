@@ -4,6 +4,7 @@ import { Link, Navigate, useNavigate } from 'react-router'
 import {
   canSendLogin,
   isPasswordLength,
+  isPhone,
   isUsername,
   normalizeUsername
 } from '../../../shared/authContract'
@@ -78,7 +79,9 @@ export function RegisterPage(): React.JSX.Element {
     if (!trimmedName) nextErrors.fullName = 'Nhập họ và tên.'
     else if (trimmedName.length > 100) nextErrors.fullName = 'Họ tên tối đa 100 ký tự.'
 
-    if (trimmedPhone.length > 20) nextErrors.phone = 'Số điện thoại tối đa 20 ký tự.'
+    if (!trimmedPhone) nextErrors.phone = 'Nhập số điện thoại.'
+    else if (!isPhone(trimmedPhone))
+      nextErrors.phone = 'Số điện thoại phải dài 7–20 ký tự số hợp lệ.'
 
     if (!isPasswordLength(password)) nextErrors.password = 'Mật khẩu phải dài 10–72 byte UTF-8.'
 
@@ -95,7 +98,7 @@ export function RegisterPage(): React.JSX.Element {
         username: normalizedUser,
         password,
         fullName: trimmedName,
-        phone: trimmedPhone || null
+        phone: trimmedPhone
       })
       void navigate(`${routes.login.path}?registered=1`, { replace: true })
     } catch (error) {
@@ -147,10 +150,12 @@ export function RegisterPage(): React.JSX.Element {
         <Input
           id="register-phone"
           name="phone"
-          label="Số điện thoại (tuỳ chọn)"
+          label="Số điện thoại"
           autoComplete="tel"
+          required
           disabled={busy}
           maxLength={20}
+          placeholder="VD: 0912345678"
           value={phone}
           error={errors.phone}
           prefix={<Phone size={17} />}

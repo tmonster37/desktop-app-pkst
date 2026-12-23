@@ -22,6 +22,7 @@ const ADMIN_USER = {
   role: 'ADMIN',
   status: 'ACTIVE',
   phone: null,
+  licensePlates: [] as string[],
   createdAt: NOW
 }
 
@@ -32,6 +33,7 @@ const REGULAR_USER = {
   role: 'USER',
   status: 'ACTIVE',
   phone: null,
+  licensePlates: ['30A-123.45'],
   createdAt: NOW
 }
 
@@ -83,9 +85,12 @@ export async function startMockBackend(): Promise<MockServerController> {
       role: 'USER' as const,
       status: 'ACTIVE' as 'ACTIVE' | 'DISABLED',
       phone: '0900000001' as string | null,
+      licensePlates: ['30A-123.45'] as string[],
       createdAt: NOW
     }
   ]
+
+  const cardRequests: Array<Record<string, unknown>> = []
 
   const bookings: Array<{
     id: string
@@ -414,13 +419,84 @@ export async function startMockBackend(): Promise<MockServerController> {
         sendJson(res, 403, { code: 'FORBIDDEN', message: 'Admin only' })
         return
       }
+      const plateFilter = (url.searchParams.get('licensePlate') ?? '').trim().toLowerCase()
+      const filtered = plateFilter
+        ? users.filter((u) => u.licensePlates.some((p) => p.toLowerCase().includes(plateFilter)))
+        : users
       sendJson(res, 200, {
-        items: users,
+        items: filtered,
         page: 0,
         size: 20,
-        totalPages: 1,
-        totalElements: users.length
+        totalPages: filtered.length ? 1 : 0,
+        totalElements: filtered.length
       })
+      return
+    }
+
+    if (req.method === 'GET' && path === '/api/v1/me/license-plates') {
+      const q = (url.searchParams.get('search') ?? '').trim().toLowerCase()
+      const mine = users.find((u) => u.id === currentUser?.id)?.licensePlates ?? []
+      const matched = mine
+        .filter((p) => !q || p.toLowerCase().includes(q))
+        .map((plateNumber, i) => ({
+          id: `aa000000-0000-0000-0000-00000000000${i + 1}`,
+          plateNumber,
+          createdAt: NOW
+        }))
+      sendJson(res, 200, { items: matched, totalElements: matched.length })
+      return
+    }
+
+    if (req.method === 'GET' && path === '/api/v1/card-requests') {
+      sendJson(res, 200, { items: cardRequests, totalElements: cardRequests.length })
+      return
+    }
+
+    if (req.method === 'POST' && path === '/api/v1/card-requests') {
+      const body = await readBody(req)
+      const plates = Array.isArray(body.licensePlates) ? body.licensePlates.map(String) : []
+      if (plates.length < 1) {
+        sendJson(res, 400, { code: 'BAD_REQUEST', message: 'Cần ít nhất 1 biển số xe' })
+        return
+      }
+      const created = {
+        id: randomUUID(),
+        userId: currentUser.id,
+        packageId: String(body.packageId ?? '00000000-0000-0000-0000-000000000030'),
+        packageCode: 'D30',
+        amountVnd: 30_000,
+        currency: 'VND',
+        paymentMode: 'mock',
+        licensePlates: plates,
+        status: 'PENDING',
+        qrPayload: `CARD_REQUEST:${randomUUID()}`,
+        expiresAt: new Date(Date.now() + 900_000).toISOString(),
+        paidAt: null,
+        createdAt: new Date().toISOString(),
+        message: null
+      }
+      cardRequests.unshift(created)
+      sendJson(res, 201, created)
+      return
+    }
+
+    if (req.method === 'POST' && path.startsWith('/api/v1/card-requests/') && path.endsWith('/pay')) {
+      const id = path.split('/')[4]
+      const body = await readBody(req)
+      const target = cardRequests.find((r) => r.id === id)
+      if (!target) {
+        sendJson(res, 404, { code: 'NOT_FOUND', message: 'Not found' })
+        return
+      }
+      if (body.scenario === 'SUCCESS') {
+        target.status = 'PAID'
+        target.paidAt = new Date().toISOString()
+        target.qrPayload = null
+        target.message = 'Yêu cầu cấp thẻ thành công. Cảm ơn quý khách!'
+      } else {
+        target.status = 'FAILED'
+      }
+      sendJson(res, 200, target)
       return
     }
 
@@ -437,6 +513,7 @@ export async function startMockBackend(): Promise<MockServerController> {
         role: 'USER' as const,
         status: 'ACTIVE' as const,
         phone: (body.phone as string | null) ?? null,
+        licensePlates: Array.isArray(body.licensePlates) ? body.licensePlates.map(String) : [],
         createdAt: new Date().toISOString()
       }
       users.push(created)
@@ -464,6 +541,7 @@ export async function startMockBackend(): Promise<MockServerController> {
       if (typeof body.fullName === 'string') target.fullName = body.fullName
       if (body.phone === null || typeof body.phone === 'string') target.phone = body.phone
       if (body.status === 'ACTIVE' || body.status === 'DISABLED') target.status = body.status
+      if (Array.isArray(body.licensePlates)) target.licensePlates = body.licensePlates.map(String)
       sendJson(res, 200, target)
       return
     }

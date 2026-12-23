@@ -474,11 +474,15 @@ function AuthPage({
                 if (val(d, "password") !== val(d, "confirm")) {
                   throw new Error("Mật khẩu xác nhận chưa khớp");
                 }
+                const phone = val(d, "phone").trim();
+                if (!phone) {
+                  throw new Error("Vui lòng nhập số điện thoại");
+                }
                 await mutate("/auth/register", {
                   username: val(d, "username"),
                   password: val(d, "password"),
                   fullName: val(d, "fullName"),
-                  phone: val(d, "phone") || null,
+                  phone,
                 });
                 router.push("/login?registered=1");
               } else {
@@ -528,10 +532,13 @@ function AuthPage({
                   autoComplete="new-password"
                 />
                 <Field
-                  label="Số điện thoại (không bắt buộc)"
+                  label="Số điện thoại"
                   name="phone"
+                  required
+                  minLength={7}
                   maxLength={20}
                   autoComplete="tel"
+                  placeholder="VD: 0912345678"
                 />
               </>
             )}
