@@ -51,11 +51,14 @@ export const cardRequestSchema = z.object({
   paymentMode: z.enum(['mock', 'payos']),
   providerOrderCode: z.number().int().nullable().optional(),
   licensePlates: z.array(text),
-  status: z.enum(['PENDING', 'PAID', 'FAILED', 'CANCELLED']),
+  status: z.enum(['PENDING', 'PAID', 'FULFILLED', 'FAILED', 'CANCELLED']),
   qrPayload: text.nullable(),
   checkoutUrl: text.nullable().optional(),
   expiresAt: instant,
   paidAt: instant.nullable(),
+  assignedCardId: id.nullish(),
+  assignedCardUid: text.nullish(),
+  fulfilledAt: instant.nullish(),
   createdAt: instant,
   message: text.nullable().optional()
 })

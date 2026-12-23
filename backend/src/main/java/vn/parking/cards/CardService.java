@@ -1,24 +1,30 @@
 package vn.parking.cards;
 
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.*;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.parking.audit.AuditService;
 import vn.parking.auth.Actor;
 import vn.parking.common.*;
 import vn.parking.model.*;
+import vn.parking.realtime.OperationsChange;
 
 @Service
 public class CardService {
   private final Store db;
   private final Clock clock;
   private final AuditService audit;
+  private final ApplicationEventPublisher events;
 
-  public CardService(Store db, Clock clock, AuditService audit) {
+  public CardService(Store db, Clock clock, AuditService audit, ApplicationEventPublisher events) {
     this.db = db;
     this.clock = clock;
     this.audit = audit;
+    this.events = events;
   }
 
   @Transactional(readOnly = true)
@@ -73,7 +79,47 @@ public class CardService {
     c.ownerId = owner;
     c.status = "ENABLED";
     db.add(c);
+    db.flush();
+
+    List<CardRequest> paidRequests =
+        db.list(
+            CardRequest.class,
+            "where e.userId=?1 and e.status='PAID' order by e.paidAt asc, e.createdAt asc",
+            owner);
+    if (!paidRequests.isEmpty()) {
+      Instant now = clock.instant();
+      for (CardRequest req : paidRequests) {
+        CardRequest locked = db.lock(CardRequest.class, req.id);
+        if (!"PAID".equals(locked.status)) continue;
+        RenewalPackage pkg = db.get(RenewalPackage.class, locked.packageId);
+        Instant base =
+            (c.expiresAt != null && c.expiresAt.isAfter(now)) ? c.expiresAt : now;
+        c.expiresAt = base.plus(Duration.ofDays(pkg.durationDays));
+        locked.status = "FULFILLED";
+        locked.assignedCardId = c.id;
+        locked.fulfilledAt = now;
+        audit.record(
+            actor.id(),
+            "CARD_REQUEST_FULFILLED",
+            "CARD_REQUEST",
+            locked.id,
+            Util.map("status", "PAID"),
+            Util.map(
+                "status",
+                "FULFILLED",
+                "assignedCardId",
+                c.id,
+                "uid",
+                c.uid,
+                "expiresAt",
+                c.expiresAt),
+            "Tự động hoàn tất yêu cầu cấp thẻ khi gán thẻ RFID");
+      }
+      db.flush();
+    }
+
     audit.record(actor.id(), "CARD_ASSIGNED", "CARD", c.id, null, view(c), null);
+    events.publishEvent(new OperationsChange(OperationsChange.Kind.CARD_ASSIGNED, owner));
     return view(c);
   }
 
@@ -91,6 +137,7 @@ public class CardService {
     var before = view(c);
     c.status = status;
     audit.record(actor.id(), "CARD_STATUS_CHANGED", "CARD", id, before, view(c), reason);
+    events.publishEvent(new OperationsChange(OperationsChange.Kind.CARD_ASSIGNED, c.ownerId));
     return view(c);
   }
 }

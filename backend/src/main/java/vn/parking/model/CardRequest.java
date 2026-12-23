@@ -50,6 +50,12 @@ public class CardRequest extends BaseEntity {
   @Column(name = "paid_at", nullable = true)
   public Instant paidAt;
 
+  @Column(name = "assigned_card_id", nullable = true)
+  public UUID assignedCardId;
+
+  @Column(name = "fulfilled_at", nullable = true)
+  public Instant fulfilledAt;
+
   @Column(name = "idempotency_key", nullable = false)
   public UUID idempotencyKey;
 }

@@ -283,7 +283,7 @@ function CardRequestModal({
         "POST",
       );
       setRequest(updated);
-      if (updated.status === "PAID") {
+      if (updated.status === "PAID" || updated.status === "FULFILLED") {
         onPaid();
       } else {
         setError("Thanh toán thất bại. Vui lòng thử lại.");
@@ -302,7 +302,7 @@ function CardRequestModal({
     try {
       const updated = await mutate(`/card-requests/${request.id}/reconcile`, {}, "POST");
       setRequest(updated);
-      if (updated.status === "PAID") {
+      if (updated.status === "PAID" || updated.status === "FULFILLED") {
         onPaid();
       }
     } catch (err) {
@@ -319,7 +319,7 @@ function CardRequestModal({
         .then((updated) => {
           if (updated.status !== request.status) {
             setRequest(updated);
-            if (updated.status === "PAID") onPaid();
+            if (updated.status === "PAID" || updated.status === "FULFILLED") onPaid();
           }
         })
         .catch(() => undefined);
@@ -335,13 +335,24 @@ function CardRequestModal({
         </div>
       )}
 
-      {request?.status === "PAID" ? (
+      {request?.status === "PAID" || request?.status === "FULFILLED" ? (
         <div className="paid-state" style={{ padding: "12px 0" }}>
           <span>
             <Check size={28} aria-hidden="true" />
           </span>
-          <h2>Yêu cầu cấp thẻ thành công!</h2>
+          <h2>
+            {request.status === "FULFILLED"
+              ? "Thẻ RFID đã được kích hoạt!"
+              : "Yêu cầu cấp thẻ thành công!"}
+          </h2>
           <p style={{ fontSize: 16, fontWeight: 600 }}>Cảm ơn quý khách!</p>
+          <p className="muted">
+            {request.status === "FULFILLED"
+              ? request.assignedCardUid
+                ? `Thẻ ${request.assignedCardUid} đã sẵn sàng sử dụng, không cần thanh toán thêm.`
+                : "Thẻ đã sẵn sàng sử dụng, không cần thanh toán thêm."
+              : `Đã thanh toán gói ${request.packageCode}. Khi quản trị viên gán thẻ, thẻ sẽ tự động kích hoạt ngay mà không cần thanh toán lại.`}
+          </p>
           <p className="muted">
             Biển số xe đã đăng ký:{" "}
             <strong className="mono">{(request.licensePlates || []).join(", ")}</strong>
@@ -634,6 +645,9 @@ export function Cards({ admin }: { admin: boolean }) {
                             >
                               Thanh toán tiếp
                             </button>
+                          )}
+                          {req.status === "FULFILLED" && req.assignedCardUid && (
+                            <span className="mono">UID: {req.assignedCardUid}</span>
                           )}
                         </td>
                       </tr>

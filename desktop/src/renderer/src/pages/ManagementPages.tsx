@@ -955,12 +955,30 @@ export function RfidPage(): React.JSX.Element {
         setReason('')
         setConfirmStatus(false)
       }
-      await client.invalidateQueries({ queryKey: ['management', 'cards'] })
-      await client.invalidateQueries({ queryKey: ['api'] })
-      feedback.setMessage('Đã lưu thay đổi từ máy chủ.')
-    } catch (error) {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['management', 'cards'] }),
+        client.invalidateQueries({ queryKey: ['management', 'cardRequests'] }),
+        client.invalidateQueries({ queryKey: ['api'] })
+      ])
       feedback.setMessage(
-        unconfirmedWriteMessage(error) ?? 'Không lưu được. Kiểm tra dữ liệu, quyền hoặc kết nối.'
+        action === 'createCard'
+          ? 'Đã gán thẻ RFID và cập nhật yêu cầu cấp thẻ.'
+          : 'Đã lưu thay đổi từ máy chủ.'
+      )
+    } catch (error) {
+      const code = error instanceof ApiRequestError ? error.details.code : undefined
+      const known =
+        code === 'UID_TAKEN'
+          ? 'UID thẻ này đã được gán cho tài khoản khác.'
+          : code === 'ENABLED_CARD_EXISTS'
+            ? 'Người dùng này đang có thẻ ENABLED (hãy mở khóa/khóa hoặc dùng thẻ hiện có).'
+            : code === 'ALREADY_INSIDE'
+              ? 'Người dùng đang có phiên gửi xe OPEN, chưa thể gán thẻ mới.'
+              : undefined
+      feedback.setMessage(
+        known ??
+          unconfirmedWriteMessage(error) ??
+          'Không lưu được. Kiểm tra dữ liệu, quyền hoặc kết nối.'
       )
     } finally {
       setBusy(false)
@@ -1013,8 +1031,11 @@ export function RfidPage(): React.JSX.Element {
               variant="outline"
               size="sm"
               icon={<RefreshCw size={15} />}
-              loading={cards.isFetching}
-              onClick={() => void cards.refetch()}
+              loading={cards.isFetching || cardRequests.isFetching}
+              onClick={() => {
+                void cards.refetch()
+                void cardRequests.refetch()
+              }}
             >
               Làm mới
             </Button>
@@ -1276,87 +1297,107 @@ export function RfidPage(): React.JSX.Element {
         </DetailPane>
       </div>
 
-      {admin && (cardRequests.data?.items.length ?? 0) > 0 && (
-        <section className="ws-panel" aria-label="Yêu cầu cấp thẻ từ người dùng">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-            <h2 style={{ margin: 0, fontSize: '1rem' }}>Yêu cầu cấp thẻ từ người dùng</h2>
-            <Badge tone="success">
-              {(cardRequests.data?.items ?? []).filter((r) => r.status === 'PAID').length} đã thanh toán
-            </Badge>
-          </div>
-          <DataTable
-            caption="Yêu cầu cấp thẻ từ người dùng"
-            state={{ kind: 'ready' }}
-            rows={cardRequests.data?.items ?? []}
-            rowKey={(r) => r.id}
-            empty={<EmptyState title="Chưa có yêu cầu cấp thẻ" />}
-            columns={[
-              {
-                id: 'user',
-                header: 'Người yêu cầu',
-                cell: (r) => (
-                  <span>
-                    <strong>{r.userFullName ?? r.username ?? r.userId.slice(0, 8)}</strong>
-                    {r.username && <span className="ds-hint"> ({r.username})</span>}
-                  </span>
-                )
-              },
-              {
-                id: 'plates',
-                header: 'Biển số xe',
-                cell: (r) => <span className="ws-mono">{r.licensePlates.join(', ')}</span>
-              },
-              { id: 'pkg', header: 'Gói', cell: (r) => r.packageCode },
-              {
-                id: 'amount',
-                header: 'Số tiền',
-                cell: (r) => (
-                  <span className="ws-mono">
-                    {new Intl.NumberFormat('vi-VN').format(r.amountVnd)} {r.currency}
-                  </span>
-                )
-              },
-              {
-                id: 'status',
-                header: 'Trạng thái',
-                cell: (r) => (
-                  <Badge
-                    tone={
-                      r.status === 'PAID'
-                        ? 'success'
-                        : r.status === 'PENDING'
-                          ? 'warning'
-                          : 'danger'
-                    }
-                  >
-                    {r.status}
-                  </Badge>
-                )
-              },
-              { id: 'created', header: 'Ngày tạo', cell: (r) => date(r.createdAt) },
-              {
-                id: 'assign',
-                header: '',
-                cell: (r) =>
-                  r.status === 'PAID' ? (
-                    <Button
-                      size="sm"
-                      variant="primary"
-                      icon={<Plus size={14} />}
-                      onClick={() => {
-                        setOwnerId(r.userId)
-                        setUid('')
-                        setCreate(true)
-                      }}
+      {admin && (cardRequests.data?.items.length ?? 0) > 0 && (() => {
+        const reqItems = cardRequests.data?.items ?? []
+        const pendingAssign = reqItems.filter((r) => r.status === 'PAID').length
+        const fulfilledCount = reqItems.filter((r) => r.status === 'FULFILLED').length
+        return (
+          <section className="ws-panel" aria-label="Yêu cầu cấp thẻ từ người dùng">
+            <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+              <h2 style={{ margin: 0, fontSize: '1rem' }}>Yêu cầu cấp thẻ từ người dùng</h2>
+              <Badge tone={pendingAssign > 0 ? 'warning' : 'neutral'}>
+                {pendingAssign} chờ gán thẻ
+              </Badge>
+              {fulfilledCount > 0 && (
+                <Badge tone="success">{fulfilledCount} đã cấp thẻ</Badge>
+              )}
+            </div>
+            <DataTable
+              caption="Yêu cầu cấp thẻ từ người dùng"
+              state={{ kind: 'ready' }}
+              rows={reqItems}
+              rowKey={(r) => r.id}
+              empty={<EmptyState title="Chưa có yêu cầu cấp thẻ" />}
+              columns={[
+                {
+                  id: 'user',
+                  header: 'Người yêu cầu',
+                  cell: (r) => (
+                    <span>
+                      <strong>{r.userFullName ?? r.username ?? r.userId.slice(0, 8)}</strong>
+                      {r.username && <span className="ds-hint"> ({r.username})</span>}
+                    </span>
+                  )
+                },
+                {
+                  id: 'plates',
+                  header: 'Biển số xe',
+                  cell: (r) => <span className="ws-mono">{r.licensePlates.join(', ')}</span>
+                },
+                { id: 'pkg', header: 'Gói', cell: (r) => r.packageCode },
+                {
+                  id: 'amount',
+                  header: 'Số tiền',
+                  cell: (r) => (
+                    <span className="ws-mono">
+                      {new Intl.NumberFormat('vi-VN').format(r.amountVnd)} {r.currency}
+                    </span>
+                  )
+                },
+                {
+                  id: 'status',
+                  header: 'Trạng thái',
+                  cell: (r) => (
+                    <Badge
+                      tone={
+                        r.status === 'FULFILLED'
+                          ? 'success'
+                          : r.status === 'PAID'
+                            ? 'warning'
+                            : r.status === 'PENDING'
+                              ? 'neutral'
+                              : 'danger'
+                      }
                     >
-                      Gán thẻ ngay
-                    </Button>
-                  ) : null
-              }
-            ]}
-          />
-        </section>
-      )}
+                      {r.status === 'FULFILLED'
+                        ? 'Đã cấp thẻ'
+                        : r.status === 'PAID'
+                          ? 'Đã thanh toán · Chờ gán'
+                          : r.status === 'PENDING'
+                            ? 'Chờ thanh toán'
+                            : r.status}
+                    </Badge>
+                  )
+                },
+                { id: 'created', header: 'Ngày tạo', cell: (r) => date(r.createdAt) },
+                {
+                  id: 'assign',
+                  header: '',
+                  cell: (r) =>
+                    r.status === 'PAID' ? (
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        icon={<Plus size={14} />}
+                        onClick={() => {
+                          setOwnerId(r.userId)
+                          setUid('')
+                          setCreate(true)
+                        }}
+                      >
+                        Gán thẻ ngay
+                      </Button>
+                    ) : r.status === 'FULFILLED' ? (
+                      <span className="ws-mono ds-hint">
+                        {r.assignedCardUid ? `Đã gán: ${r.assignedCardUid}` : 'Đã cấp thẻ'}
+                      </span>
+                    ) : null
+                }
+              ]}
+            />
+          </section>
+        )
+      })()}
 
       {!admin && (
         <>
@@ -1392,14 +1433,22 @@ export function RfidPage(): React.JSX.Element {
                     cell: (r) => (
                       <Badge
                         tone={
-                          r.status === 'PAID'
+                          r.status === 'FULFILLED'
                             ? 'success'
-                            : r.status === 'PENDING'
-                              ? 'warning'
-                              : 'danger'
+                            : r.status === 'PAID'
+                              ? 'info'
+                              : r.status === 'PENDING'
+                                ? 'warning'
+                                : 'danger'
                         }
                       >
-                        {r.status}
+                        {r.status === 'FULFILLED'
+                          ? 'Đã cấp thẻ'
+                          : r.status === 'PAID'
+                            ? 'Đã thanh toán · Chờ cấp'
+                            : r.status === 'PENDING'
+                              ? 'Chờ thanh toán'
+                              : r.status}
                       </Badge>
                     )
                   },
@@ -1418,6 +1467,8 @@ export function RfidPage(): React.JSX.Element {
                         >
                           Thanh toán tiếp
                         </Button>
+                      ) : r.status === 'FULFILLED' && r.assignedCardUid ? (
+                        <span className="ws-mono ds-hint">UID: {r.assignedCardUid}</span>
                       ) : null
                   }
                 ]}

@@ -3,6 +3,7 @@ package vn.parking.cards;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 import org.springframework.beans.factory.annotation.Value;
@@ -57,6 +58,14 @@ public class CardRequestService {
     List<String> plates = parsePlates(r.licensePlatesJson);
     boolean activeQr = r.status.equals("PENDING") && clock.instant().isBefore(r.expiresAt);
     User requester = db.one(User.class, "where e.id=?1", r.userId).orElse(null);
+    Card assignedCard =
+        r.assignedCardId == null
+            ? null
+            : db.one(Card.class, "where e.id=?1", r.assignedCardId).orElse(null);
+    String message =
+        "FULFILLED".equals(r.status)
+            ? "Thẻ RFID đã được cấp và kích hoạt."
+            : "PAID".equals(r.status) ? "Yêu cầu cấp thẻ thành công. Cảm ơn quý khách!" : null;
     return Util.map(
         "id",
         r.id,
@@ -90,10 +99,16 @@ public class CardRequestService {
         r.expiresAt,
         "paidAt",
         r.paidAt,
+        "assignedCardId",
+        r.assignedCardId,
+        "assignedCardUid",
+        assignedCard == null ? null : assignedCard.uid,
+        "fulfilledAt",
+        r.fulfilledAt,
         "createdAt",
         r.createdAt,
         "message",
-        r.status.equals("PAID") ? "Yêu cầu cấp thẻ thành công. Cảm ơn quý khách!" : null);
+        message);
   }
 
   public Map<String, Object> list(Actor actor) {
@@ -284,7 +299,7 @@ public class CardRequestService {
     if (found == null) return false;
     User user = db.lock(User.class, found.userId);
     CardRequest r = db.lock(CardRequest.class, found.id);
-    if ("PAID".equals(r.status)) return true;
+    if ("PAID".equals(r.status) || "FULFILLED".equals(r.status)) return true;
     boolean valid =
         p.success()
             && p.amount() != null
@@ -310,13 +325,45 @@ public class CardRequestService {
 
   private void completePaidRequest(User user, CardRequest r, UUID actorId, String reason) {
     var before = view(r);
+    Instant now = clock.instant();
     List<String> plates = Util.licensePlates(parsePlates(r.licensePlatesJson), true);
     users.addPlatesToLockedUser(user, plates);
     r.status = "PAID";
-    r.paidAt = clock.instant();
+    r.paidAt = now;
     db.flush();
-    events.publishEvent(new OperationsChange(OperationsChange.Kind.PAYMENT_COMPLETED, r.userId));
     audit.record(actorId, "CARD_REQUEST_PAID", "CARD_REQUEST", r.id, before, view(r), reason);
+
+    Card existingCard =
+        db.one(Card.class, "where e.ownerId=?1 and e.status='ENABLED'", user.id).orElse(null);
+    if (existingCard != null) {
+      Card card = db.lock(Card.class, existingCard.id);
+      RenewalPackage pkg = db.get(RenewalPackage.class, r.packageId);
+      Instant base = (card.expiresAt != null && card.expiresAt.isAfter(now)) ? card.expiresAt : now;
+      card.expiresAt = base.plus(Duration.ofDays(pkg.durationDays));
+      r.status = "FULFILLED";
+      r.assignedCardId = card.id;
+      r.fulfilledAt = now;
+      db.flush();
+      audit.record(
+          actorId,
+          "CARD_REQUEST_FULFILLED",
+          "CARD_REQUEST",
+          r.id,
+          Util.map("status", "PAID"),
+          Util.map(
+              "status",
+              "FULFILLED",
+              "assignedCardId",
+              card.id,
+              "uid",
+              card.uid,
+              "expiresAt",
+              card.expiresAt),
+          "Tự động kích hoạt thẻ RFID đã gán sau khi thanh toán yêu cầu cấp thẻ");
+      events.publishEvent(new OperationsChange(OperationsChange.Kind.CARD_ASSIGNED, r.userId));
+    }
+
+    events.publishEvent(new OperationsChange(OperationsChange.Kind.PAYMENT_COMPLETED, r.userId));
   }
 
   private static RenewalOrder asOrder(CardRequest r) {

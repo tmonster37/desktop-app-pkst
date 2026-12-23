@@ -15,7 +15,8 @@ public record OperationsChange(Kind kind, UUID owner) {
     SESSION_COMPLETED("parking.session.completed"),
     PAYMENT_COMPLETED("payment.completed"),
     SLOT_UPDATED("parking.slot.updated"),
-    DEVICE_UPDATED("device.status.updated");
+    DEVICE_UPDATED("device.status.updated"),
+    CARD_ASSIGNED("card.assigned");
 
     private final String eventType;
 

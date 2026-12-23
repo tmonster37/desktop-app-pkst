@@ -72,7 +72,9 @@ export function CardRequestModal({
           if (updated.status !== request.status) {
             setRequest(updated)
             void refreshRelated()
-            if (updated.status === 'PAID') {
+            if (updated.status === 'FULFILLED') {
+              onNotify('Thẻ RFID đã được kích hoạt thành công!')
+            } else if (updated.status === 'PAID') {
               onNotify('Yêu cầu cấp thẻ thành công! Cảm ơn quý khách!')
             }
           }
@@ -136,7 +138,9 @@ export function CardRequestModal({
       })
       setRequest(updated)
       await refreshRelated()
-      if (updated.status === 'PAID') {
+      if (updated.status === 'FULFILLED') {
+        onNotify('Thẻ RFID đã được kích hoạt thành công!')
+      } else if (updated.status === 'PAID') {
         onNotify('Yêu cầu cấp thẻ thành công! Cảm ơn quý khách!')
       } else {
         setError('Thanh toán không thành công. Bạn có thể tạo yêu cầu mới để thử lại.')
@@ -158,7 +162,9 @@ export function CardRequestModal({
       })
       setRequest(updated)
       await refreshRelated()
-      if (updated.status === 'PAID') {
+      if (updated.status === 'FULFILLED') {
+        onNotify('Thẻ RFID đã được kích hoạt thành công!')
+      } else if (updated.status === 'PAID') {
         onNotify('Yêu cầu cấp thẻ thành công! Cảm ơn quý khách!')
       } else {
         onNotify(`Đã kiểm tra trạng thái thanh toán: ${updated.status}.`)
@@ -204,7 +210,7 @@ export function CardRequestModal({
       title="Yêu cầu cấp thẻ RFID"
       onClose={onClose}
       footer={
-        request?.status === 'PAID' ? (
+        request?.status === 'PAID' || request?.status === 'FULFILLED' ? (
           <Button onClick={onClose}>Hoàn tất</Button>
         ) : request?.status === 'PENDING' ? (
           <>
@@ -269,7 +275,7 @@ export function CardRequestModal({
           </div>
         )}
 
-        {request?.status === 'PAID' ? (
+        {request?.status === 'PAID' || request?.status === 'FULFILLED' ? (
           <div
             role="status"
             style={{
@@ -281,8 +287,29 @@ export function CardRequestModal({
             }}
           >
             <CheckCircle2 size={44} color="var(--ds-success, #0f766e)" aria-hidden="true" />
-            <h3 style={{ margin: 0 }}>Yêu cầu cấp thẻ thành công!</h3>
+            <h3 style={{ margin: 0 }}>
+              {request.status === 'FULFILLED'
+                ? 'Thẻ RFID đã được kích hoạt!'
+                : 'Yêu cầu cấp thẻ thành công!'}
+            </h3>
             <p style={{ margin: 0, fontWeight: 600, fontSize: '1.05rem' }}>Cảm ơn quý khách!</p>
+            {request.status === 'FULFILLED' ? (
+              <p className="ds-hint" style={{ margin: 0 }}>
+                {request.assignedCardUid ? (
+                  <>
+                    Thẻ <strong className="ws-mono">{request.assignedCardUid}</strong> đã sẵn sàng
+                    sử dụng, không cần thanh toán thêm.
+                  </>
+                ) : (
+                  'Thẻ đã sẵn sàng sử dụng, không cần thanh toán thêm.'
+                )}
+              </p>
+            ) : (
+              <p className="ds-hint" style={{ margin: 0 }}>
+                Đã thanh toán gói <strong>{request.packageCode}</strong>. Khi quản trị viên gán
+                thẻ, thẻ sẽ tự động kích hoạt ngay mà không cần thanh toán lại.
+              </p>
+            )}
             <p className="ds-hint" style={{ margin: 0 }}>
               Biển số xe đã đăng ký:{' '}
               <strong className="ws-mono">{request.licensePlates.join(', ')}</strong>
