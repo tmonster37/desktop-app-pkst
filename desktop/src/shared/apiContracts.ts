@@ -42,6 +42,8 @@ export type LicensePlateList = z.infer<typeof licensePlateListSchema>
 export const cardRequestSchema = z.object({
   id,
   userId: id,
+  username: text.nullish(),
+  userFullName: text.nullish(),
   packageId: id,
   packageCode: text,
   amountVnd: count,

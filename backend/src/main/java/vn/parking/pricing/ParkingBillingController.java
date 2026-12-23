@@ -20,6 +20,11 @@ public class ParkingBillingController {
     this.billing = billing;
   }
 
+  @GetMapping("/parking/tariffs")
+  ParkingBilling.TariffList listTariffs(@RequestParam(required = false) String lot) {
+    return billing.listTariffs(Actor.current(), lot);
+  }
+
   @PostMapping("/parking/tariffs")
   ParkingBilling.Tariff tariff(@RequestBody Policy request) {
     if (request.rateVnd() == null || request.unitMinutes() == null

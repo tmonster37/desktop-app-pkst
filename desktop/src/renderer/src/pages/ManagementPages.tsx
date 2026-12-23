@@ -25,6 +25,7 @@ import { CardRequestModal } from '../components/CardRequestModal'
 import { MyLicensePlatesPanel } from '../components/MyLicensePlatesPanel'
 import { OrderPaymentPanel, type RenewalOrder } from '../components/OrderPaymentPanel'
 import { CameraPreviewPanel } from '../components/CameraPreviewPanel'
+import { SessionFeePanel } from '../components/SessionFeePanel'
 import {
   formatPlateForSpeech,
   readVoiceEnabled,
@@ -132,7 +133,16 @@ export function EntryExitPage(): React.JSX.Element {
   const lastScanIdRef = useRef<string | null>(null)
   const hasSeededScanRef = useRef(false)
   const [page, setPage] = useState(0)
+  const paramSearch = searchParams.get('search') ?? ''
   const [status, setStatus] = useState('')
+  const [sessionSearch, setSessionSearch] = useState(paramSearch)
+  useEffect(() => {
+    if (!paramSearch) return
+    queueMicrotask(() => {
+      setSessionSearch(paramSearch)
+      setPage(0)
+    })
+  }, [paramSearch])
   const [cardId, setCardId] = useState('')
   const [gate, setGate] = useState('')
   const [uid, setUid] = useState('')
@@ -150,7 +160,11 @@ export function EntryExitPage(): React.JSX.Element {
   const resource = tab === 'sessions' || !admin ? 'sessions' : 'scans'
   const invalidCardId =
     Boolean(cardId) && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cardId)
-  const hasFilters = Boolean(from || to || (resource === 'sessions' ? status || cardId : gate || uid || decision))
+  const hasFilters = Boolean(
+    from ||
+      to ||
+      (resource === 'sessions' ? status || cardId || sessionSearch.trim() : gate || uid || decision)
+  )
 
   const query: ManagementQuery = {
     page,
@@ -158,7 +172,11 @@ export function EntryExitPage(): React.JSX.Element {
     ...(from ? { from: new Date(`${from}T00:00:00+07:00`).toISOString() } : {}),
     ...(to ? { to: new Date(Date.parse(`${to}T00:00:00+07:00`) + 86_400_000).toISOString() } : {}),
     ...(resource === 'sessions'
-      ? { ...(status ? { status } : {}), ...(cardId ? { cardId } : {}) }
+      ? {
+          ...(status ? { status } : {}),
+          ...(cardId ? { cardId } : {}),
+          ...(sessionSearch.trim() ? { search: sessionSearch.trim() } : {})
+        }
       : { ...(gate ? { gate } : {}), ...(uid ? { uid } : {}), ...(decision ? { decision } : {}) })
   }
   const polling = {
@@ -224,6 +242,7 @@ export function EntryExitPage(): React.JSX.Element {
 
   const clearFilters = (): void => {
     setStatus('')
+    setSessionSearch('')
     setCardId('')
     setGate('')
     setUid('')
@@ -245,16 +264,44 @@ export function EntryExitPage(): React.JSX.Element {
       handleExportResult(
         await exportRowsToCsv(
           `phien-gui-xe-trang-${page + 1}.csv`,
-          ['ID phiên', 'ID thẻ', 'Trạng thái', 'Vào lúc', 'Ra lúc'],
-          sessions.data.items.map((r) => [r.id, r.cardId, r.status, r.entryAt, r.exitAt])
+          [
+            'ID phiên',
+            'UID thẻ',
+            'Chủ thẻ',
+            'Biển số vào',
+            'Biển số ra',
+            'Vị trí',
+            'Trạng thái',
+            'Vào lúc',
+            'Ra lúc'
+          ],
+          sessions.data.items.map((r) => [
+            r.id,
+            r.cardUid,
+            r.ownerName,
+            r.entryPlate ?? '',
+            r.exitPlate ?? '',
+            r.slotCode ?? '',
+            r.status,
+            r.entryAt,
+            r.exitAt
+          ])
         )
       )
     } else if (resource === 'scans' && scans.data?.items.length) {
       handleExportResult(
         await exportRowsToCsv(
           `luot-quet-rfid-trang-${page + 1}.csv`,
-          ['ID lượt quét', 'Thẻ RFID', 'Cổng', 'Kết quả', 'Lý do', 'Thời gian'],
-          scans.data.items.map((r) => [r.id, r.cardUid, r.gate, r.decision, r.reason, r.receivedAt])
+          ['ID lượt quét', 'Thẻ RFID', 'Cổng', 'Kết quả', 'Biển số AI', 'Lý do', 'Thời gian'],
+          scans.data.items.map((r) => [
+            r.id,
+            r.cardUid,
+            r.gate,
+            r.decision,
+            r.observedPlate ?? '',
+            plateReasons[r.reason] ?? r.reason,
+            r.receivedAt
+          ])
         )
       )
     }
@@ -433,6 +480,15 @@ export function EntryExitPage(): React.JSX.Element {
 
               {resource === 'sessions' ? (
                 <>
+                  <Input
+                    label="Biển số / UID thẻ"
+                    placeholder="VD: 30F71578, 01020304…"
+                    value={sessionSearch}
+                    onChange={(e) => {
+                      setSessionSearch(e.target.value)
+                      setPage(0)
+                    }}
+                  />
                   <Input
                     label="ID thẻ (UUID)"
                     value={cardId}
@@ -638,6 +694,7 @@ export function EntryExitPage(): React.JSX.Element {
                 <KvItem label="Chủ thẻ" value={selectedSession.ownerName} />
                 <KvItem label="Biển số vào" value={selectedSession.entryPlate ?? 'Chưa ghi nhận'} />
                 <KvItem label="Biển số ra" value={selectedSession.exitPlate ?? 'Chưa ghi nhận'} />
+                <KvItem label="Vị trí đỗ" value={selectedSession.slotCode ?? 'Chưa cố định'} />
                 <KvItem label="Vào lúc" value={date(selectedSession.entryAt)} />
                 <KvItem label="Ra lúc" value={date(selectedSession.exitAt)} />
                 <KvItem label="Cách đóng" value={selectedSession.closureType ?? '—'} />
@@ -646,6 +703,15 @@ export function EntryExitPage(): React.JSX.Element {
                 Phiên gửi xe và lượt quét là hai bảng dữ liệu riêng. Quyết định ALLOW tại cổng không
                 xác nhận barrier đã mở hay xe đã đi qua.
               </p>
+
+              {admin && selectedSession.status === 'CLOSED' && (
+                <SessionFeePanel
+                  key={selectedSession.id}
+                  sessionId={selectedSession.id}
+                  onNotify={(msg) => feedback.setMessage(msg)}
+                  onPaid={() => void client.invalidateQueries({ queryKey: ['management', 'parkingReport'] })}
+                />
+              )}
 
               {admin && (selectedSession.status === 'OPEN' || selectedSession.status === 'CLOSED') && (
                 <div className="ws-section-divider">
@@ -792,9 +858,9 @@ export function RfidPage(): React.JSX.Element {
     retry: false
   })
   const cardRequests = useQuery({
-    queryKey: ['management', 'cardRequests'],
+    queryKey: ['management', 'cardRequests', admin ? 'admin' : 'user'],
     queryFn: ({ signal }) => managementRead<CardRequestList>('cardRequests', {}, signal),
-    enabled: !admin,
+    enabled: session.status === 'authenticated',
     retry: false
   })
   const myPlatesSummary = useQuery({
@@ -1209,6 +1275,88 @@ export function RfidPage(): React.JSX.Element {
           )}
         </DetailPane>
       </div>
+
+      {admin && (cardRequests.data?.items.length ?? 0) > 0 && (
+        <section className="ws-panel" aria-label="Yêu cầu cấp thẻ từ người dùng">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+            <h2 style={{ margin: 0, fontSize: '1rem' }}>Yêu cầu cấp thẻ từ người dùng</h2>
+            <Badge tone="success">
+              {(cardRequests.data?.items ?? []).filter((r) => r.status === 'PAID').length} đã thanh toán
+            </Badge>
+          </div>
+          <DataTable
+            caption="Yêu cầu cấp thẻ từ người dùng"
+            state={{ kind: 'ready' }}
+            rows={cardRequests.data?.items ?? []}
+            rowKey={(r) => r.id}
+            empty={<EmptyState title="Chưa có yêu cầu cấp thẻ" />}
+            columns={[
+              {
+                id: 'user',
+                header: 'Người yêu cầu',
+                cell: (r) => (
+                  <span>
+                    <strong>{r.userFullName ?? r.username ?? r.userId.slice(0, 8)}</strong>
+                    {r.username && <span className="ds-hint"> ({r.username})</span>}
+                  </span>
+                )
+              },
+              {
+                id: 'plates',
+                header: 'Biển số xe',
+                cell: (r) => <span className="ws-mono">{r.licensePlates.join(', ')}</span>
+              },
+              { id: 'pkg', header: 'Gói', cell: (r) => r.packageCode },
+              {
+                id: 'amount',
+                header: 'Số tiền',
+                cell: (r) => (
+                  <span className="ws-mono">
+                    {new Intl.NumberFormat('vi-VN').format(r.amountVnd)} {r.currency}
+                  </span>
+                )
+              },
+              {
+                id: 'status',
+                header: 'Trạng thái',
+                cell: (r) => (
+                  <Badge
+                    tone={
+                      r.status === 'PAID'
+                        ? 'success'
+                        : r.status === 'PENDING'
+                          ? 'warning'
+                          : 'danger'
+                    }
+                  >
+                    {r.status}
+                  </Badge>
+                )
+              },
+              { id: 'created', header: 'Ngày tạo', cell: (r) => date(r.createdAt) },
+              {
+                id: 'assign',
+                header: '',
+                cell: (r) =>
+                  r.status === 'PAID' ? (
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      icon={<Plus size={14} />}
+                      onClick={() => {
+                        setOwnerId(r.userId)
+                        setUid('')
+                        setCreate(true)
+                      }}
+                    >
+                      Gán thẻ ngay
+                    </Button>
+                  ) : null
+              }
+            ]}
+          />
+        </section>
+      )}
 
       {!admin && (
         <>

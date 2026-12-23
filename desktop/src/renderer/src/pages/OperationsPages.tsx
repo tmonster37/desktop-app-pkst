@@ -1,4 +1,4 @@
-import { CashConsole } from './CloseoutPanels'
+import { CashConsole, TariffConsole } from './CloseoutPanels'
 import { useEffect, useState } from 'react'
 import { useQuery, type UseQueryResult } from '@tanstack/react-query'
 import {
@@ -747,7 +747,7 @@ export function ReportsPage(): React.JSX.Element {
                   aria-selected={section === 'cash'}
                   onClick={() => setSection('cash')}
                 >
-                  Tiền mặt & Thu phí (Admin)
+                  Thu phí & Biểu giá (Admin)
                 </button>
               </div>
             )}
@@ -779,7 +779,10 @@ export function ReportsPage(): React.JSX.Element {
       <Toast message={toast} onDismiss={() => setToast('')} />
 
       {section === 'cash' && admin ? (
-        <CashConsole />
+        <div style={{ display: 'grid', gap: 16 }}>
+          <CashConsole />
+          <TariffConsole />
+        </div>
       ) : (
         <>
           <div className="ws-panel">

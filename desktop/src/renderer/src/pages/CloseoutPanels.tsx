@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Copy, ExternalLink, QrCode, RefreshCw } from 'lucide-react'
 import QRCode from 'qrcode'
 import type { BackendData } from '../../../shared/apiContracts'
@@ -25,6 +25,17 @@ type Fee = {
   qrExpiresAt?: string | null
 }
 type Report = { days: Array<{ date: string; entries: number; exits: number; cashRevenueVnd: string }> }
+export type ParkingTariff = {
+  id: string
+  lotId: string
+  vehicleType: 'CAR' | 'MOTORCYCLE'
+  effectiveAt: string
+  rateVnd: number
+  unitMinutes: number
+  graceMinutes: number
+  capVnd: number
+}
+type TariffList = { lotId: string; lotCode: string; items: ParkingTariff[] }
 
 const labels: Record<string, string> = {
   PENDING: 'Chờ xác nhận',
@@ -179,6 +190,21 @@ export function CashConsole(): React.JSX.Element {
     queryFn: ({ signal }) =>
       managementRead<SessionPage>('sessions', { status: 'CLOSED', size: 10 }, signal)
   })
+  const [nowRef] = useState(() => Date.now())
+  const tariffs = useQuery({
+    queryKey: ['management', 'parkingTariffs', account],
+    enabled: Boolean(account),
+    queryFn: ({ signal }) => managementRead<TariffList>('parkingTariffs', {}, signal)
+  })
+  const activeTariffLabel = (type: 'CAR' | 'MOTORCYCLE'): string => {
+    const now = tariffs.dataUpdatedAt > 0 ? tariffs.dataUpdatedAt : nowRef
+    const match = (tariffs.data?.items ?? [])
+      .filter((t) => t.vehicleType === type && new Date(t.effectiveAt).getTime() <= now)
+      .sort((a, b) => new Date(b.effectiveAt).getTime() - new Date(a.effectiveAt).getTime())[0]
+    const base = type === 'CAR' ? 'Ô tô' : 'Xe máy'
+    if (!match) return `${base} (${type})`
+    return `${base} (${money(String(match.rateVnd))}/${match.unitMinutes}p)`
+  }
   const days = report.data?.days
 
   useEffect(() => {
@@ -455,8 +481,8 @@ export function CashConsole(): React.JSX.Element {
             disabled={busy}
             value={vehicle}
             options={[
-              { value: 'CAR', label: 'Ô tô (10.000đ/giờ)' },
-              { value: 'MOTORCYCLE', label: 'Xe máy (5.000đ/giờ)' }
+              { value: 'CAR', label: activeTariffLabel('CAR') },
+              { value: 'MOTORCYCLE', label: activeTariffLabel('MOTORCYCLE') }
             ]}
             onChange={(event) => {
               setVehicle(event.target.value === 'MOTORCYCLE' ? 'MOTORCYCLE' : 'CAR')
@@ -586,6 +612,291 @@ export function CashConsole(): React.JSX.Element {
           </div>
         )}
       </div>
+    </Card>
+  )
+}
+
+export function TariffConsole(): React.JSX.Element {
+  const { session } = useAuth()
+  const account = session.status === 'authenticated' ? session.user.id : null
+  const queryClient = useQueryClient()
+  const [vehicleType, setVehicleType] = useState<'CAR' | 'MOTORCYCLE'>('CAR')
+  const [rateVnd, setRateVnd] = useState('10000')
+  const [unitMinutes, setUnitMinutes] = useState('60')
+  const [graceMinutes, setGraceMinutes] = useState('15')
+  const [capVnd, setCapVnd] = useState('100000')
+  const [effectiveAt, setEffectiveAt] = useState('')
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [note, setNote] = useState('')
+
+  const tariffs = useQuery({
+    queryKey: ['management', 'parkingTariffs', account],
+    enabled: Boolean(account),
+    queryFn: ({ signal }) => managementRead<TariffList>('parkingTariffs', {}, signal)
+  })
+
+  const [nowRef] = useState(() => Date.now())
+  const items = tariffs.data?.items ?? []
+  const nowMs = tariffs.dataUpdatedAt > 0 ? tariffs.dataUpdatedAt : nowRef
+  const getActive = (type: 'CAR' | 'MOTORCYCLE'): ParkingTariff | undefined =>
+    items
+      .filter((t) => t.vehicleType === type && new Date(t.effectiveAt).getTime() <= nowMs)
+      .sort((a, b) => new Date(b.effectiveAt).getTime() - new Date(a.effectiveAt).getTime())[0]
+
+  const activeCar = getActive('CAR')
+  const activeMoto = getActive('MOTORCYCLE')
+
+  const getStatus = (item: ParkingTariff): { label: string; tone: Tone } => {
+    const eff = new Date(item.effectiveAt).getTime()
+    if (eff > nowMs) return { label: 'Sắp áp dụng', tone: 'warning' }
+    const active = item.vehicleType === 'CAR' ? activeCar : activeMoto
+    if (active?.id === item.id) return { label: 'Đang áp dụng', tone: 'success' }
+    return { label: 'Lịch sử', tone: 'neutral' }
+  }
+
+  const handleVehicleChange = (next: 'CAR' | 'MOTORCYCLE'): void => {
+    setVehicleType(next)
+    if (next === 'CAR') {
+      setRateVnd(String(activeCar?.rateVnd ?? 10000))
+      setCapVnd(String(activeCar?.capVnd ?? 100000))
+    } else {
+      setRateVnd(String(activeMoto?.rateVnd ?? 5000))
+      setCapVnd(String(activeMoto?.capVnd ?? 30000))
+    }
+  }
+
+  const submit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
+    event.preventDefault()
+    if (busy || !reason.trim()) return
+    const parsedRate = Number(rateVnd)
+    const parsedUnit = Number(unitMinutes)
+    const parsedGrace = Number(graceMinutes)
+    const parsedCap = Number(capVnd)
+    if (
+      !Number.isInteger(parsedRate) ||
+      parsedRate < 0 ||
+      !Number.isInteger(parsedUnit) ||
+      parsedUnit < 0 ||
+      parsedUnit > 1440 ||
+      !Number.isInteger(parsedGrace) ||
+      parsedGrace < 0 ||
+      parsedGrace > 1440 ||
+      !Number.isInteger(parsedCap) ||
+      parsedCap < 0
+    ) {
+      setError('Vui lòng nhập các số nguyên hợp lệ (chu kỳ và miễn phí đầu 0–1440 phút).')
+      return
+    }
+    setBusy(true)
+    setError('')
+    setNote('')
+    try {
+      await managementWrite<ParkingTariff>('createParkingTariff', {
+        ...(tariffs.data?.lotId ? { lotId: tariffs.data.lotId } : {}),
+        vehicleType,
+        ...(effectiveAt ? { effectiveAt: new Date(effectiveAt).toISOString() } : {}),
+        rateVnd: parsedRate,
+        unitMinutes: parsedUnit,
+        graceMinutes: parsedGrace,
+        capVnd: parsedCap,
+        reason: reason.trim()
+      })
+      setReason('')
+      setEffectiveAt('')
+      setNote(`Đã thêm biểu giá mới cho ${vehicleType === 'CAR' ? 'Ô tô' : 'Xe máy'}.`)
+      await queryClient.invalidateQueries({ queryKey: ['management', 'parkingTariffs'] })
+    } catch (cause) {
+      setError(
+        unconfirmedWriteMessage(cause) ??
+          (cause instanceof Error ? cause.message : 'Không thêm được biểu giá mới.')
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Card
+      title="Biểu giá gửi xe (Ô tô / Xe máy)"
+      description="Xem biểu giá đang áp dụng, lịch sử thay đổi và thêm mức giá có hiệu lực mới cho bãi đỗ MAIN."
+      header={
+        <Button
+          variant="outline"
+          size="sm"
+          icon={<RefreshCw size={15} />}
+          loading={tariffs.isFetching}
+          onClick={() => void tariffs.refetch()}
+        >
+          Tải lại biểu giá
+        </Button>
+      }
+    >
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+          gap: 12,
+          marginBottom: 16
+        }}
+      >
+        <div className="ds-banner" data-tone={activeCar ? 'info' : 'warning'}>
+          <div>
+            <strong>Ô tô (CAR)</strong>
+            <div className="ds-hint">
+              {activeCar
+                ? `${money(String(activeCar.rateVnd))} / ${activeCar.unitMinutes} phút · Miễn phí ${activeCar.graceMinutes}p · Trần ${activeCar.capVnd > 0 ? money(String(activeCar.capVnd)) : 'Không giới hạn'}`
+                : 'Chưa có biểu giá đang áp dụng'}
+            </div>
+          </div>
+        </div>
+        <div className="ds-banner" data-tone={activeMoto ? 'info' : 'warning'}>
+          <div>
+            <strong>Xe máy (MOTORCYCLE)</strong>
+            <div className="ds-hint">
+              {activeMoto
+                ? `${money(String(activeMoto.rateVnd))} / ${activeMoto.unitMinutes} phút · Miễn phí ${activeMoto.graceMinutes}p · Trần ${activeMoto.capVnd > 0 ? money(String(activeMoto.capVnd)) : 'Không giới hạn'}`
+                : 'Chưa có biểu giá đang áp dụng'}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {tariffs.error && (
+        <div role="alert" className="ds-banner" data-tone="danger" style={{ marginBottom: 12 }}>
+          <span>{tariffs.error.message}</span>
+        </div>
+      )}
+
+      <form className="management-form" style={{ marginBottom: 16 }} onSubmit={(event) => void submit(event)}>
+        <div className="management-toolbar" style={{ marginBottom: 0, borderBottom: 0, paddingBottom: 0 }}>
+          <Select
+            label="Loại phương tiện"
+            value={vehicleType}
+            disabled={busy}
+            options={[
+              { value: 'CAR', label: 'Ô tô (CAR)' },
+              { value: 'MOTORCYCLE', label: 'Xe máy (MOTORCYCLE)' }
+            ]}
+            onChange={(event) =>
+              handleVehicleChange(event.target.value === 'MOTORCYCLE' ? 'MOTORCYCLE' : 'CAR')
+            }
+          />
+          <Input
+            label="Đơn giá (VND)"
+            type="number"
+            min={0}
+            required
+            disabled={busy}
+            value={rateVnd}
+            onChange={(event) => setRateVnd(event.target.value)}
+          />
+          <Input
+            label="Chu kỳ (phút)"
+            type="number"
+            min={0}
+            max={1440}
+            required
+            disabled={busy}
+            value={unitMinutes}
+            onChange={(event) => setUnitMinutes(event.target.value)}
+          />
+          <Input
+            label="Miễn phí đầu (phút)"
+            type="number"
+            min={0}
+            max={1440}
+            required
+            disabled={busy}
+            value={graceMinutes}
+            onChange={(event) => setGraceMinutes(event.target.value)}
+          />
+          <Input
+            label="Trần tối đa (VND, 0 = KGH)"
+            type="number"
+            min={0}
+            required
+            disabled={busy}
+            value={capVnd}
+            onChange={(event) => setCapVnd(event.target.value)}
+          />
+          <Input
+            label="Hiệu lực từ (bỏ trống = ngay)"
+            type="datetime-local"
+            disabled={busy}
+            value={effectiveAt}
+            onChange={(event) => setEffectiveAt(event.target.value)}
+          />
+        </div>
+        <div className="management-toolbar" style={{ marginBottom: 0, borderBottom: 0, paddingBottom: 0 }}>
+          <Input
+            label="Lý do cập nhật biểu giá"
+            required
+            maxLength={255}
+            placeholder="Ví dụ: Điều chỉnh phí gửi xe quý 1"
+            disabled={busy}
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+          />
+          <Button type="submit" loading={busy} disabled={busy || !reason.trim()}>
+            Thêm biểu giá mới
+          </Button>
+        </div>
+      </form>
+
+      {error && (
+        <div role="alert" className="ds-banner" data-tone="danger" style={{ marginBottom: 12 }}>
+          <span>{error}</span>
+        </div>
+      )}
+      {note && (
+        <div role="status" className="ds-banner" data-tone="success" style={{ marginBottom: 12 }}>
+          <span>{note}</span>
+        </div>
+      )}
+
+      {tariffs.isPending ? (
+        <p role="status" className="ds-hint">
+          Đang tải danh sách biểu giá…
+        </p>
+      ) : items.length === 0 ? (
+        <p className="ds-hint">Chưa có biểu giá nào được cấu hình.</p>
+      ) : (
+        <div className="ds-table-wrap">
+          <table className="ds-table">
+            <thead>
+              <tr>
+                <th scope="col">Loại xe</th>
+                <th scope="col">Đơn giá</th>
+                <th scope="col">Chu kỳ</th>
+                <th scope="col">Miễn phí đầu</th>
+                <th scope="col">Trần tối đa</th>
+                <th scope="col">Hiệu lực từ</th>
+                <th scope="col">Trạng thái</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((item) => {
+                const st = getStatus(item)
+                return (
+                  <tr key={item.id}>
+                    <td>{item.vehicleType === 'CAR' ? 'Ô tô (CAR)' : 'Xe máy (MOTORCYCLE)'}</td>
+                    <td>{money(String(item.rateVnd))}</td>
+                    <td>{item.unitMinutes} phút</td>
+                    <td>{item.graceMinutes} phút</td>
+                    <td>{item.capVnd > 0 ? money(String(item.capVnd)) : 'Không giới hạn'}</td>
+                    <td>{date(item.effectiveAt)}</td>
+                    <td>
+                      <Badge tone={st.tone}>{st.label}</Badge>
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
     </Card>
   )
 }

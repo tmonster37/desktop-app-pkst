@@ -31,6 +31,7 @@ import vn.parking.realtime.OperationsChange;
 public class ParkingBilling {
   public record Tariff(UUID id, UUID lotId, String vehicleType, Instant effectiveAt,
                        long rateVnd, int unitMinutes, int graceMinutes, long capVnd) {}
+  public record TariffList(UUID lotId, String lotCode, List<Tariff> items) {}
   public record Fee(UUID sessionId, UUID tariffId, String vehicleType, Instant entryAt,
                     Instant exitAt, @JsonFormat(shape = JsonFormat.Shape.STRING) long amountVnd,
                     UUID receiptId, Instant paidAt, String paymentMethod,
@@ -97,12 +98,36 @@ public class ParkingBilling {
     this.publicUrl = publicUrl;
   }
 
+  @Transactional(readOnly = true)
+  public TariffList listTariffs(Actor actor, String lotCode) {
+    requireAdmin(actor);
+    String code = (lotCode == null || lotCode.isBlank()) ? "MAIN" : lotCode.trim();
+    var lots = jdbc.queryForList("select id from parking_lots where code=?", UUID.class, code);
+    if (lots.isEmpty()) throw Problem.missing();
+    UUID lotId = lots.getFirst();
+    List<Tariff> items = jdbc.query("""
+        select id,lot_id,vehicle_type,effective_at,rate_vnd,unit_minutes,grace_minutes,cap_vnd
+        from parking_tariffs
+        where lot_id=?
+        order by vehicle_type asc, effective_at desc
+        """, (r, i) -> new Tariff(r.getObject(1, UUID.class), r.getObject(2, UUID.class),
+            r.getString(3), instant(r, 4), r.getLong(5), r.getInt(6), r.getInt(7), r.getLong(8)),
+        lotId);
+    return new TariffList(lotId, code, items);
+  }
+
   @Transactional
   public Tariff addTariff(Actor actor, UUID lot, String vehicle, Instant effective, long rate,
                           int unit, int grace, long cap, String reason) {
     requireAdmin(actor);
     vehicle = vehicle(vehicle);
-    if (lot == null || effective == null || rate < 0 || rate > MAX_RATE || unit < 0
+    if (lot == null) {
+      var lots = jdbc.queryForList("select id from parking_lots where code='MAIN'", UUID.class);
+      if (lots.isEmpty()) throw Problem.missing();
+      lot = lots.getFirst();
+    }
+    if (effective == null) effective = clock.instant();
+    if (rate < 0 || rate > MAX_RATE || unit < 0
         || unit > 1440 || grace < 0 || grace > 1440 || cap < 0 || cap > MAX_RATE)
       throw Problem.bad("Biểu giá không hợp lệ");
     requireReason(reason);

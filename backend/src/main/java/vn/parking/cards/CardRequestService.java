@@ -56,11 +56,16 @@ public class CardRequestService {
   public Map<String, Object> view(CardRequest r) {
     List<String> plates = parsePlates(r.licensePlatesJson);
     boolean activeQr = r.status.equals("PENDING") && clock.instant().isBefore(r.expiresAt);
+    User requester = db.one(User.class, "where e.id=?1", r.userId).orElse(null);
     return Util.map(
         "id",
         r.id,
         "userId",
         r.userId,
+        "username",
+        requester == null ? null : requester.username,
+        "userFullName",
+        requester == null ? null : requester.fullName,
         "packageId",
         r.packageId,
         "packageCode",
@@ -264,6 +269,43 @@ public class CardRequestService {
           completePaidRequest(user, r, actor.id(), "Thanh toán yêu cầu cấp thẻ thành công");
           return view(r);
         });
+  }
+
+  @org.springframework.transaction.annotation.Transactional
+  public boolean applyWebhookPayment(PaymentGateway.VerifiedPayment p) {
+    if (p.orderCode() == null) return false;
+    CardRequest found =
+        db.one(
+                CardRequest.class,
+                "where e.paymentMode=?1 and e.providerOrderCode=?2",
+                p.provider(),
+                p.orderCode())
+            .orElse(null);
+    if (found == null) return false;
+    User user = db.lock(User.class, found.userId);
+    CardRequest r = db.lock(CardRequest.class, found.id);
+    if ("PAID".equals(r.status)) return true;
+    boolean valid =
+        p.success()
+            && p.amount() != null
+            && p.amount().compareTo(r.amountVnd) == 0
+            && "VND".equals(p.currency());
+    if (!valid) {
+      audit.record(
+          null,
+          "CARD_REQUEST_PAYMENT_REVIEW",
+          "CARD_REQUEST",
+          r.id,
+          Util.map("status", r.status),
+          Util.map("status", r.status, "amount", p.amount(), "success", p.success()),
+          "Thông tin thanh toán yêu cầu cấp thẻ cần đối chiếu");
+      return true;
+    }
+    if (r.providerPaymentId == null && p.paymentId() != null) {
+      r.providerPaymentId = p.paymentId();
+    }
+    completePaidRequest(user, r, null, "Xác nhận thanh toán PayOS qua webhook");
+    return true;
   }
 
   private void completePaidRequest(User user, CardRequest r, UUID actorId, String reason) {

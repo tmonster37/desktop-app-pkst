@@ -1,4 +1,4 @@
-import { Activity, ChevronRight, Clock, PanelLeft, Pause, UserRound } from 'lucide-react'
+import { Activity, ChevronRight, Clock, PanelLeft, Pause, Search, UserRound } from 'lucide-react'
 import { Link } from 'react-router'
 import { useAuth } from '../auth/authStore'
 import { Button } from '../components/ui/Controls'
@@ -16,10 +16,12 @@ const shortTime = new Intl.DateTimeFormat('vi-VN', {
 
 export function Header({
   current,
-  layout
+  layout,
+  onOpenCommandPalette
 }: {
   current: string
   layout: LayoutContext
+  onOpenCommandPalette?: () => void
 }): React.JSX.Element {
   const { session, logout } = useAuth()
   const autoRefresh = useMonitoringStore((state) => state.autoRefresh)
@@ -59,6 +61,19 @@ export function Header({
         </nav>
       </div>
       <div className="shell-topbar-actions">
+        {onOpenCommandPalette && (
+          <button
+            type="button"
+            className="cmd-trigger"
+            onClick={onOpenCommandPalette}
+            aria-label="Mở bảng lệnh nhanh (Ctrl+K)"
+            title="Tìm trang, thao tác hoặc xe đang gửi (Ctrl+K)"
+          >
+            <Search size={14} aria-hidden="true" />
+            <span>Tìm nhanh</span>
+            <kbd className="cmd-kbd">Ctrl+K</kbd>
+          </button>
+        )}
         <BackendStatus status={layout.backend.status} announce />
         <button
           type="button"

@@ -64,6 +64,21 @@ const parkingFee = z.object({
   checkoutUrl: z.string().nullable().optional(),
   qrExpiresAt: z.string().nullable().optional()
 })
+const parkingTariffSchema = z.object({
+  id: z.guid(),
+  lotId: z.guid(),
+  vehicleType: z.enum(['CAR', 'MOTORCYCLE']),
+  effectiveAt: z.string(),
+  rateVnd: z.number().int().nonnegative(),
+  unitMinutes: z.number().int().min(0).max(1440),
+  graceMinutes: z.number().int().min(0).max(1440),
+  capVnd: z.number().int().nonnegative()
+})
+const parkingTariffListSchema = z.object({
+  lotId: z.guid(),
+  lotCode: z.string(),
+  items: z.array(parkingTariffSchema)
+})
 
 const resourcePaths = {
   bookings: '/admin/bookings',
@@ -71,6 +86,7 @@ const resourcePaths = {
   bookingAvailability: '/parking/availability',
   parkingReport: '/admin/reports/parking',
   parkingFee: '/admin/parking/fee',
+  parkingTariffs: '/admin/parking/tariffs',
   sessions: '/parking/sessions',
   scans: '/admin/access-events',
   cards: '/cards',
@@ -87,6 +103,7 @@ const resourceSchemas = {
   bookingAvailability: bookingAvailabilitySchema,
   parkingReport: cashReport,
   parkingFee,
+  parkingTariffs: parkingTariffListSchema,
   sessions: backendSchemas.parkingSessions,
   scans: backendSchemas.scanLogs,
   cards: backendSchemas.cards,
@@ -103,6 +120,7 @@ const queryKeys = {
   bookingAvailability: ['lot', 'startAt', 'endAt'],
   parkingReport: ['from', 'to'],
   parkingFee: ['sessionId'],
+  parkingTariffs: ['lot'],
   sessions: ['page', 'size', 'cardId', 'status', 'search', 'from', 'to', 'sort'],
   scans: ['page', 'size', 'uid', 'gate', 'decision', 'from', 'to', 'sort'],
   cards: ['page', 'size', 'ownerId', 'search', 'effectiveStatus', 'sort'],
@@ -217,6 +235,16 @@ const writeSchemas: Record<ManagementAction, z.ZodType> = {
   parkingCash: z.strictObject({ id: identifier, reason: z.string().trim().min(1).max(255) }),
   parkingQr: z.strictObject({ id: identifier }),
   parkingQrReconcile: z.strictObject({ id: identifier }),
+  createParkingTariff: z.strictObject({
+    lotId: identifier.optional(),
+    vehicleType: z.enum(['CAR', 'MOTORCYCLE']),
+    effectiveAt: z.string().min(10).max(64).optional(),
+    rateVnd: z.number().int().min(0).max(1_000_000_000),
+    unitMinutes: z.number().int().min(0).max(1440),
+    graceMinutes: z.number().int().min(0).max(1440),
+    capVnd: z.number().int().min(0).max(1_000_000_000),
+    reason: z.string().trim().min(1).max(255)
+  }),
   createBooking,
   confirmBooking: z.strictObject({ id: identifier }),
   cancelBooking: z.strictObject({ id: identifier }),
@@ -336,6 +364,22 @@ function buildWriteRequest(
       return {
         path: `/admin/parking/sessions/${value.id}/qr/reconcile`,
         method: 'POST', body: {}, responseSchema: parkingFee
+      }
+    case 'createParkingTariff':
+      return {
+        path: '/admin/parking/tariffs',
+        method: 'POST',
+        body: {
+          ...(value.lotId ? { lotId: value.lotId } : {}),
+          vehicleType: value.vehicleType,
+          ...(value.effectiveAt ? { effectiveAt: value.effectiveAt } : {}),
+          rateVnd: value.rateVnd,
+          unitMinutes: value.unitMinutes,
+          graceMinutes: value.graceMinutes,
+          capVnd: value.capVnd,
+          reason: value.reason
+        },
+        responseSchema: parkingTariffSchema
       }
     case 'createBooking':
       return {

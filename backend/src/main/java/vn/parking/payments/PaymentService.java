@@ -12,6 +12,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import vn.parking.audit.AuditService;
 import vn.parking.auth.*;
+import vn.parking.cards.CardRequestService;
 import vn.parking.common.*;
 import vn.parking.model.*;
 import vn.parking.pricing.ParkingBilling;
@@ -27,6 +28,7 @@ public class PaymentService {
   private final String mode;
   private final ApplicationEventPublisher events;
   private final ParkingBilling parkingBilling;
+  private final CardRequestService cardRequestService;
 
   public PaymentService(
       Store db,
@@ -37,6 +39,7 @@ public class PaymentService {
       RateLimiter rates,
       ApplicationEventPublisher events,
       ParkingBilling parkingBilling,
+      CardRequestService cardRequestService,
       @Value("${parking.payment-mode}") String mode) {
     this.db = db;
     this.clock = clock;
@@ -47,6 +50,7 @@ public class PaymentService {
     this.mode = mode;
     this.events = events;
     this.parkingBilling = parkingBilling;
+    this.cardRequestService = cardRequestService;
   }
 
   public record Creation(Map<String, Object> order, boolean fresh) {}
@@ -268,7 +272,7 @@ public class PaymentService {
               Util.json(Util.map("success", p.success(), "paymentId", p.paymentId()));
           if (newReceipt) db.add(receipt);
           if (o == null || card == null) {
-            if (parkingBilling.applyFeePayment(p)) {
+            if (parkingBilling.applyFeePayment(p) || cardRequestService.applyWebhookPayment(p)) {
               receipt.processingStatus = "APPLIED";
               return;
             }

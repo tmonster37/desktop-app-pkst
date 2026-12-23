@@ -92,6 +92,7 @@ export type ManagementResource =
   | 'bookingAvailability'
   | 'parkingReport'
   | 'parkingFee'
+  | 'parkingTariffs'
   | 'myLicensePlates'
   | 'cardRequests'
 export type ManagementQuery = Record<string, string | number | undefined>
@@ -108,6 +109,7 @@ export type ManagementAction =
   | 'parkingCash'
   | 'parkingQr'
   | 'parkingQrReconcile'
+  | 'createParkingTariff'
   | 'createBooking'
   | 'confirmBooking'
   | 'cancelBooking'
