@@ -695,6 +695,41 @@ export async function startMockBackend(): Promise<MockServerController> {
       return
     }
 
+    if (req.method === 'GET' && path === '/api/v1/admin/parking/tariffs') {
+      if (currentUser.role !== 'ADMIN') {
+        sendJson(res, 403, { code: 'FORBIDDEN', message: 'Admin only' })
+        return
+      }
+      const lotId = 'b0000000-0000-0000-0000-000000000001'
+      sendJson(res, 200, {
+        lotId,
+        lotCode: 'MAIN',
+        items: [
+          {
+            id: 'b0000000-0000-0000-0000-000000000011',
+            lotId,
+            vehicleType: 'CAR',
+            effectiveAt: NOW,
+            rateVnd: 10_000,
+            unitMinutes: 60,
+            graceMinutes: 15,
+            capVnd: 100_000
+          },
+          {
+            id: 'b0000000-0000-0000-0000-000000000012',
+            lotId,
+            vehicleType: 'MOTORCYCLE',
+            effectiveAt: NOW,
+            rateVnd: 5_000,
+            unitMinutes: 60,
+            graceMinutes: 15,
+            capVnd: 30_000
+          }
+        ]
+      })
+      return
+    }
+
     if (req.method === 'GET' && path === '/api/v1/admin/reports/parking') {
       sendJson(res, 200, {
         days: [{ date: NOW.slice(0, 10), entries: 1, exits: 0, cashRevenueVnd: '0' }]

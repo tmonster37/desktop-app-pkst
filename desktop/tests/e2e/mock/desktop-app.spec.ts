@@ -502,7 +502,7 @@ test.describe('MAIN Smart Parking Desktop — Mock E2E Suite', () => {
     await expect(page.getByRole('button', { name: /Xuất CSV/i })).toBeEnabled()
     await page.getByRole('link', { name: 'Báo cáo', exact: true }).first().click()
     await expect(page.getByRole('tab', { name: /Báo cáo vận hành/i })).toBeVisible()
-    await expect(page.getByRole('tab', { name: /Tiền mặt & Thu phí/i })).toBeVisible()
+    await expect(page.getByRole('tab', { name: /Thu phí & Biểu giá/i })).toBeVisible()
     await expect(page.getByText('Số liệu nguồn trong kỳ')).toBeVisible()
     await page.getByRole('link', { name: 'Nhật ký hệ thống', exact: true }).first().click()
     await expect(page.getByRole('button', { name: /Xuất CSV/i })).toBeEnabled()
