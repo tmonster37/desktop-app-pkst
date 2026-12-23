@@ -6,7 +6,9 @@ Day 12 đã hoàn tất nghiệm thu tích hợp trên nhánh `feature/desktop-d
 
 ## Chạy ứng dụng và kiểm tra kết nối
 
-Từ thư mục gốc, chạy `docker compose up --build -d` (hoặc `.\scripts\start-local.ps1` ở môi trường local). Theo [nginx.conf](../../infra/nginx.conf) và [compose.yaml](../../compose.yaml), cổng `8080` của Spring Boot là nội bộ; Nginx Proxy mở cổng `3000` trên máy host cho cả Website (`/`) và API (`/api/`), còn cổng `8088` chỉ dành cho payOS webhook. Vì vậy Desktop kết nối tới `http://localhost:3000` (hoặc `http://127.0.0.1:3000`). Nếu tự chạy Spring Boot độc lập không qua gateway, dùng cổng mà Spring Boot lắng nghe (mặc định `8080`).
+Khi mở bình thường, Desktop tự dùng `https://main-parking-api.onrender.com`. Màn hình đăng nhập hiển thị kết nối. **Cài đặt → Kết nối backend → Kiểm tra kết nối** hiển thị URL, timeout, lần kiểm tra, mã HTTP và thời gian phản hồi.
+
+Để phát triển hoặc chạy kiểm thử với backend cục bộ, khởi động Compose từ thư mục gốc bằng `docker compose up --build -d` hoặc dùng script chạy local. Gateway Compose nhận yêu cầu Web và API ở cổng `3000`. Xem [nginx.conf](../../infra/nginx.conf) và [compose.yaml](../../compose.yaml).
 
 ```powershell
 cd desktop
@@ -15,10 +17,10 @@ $env:PARKING_API_BASE_URL = 'http://127.0.0.1:3000'
 npm.cmd run dev
 ```
 
-Chỉ chạy `npm.cmd ci` khi cần cài dependency và đã dừng phiên dev đang mở. Vào **Cài đặt → Kết nối backend → Kiểm tra kết nối** để xem URL, timeout, lần kiểm tra, mã HTTP và thời gian phản hồi. Không cấu hình URL thì ứng dụng hiển thị **Chưa cấu hình**.
+Chỉ chạy `npm.cmd ci` khi cần cài dependency và đã dừng phiên dev đang mở.
 
-- **Runtime** đọc `PARKING_API_BASE_URL` và `PARKING_API_TIMEOUT` từ môi trường Electron Main lúc mở ứng dụng. Đổi cấu hình cần khởi động lại. Settings chỉ hiển thị cấu hình.
-- **Build-time** đọc `MAIN_VITE_API_BASE_URL` và `MAIN_VITE_API_TIMEOUT` khi Electron Vite đọc `desktop/.env`. Sao chép mẫu [.env.example](../.env.example) nếu cần. Runtime có ưu tiên cao hơn. Timeout mặc định 10.000 ms và nhận 250–30.000 ms.
+- **Lệnh khởi chạy dành cho phát triển và kiểm thử** có thể cung cấp `PARKING_API_BASE_URL` và `PARKING_API_TIMEOUT` cho Electron Main. Khởi động lại để áp dụng. Desktop bỏ qua tệp cấu hình máy chủ do màn hình đăng nhập cũ lưu.
+- **Chế độ dev** cũng đọc `MAIN_VITE_API_BASE_URL` và `MAIN_VITE_API_TIMEOUT` từ môi trường Electron Vite nếu lệnh khởi chạy chưa đặt giá trị. Xem mẫu [.env.example](../.env.example). Timeout mặc định 10.000 ms và nhận 250–30.000 ms.
 - Địa chỉ chỉ nhận origin HTTP(S) và bỏ dấu slash cuối. HTTPS hỗ trợ máy chủ LAN hoặc production có chứng chỉ hợp lệ. HTTP hỗ trợ loopback và thêm IP riêng IPv4 trong `npm run dev`. Cấu hình mật khẩu, token hoặc device key ở đây sẽ bị từ chối nếu nằm trong URL. Giữ secrets ngoài các biến Vite và build.
 
 ## Probe và trạng thái

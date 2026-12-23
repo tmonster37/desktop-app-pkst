@@ -31,7 +31,7 @@ Sau khi build, chạy `npm.cmd exec -- electron scripts/smoke.mjs` để kiểm 
 
 ## Kết nối Spring Boot
 
-Dùng `PARKING_API_BASE_URL=http://127.0.0.1:3000` khi chạy qua Compose. Màn hình đăng nhập hiển thị kết nối và cho kiểm tra lại. Sau khi đăng nhập, **Cài đặt → Kết nối backend** có thêm thông tin chẩn đoán. Xem [đăng nhập](docs/AUTHENTICATION.md) và [cấu hình API](docs/API_INTEGRATION.md).
+Desktop tự kết nối `https://main-parking-api.onrender.com` khi mở bình thường. Màn hình đăng nhập hiển thị trạng thái và có nút **Kiểm tra lại**. Sau khi đăng nhập, **Cài đặt → Kết nối backend** có thêm thông tin chẩn đoán. Khi phát triển hoặc kiểm thử với Compose, có thể đặt `PARKING_API_BASE_URL=http://127.0.0.1:3000` trong lệnh khởi chạy. Xem [đăng nhập](docs/AUTHENTICATION.md) và [cấu hình API](docs/API_INTEGRATION.md).
 
 ## Hệ thống Web hiện tại
 

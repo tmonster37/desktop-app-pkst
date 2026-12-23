@@ -45,9 +45,6 @@ export function BackendConnectionCard({
         </div>
       </dl>
       <div className="shell-settings-row">
-        {config?.state !== 'configured' && (
-          <p>Đặt địa chỉ API bằng biến PARKING_API_BASE_URL rồi mở lại ứng dụng.</p>
-        )}
         <Button
           variant="outline"
           disabled={config?.state !== 'configured'}

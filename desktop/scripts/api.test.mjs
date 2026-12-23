@@ -19,7 +19,7 @@ registerHooks({
   }
 })
 const { createHttpClient } = await import('../src/main/api/client.ts')
-const { readApiConfig } = await import('../src/main/api/config.ts')
+const { defaultApiOrigin, readApiConfig } = await import('../src/main/api/config.ts')
 const { backendSchemas } = await import('../src/shared/apiContracts.ts')
 const { createBackend } = await import('../src/main/api/backend.ts')
 const { createLogin } = await import('../src/main/api/login.ts')
@@ -99,6 +99,11 @@ test('audit contract removes raw before and after JSON before renderer use', () 
   assert.doesNotMatch(JSON.stringify(result), /secret/)
 })
 test('config normalizes origins and rejects unsafe input', () => {
+  assert.deepEqual(readApiConfig(defaultApiOrigin, '', false), {
+    state: 'configured',
+    baseUrl: 'https://main-parking-api.onrender.com',
+    timeoutMs: 10_000
+  })
   assert.deepEqual(readApiConfig(origin + '/', '1000', false), {
     state: 'configured',
     baseUrl: origin,
@@ -384,30 +389,5 @@ test('mutation outcomes distinguish lost confirmation from a definitive conflict
   }
   for (const kind of ['conflict', 'forbidden', 'unauthorized']) {
     assert.equal(unconfirmedWriteMessage(new ApiRequestError({ kind })), undefined)
-  }
-})
-
-test('saved connection settings are validated and runtime overrides take precedence', async () => {
-  const { readServerSettings, writeServerSettings } = await import('../src/main/api/serverSettings.ts')
-  const { existsSync, mkdtempSync, readFileSync, unlinkSync, rmdirSync } = await import('node:fs')
-  const { tmpdir } = await import('node:os')
-  const { join } = await import('node:path')
-  const dir = mkdtempSync(join(tmpdir(), 'parking-config-'))
-  const file = join(dir, 'server.json')
-  try {
-    assert.equal(writeServerSettings(file, 'https://parking.example/', '5000'), true)
-    assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), {
-      url: 'https://parking.example', timeoutMs: 5000
-    })
-    assert.equal(writeServerSettings(file, 'http://remote.example', '5000'), false)
-    assert.equal(writeServerSettings(file, 'https://user:pass@remote.example', '5000'), false)
-    assert.equal(readServerSettings(file, {}, false).baseUrl, 'https://parking.example')
-    assert.equal(readServerSettings(file, { url: 'http://127.0.0.1:3030' }, false).baseUrl, 'http://127.0.0.1:3030')
-    assert.equal(readServerSettings(file, { url: 'file:///tmp' }, false).state, 'invalid')
-    assert.equal(writeServerSettings(file, '', ''), true)
-    assert.equal(readServerSettings(file, {}, false).state, 'missing')
-  } finally {
-    if (existsSync(file)) unlinkSync(file)
-    rmdirSync(dir)
   }
 })

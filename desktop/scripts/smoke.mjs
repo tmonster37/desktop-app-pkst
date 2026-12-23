@@ -2,11 +2,12 @@ import assert from 'node:assert/strict'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { setTimeout as delay } from 'node:timers/promises'
 import { app, BrowserWindow } from 'electron'
+import { waitFor } from './fixtures/login.mjs'
 
 app.setPath('userData', mkdtempSync(join(tmpdir(), 'main-parking-smoke-')))
-process.env.PARKING_API_BASE_URL = ''
+delete process.env.PARKING_API_BASE_URL
+delete process.env.PARKING_API_TIMEOUT
 
 let phase = 'window startup'
 const timeout = setTimeout(() => {
@@ -24,11 +25,11 @@ app.once('browser-window-created', (_, window) => {
       assert.equal(preferences.contextIsolation, true)
       assert.equal(preferences.nodeIntegration, false)
       assert.deepEqual(window.getMinimumSize(), [1024, 700])
-      assert.equal(window.isVisible(), true)
       assert.equal(window.getTitle(), 'MAIN Smart Parking')
-      for (let attempt = 0; attempt < 40 && !contents.getURL().endsWith('#/login'); attempt++) {
-        await delay(50)
-      }
+      const run = contents.executeJavaScript.bind(contents)
+      await waitFor(run, "Boolean(document.querySelector('.landing-cta-primary'))", true)
+      await run("document.querySelector('.landing-cta-primary').click()")
+      await waitFor(run, "document.querySelector('h1')?.textContent", 'Đăng nhập')
       const originalUrl = contents.getURL()
       assert.equal(new URL(originalUrl).hash, '#/login')
       const entryUrl = originalUrl.split('#')[0]
@@ -50,36 +51,24 @@ app.once('browser-window-created', (_, window) => {
         }))()
       `)
       assert.equal(state.heading, 'Đăng nhập')
-      assert.deepEqual(state.bridge.sort(), ['backend', 'getAppVersion'])
-      assert.deepEqual(state.backendBridge.sort(), ['cancel', 'getConfig', 'login', 'read'])
+      assert.deepEqual(state.bridge.sort(), ['backend', 'getAppVersion', 'native'])
+      assert.deepEqual(state.backendBridge.sort(), [
+        'cancel', 'getConfig', 'getOrder', 'login', 'logout', 'managementRead', 'managementWrite',
+        'onRealtime', 'read', 'register', 'restore'
+      ])
       assert.equal(state.rawElectron, 'undefined')
       assert.equal(state.nodeRequire, 'undefined')
       assert.equal(state.version, app.getVersion())
       assert.equal(state.popupDenied, true)
       assert.equal(BrowserWindow.getAllWindows().length, 1)
 
-      phase = 'unconfigured login'
-      for (let i = 0; i < 40; i++) {
-        if (
-          await contents.executeJavaScript(
-            "document.querySelector('.auth-connection code')?.textContent === 'PARKING_API_BASE_URL'"
-          )
-        )
-          break
-        await delay(50)
-      }
-      assert.equal(
-        await contents.executeJavaScript(
-          "document.querySelector('.auth-connection code')?.textContent"
-        ),
-        'PARKING_API_BASE_URL'
+      phase = 'default backend'
+      await waitFor(
+        run,
+        "document.querySelector('.auth-server-address')?.textContent",
+        'https://main-parking-api.onrender.com'
       )
-      assert.equal(
-        await contents.executeJavaScript(
-          "document.querySelector('form button[type=submit]').disabled"
-        ),
-        true
-      )
+      assert.equal(await run("Boolean(document.querySelector('.auth-connection details'))"), false)
 
       phase = 'navigation'
       const deniedNavigation = new Promise((resolve) => {

@@ -1,38 +1,37 @@
-import { _electron as electron, expect, test, type ElectronApplication } from '@playwright/test'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { _electron as electron, expect, test } from '@playwright/test'
 
 const executablePath = process.env.PARKING_TEST_PACKAGED_EXE
-const backend = process.env.PARKING_TEST_BACKEND_URL
-const username = process.env.PARKING_TEST_ADMIN_USER
-const password = process.env.PARKING_TEST_ADMIN_PASS
 
-test('packaged login uses a saved server after starting a new process', async () => {
-  test.skip(!executablePath || !backend || !username || !password, 'Packaged executable and isolated backend required')
+test('packaged login uses Render with a legacy server settings file', async () => {
+  test.skip(!executablePath, 'Packaged executable required')
   const env = { ...process.env }
   delete env.PARKING_API_BASE_URL
   delete env.PARKING_API_TIMEOUT
   delete env.ELECTRON_RUN_AS_NODE
-  const profile = test.info().outputPath('server-editor-profile')
-  const launch = (): Promise<ElectronApplication> =>
-    electron.launch({ executablePath, args: [`--user-data-dir=${profile}`], env })
-  let app = await launch()
+  const profile = test.info().outputPath('legacy-server-profile')
+  await mkdir(profile, { recursive: true })
+  await writeFile(
+    join(profile, 'server-settings.json'),
+    JSON.stringify({ url: 'http://127.0.0.1:3000', timeoutMs: 5000 })
+  )
+  const app = await electron.launch({ executablePath, args: [`--user-data-dir=${profile}`], env })
   try {
-    const first = await app.firstWindow()
-    await first.getByText('Cấu hình máy chủ', { exact: true }).click()
-    const address = first.getByLabel('URL máy chủ')
-    await address.fill('http://remote.example')
-    await first.getByRole('button', { name: 'Lưu và thoát' }).click()
-    await expect(first.getByText(/Không lưu được/)).toBeVisible()
-    await address.fill(backend!)
-    const closed = app.waitForEvent('close')
-    await first.getByRole('button', { name: 'Lưu và thoát' }).click()
-    await closed
-    app = await launch()
-    const reopened = await app.firstWindow()
-    await expect(reopened.getByText(backend!, { exact: true })).toBeVisible()
-    await reopened.getByLabel(/Tên đăng nhập/i).fill(username!)
-    await reopened.getByLabel(/^Mật khẩu/i).fill(password!)
-    await reopened.getByRole('button', { name: 'Đăng nhập' }).click()
-    await expect(reopened.getByRole('heading', { name: 'Tổng quan' })).toBeVisible()
+    const page = await app.firstWindow()
+    await page.locator('.landing-cta-primary').click()
+    await expect(page.getByRole('heading', { name: 'Đăng nhập' })).toBeVisible()
+    await expect(page.getByText('https://main-parking-api.onrender.com', { exact: true })).toBeVisible()
+    await expect(page.getByLabel('URL máy chủ')).toHaveCount(0)
+    await expect(page.getByText('Cấu hình máy chủ', { exact: true })).toHaveCount(0)
+    expect(await page.evaluate(() => window.parkingDesktop.backend.getConfig())).toEqual({
+      state: 'configured',
+      baseUrl: 'https://main-parking-api.onrender.com',
+      timeoutMs: 10_000
+    })
+    await page.getByLabel('Tên đăng nhập').fill('demo-user')
+    await page.getByLabel(/^Mật khẩu/).fill('test-password')
+    await expect(page.getByRole('button', { name: 'Đăng nhập' })).toBeEnabled()
   } finally {
     await app.close()
   }

@@ -24,7 +24,7 @@ Web gọi REST cùng origin qua Nginx hoặc qua Next rewrite và dùng credenti
 
 Mật khẩu chỉ ở trường nhập và đường đi tới Main trong lúc gửi. Cookie HttpOnly và CSRF ở Main và không được sao chép vào Renderer, storage hoặc log. Main từ chối redirect của HTTP client. Electron giữ sandbox, context isolation, Node integration tắt và chính sách TLS mặc định. Hai DTO Spring dùng cho login và CSRF che dữ liệu khi Spring MVC ghi DEBUG, đồng thời giữ nguyên hợp đồng JSON.
 
-Login hiển thị thông báo riêng cho sai thông tin, phiên/CSRF, 403, giới hạn thử, timeout, lỗi mạng, 5xx và response không hợp lệ. Banner backend dùng probe Day 05 và có nút kiểm tra thủ công. Khi chưa cấu hình, đặt `PARKING_API_BASE_URL` rồi khởi động lại. HTTP LAN có thể dùng để chẩn đoán trong dev theo Day 05, còn đăng nhập từ xa yêu cầu HTTPS.
+Login hiển thị thông báo riêng cho sai thông tin, phiên/CSRF, 403, giới hạn thử, timeout, lỗi mạng, 5xx và response không hợp lệ. Desktop dùng API Render khi mở bình thường và có nút kiểm tra kết nối thủ công. Khi chạy thử với backend riêng, truyền địa chỉ qua [cấu hình khởi chạy](API_INTEGRATION.md#chạy-ứng-dụng-và-kiểm-tra-kết-nối). Đăng nhập từ xa yêu cầu HTTPS.
 
 ## Kiểm thử và Day 07
 

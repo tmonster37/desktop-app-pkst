@@ -244,20 +244,7 @@
   flex-wrap: wrap;
 }
 
-.auth-connection details summary {
-  cursor: pointer;
-  color: var(--primary-ink);
-  font-weight: var(--weight-medium);
-  user-select: none;
-}
-
-.auth-connection details .auth-form {
-  margin-top: var(--space-3);
-  gap: var(--space-3);
-}
-
-.auth-server-address,
-.auth-connection code {
+.auth-server-address {
   overflow-wrap: anywhere;
   font-family: var(--font-mono);
 }
