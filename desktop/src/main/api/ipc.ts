@@ -1,4 +1,4 @@
-import { app, session, type IpcMainEvent, type IpcMainInvokeEvent, type WebContents } from 'electron'
+import { session, type IpcMainEvent, type IpcMainInvokeEvent, type WebContents } from 'electron'
 import { z } from 'zod'
 import {
   backendSchemas,
@@ -25,8 +25,7 @@ import {
 } from '../../shared/apiTypes'
 import { createBackend } from './backend'
 import { createHttpClient } from './client'
-import { join } from 'node:path'
-import { readServerSettings, writeServerSettings } from './serverSettings'
+import { defaultApiOrigin, readApiConfig } from './config'
 import { createLogin } from './login'
 import { connectParkingRealtime } from './realtime'
 
@@ -497,13 +496,15 @@ export function attachBackendIpc(
   contents: WebContents,
   assertTrustedSender: (event: IpcMainEvent | IpcMainInvokeEvent) => void
 ): void {
-  const settingsPath = join(app.getPath('userData'), 'server-settings.json')
-  const config = readServerSettings(settingsPath, {
-    url: process.env.PARKING_API_BASE_URL ??
-      (import.meta.env.DEV ? import.meta.env.MAIN_VITE_API_BASE_URL : undefined),
-    timeout: process.env.PARKING_API_TIMEOUT ??
-      (import.meta.env.DEV ? import.meta.env.MAIN_VITE_API_TIMEOUT : undefined)
-  }, import.meta.env.DEV)
+  const config = readApiConfig(
+    process.env.PARKING_API_BASE_URL?.trim() ||
+      (import.meta.env.DEV && import.meta.env.MAIN_VITE_API_BASE_URL?.trim()) ||
+      defaultApiOrigin,
+    process.env.PARKING_API_TIMEOUT ??
+      (import.meta.env.DEV ? import.meta.env.MAIN_VITE_API_TIMEOUT : undefined) ??
+      '',
+    import.meta.env.DEV
+  )
   const backendSession = session.fromPartition('parking-api')
   const probeSession = session.fromPartition('parking-probe')
   const send = createHttpClient(config, (input, init) => backendSession.fetch(input, init))
@@ -549,27 +550,6 @@ export function attachBackendIpc(
     assertTrustedSender(event)
     if (args.length !== 0) throw new Error('Unexpected arguments')
     return config
-  })
-
-  contents.ipc.handle('backend:save-server-config', async (event, ...args: unknown[]) => {
-    assertTrustedSender(event)
-    const [url, timeout] = args
-    if (args.length !== 2 || typeof url !== 'string' || url.length > 2048 ||
-        typeof timeout !== 'string' || timeout.length > 6 || config.managedByEnvironment ||
-        authenticated || loginPending || logoutPending) return false
-    try {
-      if (!writeServerSettings(settingsPath, url, timeout)) return false
-      logoutPending = true
-      resetAuthentication()
-      await Promise.allSettled([
-        backendSession.clearStorageData({ storages: ['cookies'] }),
-        probeSession.clearStorageData({ storages: ['cookies'] })
-      ])
-      setTimeout(() => app.quit(), 300)
-      return true
-    } catch {
-      return false
-    }
   })
 
   contents.ipc.handle('backend:read', async (event, ...args: unknown[]) => {

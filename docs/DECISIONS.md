@@ -1,5 +1,9 @@
 # Quyết định kỹ thuật
 
+## Địa chỉ API của Desktop
+
+Electron Main dùng origin Render `https://main-parking-api.onrender.com` mặc định để người dùng mở ứng dụng và đăng nhập trực tiếp. Tệp `server-settings.json` từ bản cũ được bỏ qua. Các lệnh chạy local và kiểm thử vẫn có thể chọn backend thông qua biến môi trường lúc khởi chạy. [Cấu hình API Desktop](../desktop/docs/API_INTEGRATION.md)
+
 ## Triển khai demo Render và Neon
 
 Blueprint dùng hai Web Service Free cho Next.js và Spring Boot. Neon giữ dữ liệu PostgreSQL qua các lần redeploy vì dịch vụ Render Free dùng hệ thống tệp tạm thời. Web giữ các yêu cầu `/api/*` cùng origin qua Next.js rewrite; webhook payOS đi trực tiếp vào Spring Boot. [Cấu hình và cách kiểm tra](RENDER_DEPLOY.md).

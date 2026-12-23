@@ -1,6 +1,8 @@
 import { isLoopback } from '../../shared/authContract'
 import type { ApiConfig } from '../../shared/apiTypes'
 
+export const defaultApiOrigin = 'https://main-parking-api.onrender.com'
+
 const defaultTimeout = 10_000
 
 export function readApiConfig(rawUrl: string, rawTimeout: string, dev: boolean): ApiConfig {

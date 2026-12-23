@@ -1,7 +1,17 @@
-# MAIN Smart Parking 1.0.0 — Ứng viên Windows nội bộ
+# MAIN Smart Parking Desktop 1.0.1
 
-Ứng viên dành cho kiểm thử Windows x64 với Backend MAIN Smart Parking. Desktop hỗ trợ cấu hình server khi chưa đăng nhập, lưu origin/timeout vào AppData và khởi tạo kết nối mới khi mở lại. Windows packaging gồm NSIS và Portable nếu lệnh build thành công. Dùng HTTPS/WSS cho máy chủ từ xa.
+## Thay đổi
 
-Cần kiểm trạng thái Authenticode và SHA-256 theo artifact thực tế. Không phân phối rộng khi chưa xử lý audit build, quyền phân phối, ký số và ca Windows sạch. Hỗ trợ bãi cố định ở baseline, một phần realtime occupancy qua WebSocket với REST fallback; không thay hệ thống điều khiển barrier.
+- Desktop tự kết nối `https://main-parking-api.onrender.com` khi mở bình thường.
+- Màn hình đăng nhập bỏ ô nhập URL. Ứng dụng bỏ qua cấu hình máy chủ do phiên bản cũ lưu.
+- Các lệnh phát triển và kiểm thử vẫn có thể truyền địa chỉ backend riêng khi khởi chạy.
 
-[Hướng dẫn](../docs/user-guide/desktop-user-manual.md) · [Kết quả Day 20](../docs/day-20/14-test-results.md)
+## Tệp Windows x64
+
+- **Setup** dành cho cài đặt hoặc cập nhật ứng dụng.
+- **Portable** chạy trực tiếp.
+- **SHA256SUMS.txt** chứa checksum của hai tệp EXE. **BUILD-INFO.json** ghi phiên bản, commit và kết quả kiểm tra chữ ký của artifact.
+
+Đây là pre-release. Hai tệp EXE chưa ký chữ ký Authenticode. `npm audit` toàn bộ vẫn báo cảnh báo mức cao trong các phụ thuộc của công cụ đóng gói. Chưa kiểm thử cài mới, nâng cấp và gỡ cài đặt trên máy Windows sạch.
+
+[Cấu hình API và cách kiểm tra kết nối](docs/API_INTEGRATION.md)
