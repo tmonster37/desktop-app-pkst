@@ -1,15 +1,28 @@
 import { BookingConsole } from './CloseoutPanels'
 import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { CalendarCheck, Camera, Download, Plus, RefreshCw, RotateCcw, Volume2, VolumeX } from 'lucide-react'
+import {
+  CalendarCheck,
+  Camera,
+  CreditCard,
+  Download,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  Volume2,
+  VolumeX
+} from 'lucide-react'
 import { useSearchParams } from 'react-router'
 import { useAuth } from '../auth/authStore'
 import {
   ApiRequestError,
+  managementRead,
   managementWrite,
   transactionService,
   unconfirmedWriteMessage
 } from '../api/services'
+import { CardRequestModal } from '../components/CardRequestModal'
+import { MyLicensePlatesPanel } from '../components/MyLicensePlatesPanel'
 import { OrderPaymentPanel, type RenewalOrder } from '../components/OrderPaymentPanel'
 import { CameraPreviewPanel } from '../components/CameraPreviewPanel'
 import {
@@ -24,7 +37,13 @@ import { useMonitoringStore } from '../stores/monitoringStore'
 import { useNativeStore } from '../stores/nativeStore'
 import { exportRowsToCsv } from '../utils/exportCsv'
 import type { ManagementQuery } from '../../../shared/apiTypes'
-import type { BackendData } from '../../../shared/apiContracts'
+import type {
+  BackendData,
+  CardRequestItem,
+  CardRequestList,
+  LicensePlateList
+} from '../../../shared/apiContracts'
+import { isLicensePlate, normalizeLicensePlate } from '../../../shared/authContract'
 import { Button, Input, Select } from '../components/ui/Controls'
 import { Badge, EmptyState } from '../components/ui/Display'
 import { DataTable } from '../components/ui/DataTable'
@@ -743,6 +762,8 @@ export function RfidPage(): React.JSX.Element {
   const [filter, setFilter] = useState('')
   const [selected, setSelected] = useState<ParkingCard | null>(null)
   const [create, setCreate] = useState(false)
+  const [requestOpen, setRequestOpen] = useState(false)
+  const [activeRequest, setActiveRequest] = useState<CardRequestItem | null>(null)
   const [uid, setUid] = useState('')
   const [ownerId, setOwnerId] = useState('')
   const [reason, setReason] = useState('')
@@ -770,6 +791,21 @@ export function RfidPage(): React.JSX.Element {
     queryFn: ({ signal }) => transactionService.packages(signal),
     retry: false
   })
+  const cardRequests = useQuery({
+    queryKey: ['management', 'cardRequests'],
+    queryFn: ({ signal }) => managementRead<CardRequestList>('cardRequests', {}, signal),
+    enabled: !admin,
+    retry: false
+  })
+  const myPlatesSummary = useQuery({
+    queryKey: ['management', 'myLicensePlates', ''],
+    queryFn: ({ signal }) => managementRead<LicensePlateList>('myLicensePlates', {}, signal),
+    enabled: !admin,
+    retry: false
+  })
+  const existingPlates =
+    myPlatesSummary.data?.items.map((p) => p.plateNumber) ??
+    (session.status === 'authenticated' ? session.user.licensePlates : [])
 
   function selectCard(card: ParkingCard, focusRenew = false): void {
     if (selected?.id !== card.id) {
@@ -916,9 +952,20 @@ export function RfidPage(): React.JSX.Element {
             >
               Làm mới
             </Button>
-            {admin && (
+            {admin ? (
               <Button size="sm" icon={<Plus size={15} />} onClick={() => setCreate(true)}>
                 Gán thẻ mới
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                icon={<CreditCard size={15} />}
+                onClick={() => {
+                  setActiveRequest(null)
+                  setRequestOpen(true)
+                }}
+              >
+                Yêu cầu cấp thẻ
               </Button>
             )}
           </div>
@@ -1163,6 +1210,89 @@ export function RfidPage(): React.JSX.Element {
         </DetailPane>
       </div>
 
+      {!admin && (
+        <>
+          <MyLicensePlatesPanel onNotify={(msg) => feedback.setMessage(msg)} />
+          {(cardRequests.data?.items.length ?? 0) > 0 && (
+            <section className="ws-panel" aria-label="Lịch sử yêu cầu cấp thẻ">
+              <h2 style={{ margin: '0 0 12px', fontSize: '1rem' }}>Lịch sử yêu cầu cấp thẻ</h2>
+              <DataTable
+                caption="Lịch sử yêu cầu cấp thẻ"
+                state={{ kind: 'ready' }}
+                rows={cardRequests.data?.items ?? []}
+                rowKey={(r) => r.id}
+                empty={<EmptyState title="Chưa có yêu cầu cấp thẻ" />}
+                columns={[
+                  {
+                    id: 'plates',
+                    header: 'Biển số xe',
+                    cell: (r) => <span className="ws-mono">{r.licensePlates.join(', ')}</span>
+                  },
+                  { id: 'pkg', header: 'Gói', cell: (r) => r.packageCode },
+                  {
+                    id: 'amount',
+                    header: 'Số tiền',
+                    cell: (r) => (
+                      <span className="ws-mono">
+                        {new Intl.NumberFormat('vi-VN').format(r.amountVnd)} {r.currency}
+                      </span>
+                    )
+                  },
+                  {
+                    id: 'status',
+                    header: 'Trạng thái',
+                    cell: (r) => (
+                      <Badge
+                        tone={
+                          r.status === 'PAID'
+                            ? 'success'
+                            : r.status === 'PENDING'
+                              ? 'warning'
+                              : 'danger'
+                        }
+                      >
+                        {r.status}
+                      </Badge>
+                    )
+                  },
+                  { id: 'created', header: 'Ngày tạo', cell: (r) => date(r.createdAt) },
+                  {
+                    id: 'action',
+                    header: '',
+                    cell: (r) =>
+                      r.status === 'PENDING' ? (
+                        <Button
+                          size="sm"
+                          onClick={() => {
+                            setActiveRequest(r)
+                            setRequestOpen(true)
+                          }}
+                        >
+                          Thanh toán tiếp
+                        </Button>
+                      ) : null
+                  }
+                ]}
+              />
+            </section>
+          )}
+        </>
+      )}
+
+      {requestOpen && (
+        <CardRequestModal
+          open
+          packages={packages.data ?? []}
+          existingPlates={existingPlates}
+          initialRequest={activeRequest}
+          onClose={() => {
+            setRequestOpen(false)
+            setActiveRequest(null)
+          }}
+          onNotify={(msg) => feedback.setMessage(msg)}
+        />
+      )}
+
       {create && (
         <Modal
           open
@@ -1209,9 +1339,21 @@ export function RfidPage(): React.JSX.Element {
   )
 }
 
+function parsePlatesText(raw: string): string[] {
+  return Array.from(
+    new Set(
+      raw
+        .split(/[\n,;]+/)
+        .map(normalizeLicensePlate)
+        .filter(Boolean)
+    )
+  )
+}
+
 export function UsersPage(): React.JSX.Element {
   const [page, setPage] = useState(0)
   const [search, setSearch] = useState('')
+  const [licensePlateSearch, setLicensePlateSearch] = useState('')
   const [status, setStatus] = useState('')
   const [selected, setSelected] = useState<User | null>(null)
   const [pendingSwitch, setPendingSwitch] = useState<User | 'close' | null>(null)
@@ -1220,29 +1362,36 @@ export function UsersPage(): React.JSX.Element {
   const [password, setPassword] = useState('')
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
+  const [platesText, setPlatesText] = useState('')
   const [editStatus, setEditStatus] = useState<'ACTIVE' | 'DISABLED'>('ACTIVE')
   const [saveError, setSaveError] = useState('')
   const [busy, setBusy] = useState(false)
   const feedback = useFeedback()
   const client = useQueryClient()
-  const hasFilters = Boolean(search || status)
+  const hasFilters = Boolean(search || licensePlateSearch || status)
 
+  const parsedPlates = parsePlatesText(platesText)
+  const invalidPlates = parsedPlates.some((plate) => !isLicensePlate(plate))
   const validUsername = /^[a-z0-9._-]{3,50}$/i.test(username.trim())
   const passwordBytes = new TextEncoder().encode(password).length
   const validPassword = passwordBytes >= 10 && passwordBytes <= 72
-  const validProfile = name.trim().length > 0 && name.length <= 100 && phone.length <= 20
+  const validProfile =
+    name.trim().length > 0 && name.length <= 100 && phone.length <= 20 && !invalidPlates
 
+  const selectedPlatesJoined = (selected?.licensePlates ?? []).join(', ')
   const isDirty = Boolean(
     selected &&
       (name !== selected.fullName ||
         phone !== (selected.phone ?? '') ||
-        editStatus !== selected.status)
+        editStatus !== selected.status ||
+        platesText !== selectedPlatesJoined)
   )
 
   const users = useManagementPage<User>('users', {
     page,
     size: 20,
     ...(search ? { search } : {}),
+    ...(licensePlateSearch.trim() ? { licensePlate: licensePlateSearch.trim() } : {}),
     ...(status ? { status } : {})
   })
 
@@ -1250,6 +1399,7 @@ export function UsersPage(): React.JSX.Element {
     setSelected(user)
     setName(user.fullName)
     setPhone(user.phone ?? '')
+    setPlatesText((user.licensePlates ?? []).join(', '))
     setEditStatus(user.status)
     setSaveError('')
     setPendingSwitch(null)
@@ -1294,11 +1444,13 @@ export function UsersPage(): React.JSX.Element {
           username: username.trim(),
           initialPassword: password,
           fullName: name.trim(),
-          phone: phone.trim() || null
+          phone: phone.trim() || null,
+          ...(parsedPlates.length > 0 ? { licensePlates: parsedPlates } : {})
         })
         await client.invalidateQueries({ queryKey: ['management', 'users'] })
         setCreating(false)
         setPassword('')
+        setPlatesText('')
         feedback.setMessage('Đã tạo tài khoản người dùng mới.')
       } else if (selected) {
         const savedId = selected.id
@@ -1306,7 +1458,8 @@ export function UsersPage(): React.JSX.Element {
           id: savedId,
           fullName: name.trim(),
           phone: phone.trim() || null,
-          status: editStatus
+          status: editStatus,
+          ...(platesText !== selectedPlatesJoined ? { licensePlates: parsedPlates } : {})
         })
         await client.invalidateQueries({ queryKey: ['management', 'users'] })
         applySelection(updated)
@@ -1331,8 +1484,16 @@ export function UsersPage(): React.JSX.Element {
     if (!users.data?.items.length) return
     const result = await exportRowsToCsv(
       `nguoi-dung-trang-${page + 1}.csv`,
-      ['ID', 'Tài khoản', 'Họ tên', 'Vai trò', 'Trạng thái', 'Tạo lúc'],
-      users.data.items.map((r) => [r.id, r.username, r.fullName, r.role, r.status, r.createdAt])
+      ['ID', 'Tài khoản', 'Họ tên', 'Vai trò', 'Biển số xe', 'Trạng thái', 'Tạo lúc'],
+      users.data.items.map((r) => [
+        r.id,
+        r.username,
+        r.fullName,
+        r.role,
+        (r.licensePlates ?? []).join(' | '),
+        r.status,
+        r.createdAt
+      ])
     )
     if (result.status === 'saved') feedback.setMessage('Đã xuất danh sách người dùng (trang hiện tại).')
     else if (result.status === 'error') feedback.setMessage(result.message)
@@ -1340,6 +1501,7 @@ export function UsersPage(): React.JSX.Element {
 
   const clearFilters = (): void => {
     setSearch('')
+    setLicensePlateSearch('')
     setStatus('')
     setPage(0)
   }
@@ -1379,6 +1541,7 @@ export function UsersPage(): React.JSX.Element {
                 setPassword('')
                 setName('')
                 setPhone('')
+                setPlatesText('')
                 setSaveError('')
               }}
             >
@@ -1399,6 +1562,16 @@ export function UsersPage(): React.JSX.Element {
                 placeholder="Nhập họ tên hoặc username…"
                 onChange={(e) => {
                   setSearch(e.target.value)
+                  setPage(0)
+                }}
+              />
+              <Input
+                label="Tìm theo biển số xe"
+                value={licensePlateSearch}
+                maxLength={50}
+                placeholder="VD: 30A-123.45…"
+                onChange={(e) => {
+                  setLicensePlateSearch(e.target.value)
                   setPage(0)
                 }}
               />
@@ -1470,6 +1643,16 @@ export function UsersPage(): React.JSX.Element {
                   )
                 },
                 { id: 'phone', header: 'Điện thoại', cell: (r) => r.phone ?? '—' },
+                {
+                  id: 'licensePlates',
+                  header: 'Biển số xe',
+                  cell: (r) =>
+                    (r.licensePlates ?? []).length > 0 ? (
+                      <span className="ws-mono">{(r.licensePlates ?? []).join(', ')}</span>
+                    ) : (
+                      '—'
+                    )
+                },
                 {
                   id: 'details',
                   header: '',
@@ -1555,6 +1738,21 @@ export function UsersPage(): React.JSX.Element {
                     if (saveError) setSaveError('')
                   }}
                 />
+                <Input
+                  label="Biển số xe (ngăn cách bằng dấu phẩy)"
+                  value={platesText}
+                  maxLength={400}
+                  placeholder="VD: 30A-256.34, 29B-678.90"
+                  error={
+                    invalidPlates
+                      ? 'Mỗi biển số xe phải đúng định dạng ví dụ: 30A-256.34'
+                      : undefined
+                  }
+                  onChange={(e) => {
+                    setPlatesText(e.target.value)
+                    if (saveError) setSaveError('')
+                  }}
+                />
                 <Select
                   label="Trạng thái tài khoản"
                   value={editStatus}
@@ -1636,6 +1834,15 @@ export function UsersPage(): React.JSX.Element {
               value={phone}
               error={phone.length > 20 ? 'Số điện thoại tối đa 20 ký tự.' : undefined}
               onChange={(e) => setPhone(e.target.value)}
+            />
+            <Input
+              label="Biển số xe (tuỳ chọn, ngăn cách bằng dấu phẩy)"
+              value={platesText}
+              placeholder="VD: 30A-256.34, 29B-678.90"
+              error={
+                invalidPlates ? 'Mỗi biển số xe phải đúng định dạng ví dụ: 30A-256.34' : undefined
+              }
+              onChange={(e) => setPlatesText(e.target.value)}
             />
             {saveError && (
               <div role="alert" className="ds-banner" data-tone="danger">

@@ -22,6 +22,7 @@ const mockAuth = {
       role: 'ADMIN' as const,
       status: 'ACTIVE' as const,
       phone: null,
+      licensePlates: [] as string[],
       createdAt: '2026-12-01T00:00:00Z'
     }
   },
@@ -136,26 +137,35 @@ describe('Layout, Settings, and OccupancyChart Components', () => {
       httpStatus: 200,
       data: { ...mockAuth.session.user, fullName: 'Admin Updated', phone: '0901234567' }
     })
+    const managementRead = vi.fn().mockResolvedValue({
+      ok: true,
+      httpStatus: 200,
+      data: { items: [], totalElements: 0 }
+    })
     Object.defineProperty(window, 'parkingDesktop', {
       configurable: true,
       value: {
         backend: {
+          managementRead,
           managementWrite,
           cancel: vi.fn()
         }
       }
     })
 
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(
-      <MemoryRouter initialEntries={['/settings']}>
-        <AuthContext.Provider value={mockAuth}>
-          <Routes>
-            <Route element={<Outlet context={mockLayout} />}>
-              <Route path="/settings" element={<SettingsPage />} />
-            </Route>
-          </Routes>
-        </AuthContext.Provider>
-      </MemoryRouter>
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/settings']}>
+          <AuthContext.Provider value={mockAuth}>
+            <Routes>
+              <Route element={<Outlet context={mockLayout} />}>
+                <Route path="/settings" element={<SettingsPage />} />
+              </Route>
+            </Routes>
+          </AuthContext.Provider>
+        </MemoryRouter>
+      </QueryClientProvider>
     )
 
     fireEvent.click(screen.getByRole('tab', { name: /Tài khoản & Phiên/i }))
@@ -232,6 +242,7 @@ describe('Layout, Settings, and OccupancyChart Components', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: /Đăng ký tài khoản/i }))
 
+    expect(await screen.findByText(/Nhập số điện thoại/i)).toBeInTheDocument()
     expect(await screen.findByText(/Mật khẩu phải dài 10–72 byte UTF-8/i)).toBeInTheDocument()
     expect(registerMock).not.toHaveBeenCalled()
   })

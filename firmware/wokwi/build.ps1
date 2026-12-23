@@ -8,8 +8,8 @@ Copy-Item firmware/SPS_24_Doi_Cong/include $target -Recurse -Force
 Copy-Item firmware/SPS_24_Doi_Cong/SPS_24_Doi_Cong.ino $target
 $key=[guid]::NewGuid().ToString('N')
 if($LocalBackend){
-  $key=(Get-Content .runtime/iot.env | ConvertFrom-StringData).DEVICE_KEY
-  if(!$key -or $key -notmatch '^[A-F0-9]{64}$'){throw 'Missing test device key'}
+  $key=(Get-Content .env | ConvertFrom-StringData).DEVICE_KEY
+  if(!$key -or $key -match '["\\]'){throw 'Missing test device key'}
 }
 @"
 #pragma once
@@ -17,7 +17,7 @@ if($LocalBackend){
 #define PARKING_WIFI_PASSWORD ""
 #define PARKING_BACKEND_IP "host.wokwi.internal"
 #define PARKING_SIMULATOR_DNS
-#define PARKING_BACKEND_PORT 18300
+#define PARKING_BACKEND_PORT 3000
 #define PARKING_DEVICE_ID "ESP32-01"
 #define PARKING_DEVICE_KEY "$key"
 #define PARKING_OTA_USER "simulator"

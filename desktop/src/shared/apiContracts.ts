@@ -21,8 +21,48 @@ const user = z.object({
   phone: text.nullable(),
   role: z.enum(['USER', 'ADMIN']),
   status: z.enum(['ACTIVE', 'DISABLED']),
+  licensePlates: z.array(text).default([]),
   createdAt: instant
 })
+
+export const licensePlateItemSchema = z.object({
+  id,
+  plateNumber: text,
+  createdAt: instant
+})
+export const licensePlateListSchema = z.object({
+  items: z.array(licensePlateItemSchema),
+  totalElements: count,
+  totalCount: count.optional(),
+  hasActiveCard: z.boolean().optional()
+})
+export type LicensePlateItem = z.infer<typeof licensePlateItemSchema>
+export type LicensePlateList = z.infer<typeof licensePlateListSchema>
+
+export const cardRequestSchema = z.object({
+  id,
+  userId: id,
+  packageId: id,
+  packageCode: text,
+  amountVnd: count,
+  currency: z.literal('VND'),
+  paymentMode: z.enum(['mock', 'payos']),
+  providerOrderCode: z.number().int().nullable().optional(),
+  licensePlates: z.array(text),
+  status: z.enum(['PENDING', 'PAID', 'FAILED', 'CANCELLED']),
+  qrPayload: text.nullable(),
+  checkoutUrl: text.nullable().optional(),
+  expiresAt: instant,
+  paidAt: instant.nullable(),
+  createdAt: instant,
+  message: text.nullable().optional()
+})
+export const cardRequestListSchema = z.object({
+  items: z.array(cardRequestSchema),
+  totalElements: count
+})
+export type CardRequestItem = z.infer<typeof cardRequestSchema>
+export type CardRequestList = z.infer<typeof cardRequestListSchema>
 const card = z.object({
   id,
   uid: text,

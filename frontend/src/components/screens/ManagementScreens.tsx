@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import QRCode from "qrcode";
-import { ArrowRight, Check, CreditCard, Lock, Palette, Plus, User as UserIcon } from "lucide-react";
+import { ArrowRight, CarFront, Check, CreditCard, Lock, Palette, Plus, Search, Trash2, User as UserIcon } from "lucide-react";
 import { api, mutate, Row, date, money } from "@/lib/api";
 import { exportRowsToCsv } from "@/lib/exportCsv";
 import { useResource } from "@/lib/useResource";
@@ -35,10 +35,488 @@ function safeFormatJson(raw: unknown): string {
   }
 }
 
+const LICENSE_PLATE_REGEX = /^[0-9]{2}[A-Z]-[0-9]{3}\.[0-9]{2}$/;
+const isValidPlate = (value: string) => LICENSE_PLATE_REGEX.test(value.trim().toUpperCase());
+
+function parsePlateInput(raw: string): string[] {
+  return Array.from(
+    new Set(
+      raw
+        .split(/[\n,;]+/)
+        .map((s) => s.trim().toUpperCase())
+        .filter(Boolean),
+    ),
+  );
+}
+
+function MyLicensePlatesPanel({ version = 0 }: { version?: number }) {
+  const [search, setSearch] = useState("");
+  const [newPlate, setNewPlate] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<Error | null>(null);
+  const [localVersion, setLocalVersion] = useState(0);
+  const query = search.trim()
+    ? `/me/license-plates?search=${encodeURIComponent(search.trim())}`
+    : "/me/license-plates";
+  const plates = useResource<Row>(query + (query.includes("?") ? "&" : "?") + `_v=${version}_${localVersion}`);
+  const items: Row[] = plates.data?.items || [];
+  const hasActiveCard = Boolean(plates.data?.hasActiveCard);
+  const totalCount =
+    typeof plates.data?.totalCount === "number"
+      ? plates.data.totalCount
+      : search.trim()
+        ? items.length + 1
+        : items.length;
+  const cannotDeleteLastPlate = hasActiveCard && totalCount <= 1;
+
+  async function addPlate(e: React.FormEvent) {
+    e.preventDefault();
+    const trimmed = newPlate.trim().toUpperCase();
+    if (!trimmed || busy) return;
+    if (!isValidPlate(trimmed)) {
+      setError(new Error("Biển số xe phải đúng định dạng ví dụ: 30A-256.34"));
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await mutate("/me/license-plates", { plateNumber: trimmed }, "POST");
+      setNewPlate("");
+      setLocalVersion((v) => v + 1);
+    } catch (err) {
+      setError(err as Error);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function removePlate(id: string) {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api(`/me/license-plates/${id}`, { method: "DELETE" });
+      setLocalVersion((v) => v + 1);
+    } catch (err) {
+      setError(err as Error);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="panel padded" style={{ marginTop: 20 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 12 }}>
+        <div>
+          <h2 style={{ margin: 0, display: "inline-flex", alignItems: "center", gap: 8 }}>
+            <CarFront size={18} aria-hidden="true" />
+            Biển số xe của tôi
+          </h2>
+          <p className="muted" style={{ margin: "4px 0 0" }}>
+            Tìm kiếm và quản lý các biển số xe đã gắn với tài khoản của bạn.
+          </p>
+        </div>
+      </div>
+      <ErrorBox error={plates.error || error} retry={plates.refresh} />
+      <div className="filter-bar" style={{ marginBottom: 12 }}>
+        <Field
+          label="Tìm kiếm biển số xe"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="VD: 30A-256.34…"
+          maxLength={50}
+        />
+        <form onSubmit={addPlate} style={{ display: "flex", gap: 8, alignItems: "flex-end", flexWrap: "wrap" }}>
+          <Field
+            label="Thêm biển số xe"
+            value={newPlate}
+            onChange={(e) => setNewPlate(e.target.value)}
+            placeholder="VD: 30A-256.34"
+            maxLength={20}
+          />
+          <button type="submit" className="button secondary" disabled={busy || !newPlate.trim()}>
+            <Plus size={15} aria-hidden="true" />
+            Thêm
+          </button>
+        </form>
+      </div>
+      {plates.loading && !plates.data ? (
+        <SkeletonRows rows={2} />
+      ) : items.length === 0 ? (
+        <Empty>
+          {search.trim()
+            ? `Không tìm thấy biển số xe khớp "${search.trim()}".`
+            : "Bạn chưa đăng ký biển số xe nào."}
+        </Empty>
+      ) : (
+        <div style={{ display: "grid", gap: 10 }}>
+          {hasActiveCard && (
+            <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+              Thẻ của bạn vẫn còn thời hạn nên danh sách biển số xe phải có ít nhất 1 biển số.
+            </p>
+          )}
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            {items.map((item: Row) => (
+              <span
+                key={item.id}
+                className="badge active mono"
+                style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 10px" }}
+              >
+                <span>{item.plateNumber}</span>
+                <button
+                  type="button"
+                  aria-label={`Xóa biển số ${item.plateNumber}`}
+                  title={
+                    cannotDeleteLastPlate
+                      ? "Thẻ vẫn còn thời hạn nên không thể xóa hết biển số xe"
+                      : `Xóa biển số ${item.plateNumber}`
+                  }
+                  onClick={() => void removePlate(item.id)}
+                  disabled={busy || cannotDeleteLastPlate}
+                  style={{
+                    background: "none",
+                    border: "none",
+                    color: "inherit",
+                    cursor: cannotDeleteLastPlate ? "not-allowed" : "pointer",
+                    opacity: cannotDeleteLastPlate ? 0.4 : 1,
+                    padding: 0,
+                    display: "inline-flex",
+                  }}
+                >
+                  <Trash2 size={13} aria-hidden="true" />
+                </button>
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function CardRequestModal({
+  onClose,
+  onPaid,
+  initialRequest,
+}: {
+  onClose: () => void;
+  onPaid: () => void;
+  initialRequest?: Row | null;
+}) {
+  const packages = useResource<Row[]>("/renewal-packages");
+  const myPlates = useResource<Row>("/me/license-plates");
+  const existingPlates: string[] = (myPlates.data?.items || []).map((p: Row) => String(p.plateNumber));
+  const hasExistingPlates = existingPlates.length > 0;
+  const [plateInputs, setPlateInputs] = useState<string[]>([""]);
+  const [packageId, setPackageId] = useState("");
+  const [request, setRequest] = useState<Row | null>(initialRequest || null);
+  const [qr, setQr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const idemKeyRef = useRef<string>(newIdempotencyKey());
+
+  useEffect(() => {
+    if (!packageId && packages.data?.length) {
+      setPackageId(packages.data[0].id);
+    }
+  }, [packages.data, packageId]);
+
+  useEffect(() => {
+    setQr("");
+    let live = true;
+    if (request?.qrPayload && request.status === "PENDING") {
+      QRCode.toDataURL(request.qrPayload, { width: 220, margin: 2 }).then((url) => {
+        if (live) setQr(url);
+      });
+    }
+    return () => {
+      live = false;
+    };
+  }, [request]);
+
+  const validPlates = Array.from(
+    new Set(plateInputs.map((p) => p.trim().toUpperCase()).filter(Boolean)),
+  );
+  const effectivePlates = hasExistingPlates
+    ? Array.from(new Set([...existingPlates, ...validPlates]))
+    : validPlates;
+
+  async function handleCreateRequest(e: React.FormEvent) {
+    e.preventDefault();
+    if (busy) return;
+    if (!hasExistingPlates && validPlates.length < 1) {
+      setError("Vui lòng nhập ít nhất 1 biển số xe để tiếp tục.");
+      return;
+    }
+    if (validPlates.some((p) => !isValidPlate(p))) {
+      setError("Biển số xe phải đúng định dạng ví dụ: 30A-256.34");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const created = await mutate(
+        "/card-requests",
+        {
+          licensePlates: effectivePlates,
+          packageId: packageId || packages.data?.[0]?.id || null,
+        },
+        "POST",
+        { "Idempotency-Key": idemKeyRef.current },
+      );
+      setRequest(created);
+    } catch (err) {
+      setError((err as Error).message || "Không tạo được yêu cầu cấp thẻ.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handlePay(scenario: "SUCCESS" | "FAILURE") {
+    if (!request || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const updated = await mutate(
+        `/card-requests/${request.id}/pay`,
+        { scenario },
+        "POST",
+      );
+      setRequest(updated);
+      if (updated.status === "PAID") {
+        onPaid();
+      } else {
+        setError("Thanh toán thất bại. Vui lòng thử lại.");
+      }
+    } catch (err) {
+      setError((err as Error).message || "Không thể xác nhận thanh toán.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleReconcile() {
+    if (!request || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const updated = await mutate(`/card-requests/${request.id}/reconcile`, {}, "POST");
+      setRequest(updated);
+      if (updated.status === "PAID") {
+        onPaid();
+      }
+    } catch (err) {
+      setError((err as Error).message || "Không kiểm tra được trạng thái thanh toán.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!request || request.status !== "PENDING" || request.paymentMode !== "payos") return;
+    const timer = setInterval(() => {
+      mutate(`/card-requests/${request.id}/reconcile`, {}, "POST")
+        .then((updated) => {
+          if (updated.status !== request.status) {
+            setRequest(updated);
+            if (updated.status === "PAID") onPaid();
+          }
+        })
+        .catch(() => undefined);
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [request, onPaid]);
+
+  return (
+    <Modal title="Yêu cầu cấp thẻ RFID" close={onClose}>
+      {error && (
+        <div className="notice error" role="alert" style={{ marginBottom: 12 }}>
+          {error}
+        </div>
+      )}
+
+      {request?.status === "PAID" ? (
+        <div className="paid-state" style={{ padding: "12px 0" }}>
+          <span>
+            <Check size={28} aria-hidden="true" />
+          </span>
+          <h2>Yêu cầu cấp thẻ thành công!</h2>
+          <p style={{ fontSize: 16, fontWeight: 600 }}>Cảm ơn quý khách!</p>
+          <p className="muted">
+            Biển số xe đã đăng ký:{" "}
+            <strong className="mono">{(request.licensePlates || []).join(", ")}</strong>
+          </p>
+          <p className="muted">
+            Số tiền đã thanh toán: <strong className="mono">{money(request.amountVnd)}</strong>
+          </p>
+          <button type="button" className="button primary" onClick={onClose}>
+            Hoàn tất
+          </button>
+        </div>
+      ) : request?.status === "PENDING" ? (
+        <div style={{ display: "grid", gap: 14 }}>
+          <div className={request.paymentMode === "payos" ? "notice info" : "notice warning"}>
+            {request.paymentMode === "payos"
+              ? "Quét mã QR PayOS hoặc mở trang thanh toán PayOS. Hệ thống tự động cập nhật sau khi thanh toán thành công."
+              : "Chờ thanh toán mô phỏng · Sau khi thanh toán thành công, yêu cầu cấp thẻ và các biển số xe sẽ được xác nhận."}
+          </div>
+          <div>
+            <strong>Biển số xe:</strong>{" "}
+            <span className="mono">{(request.licensePlates || []).join(", ")}</span>
+          </div>
+          <div>
+            <strong>Số tiền cần thanh toán:</strong>{" "}
+            <span className="mono" style={{ fontSize: 20 }}>
+              {money(request.amountVnd)}
+            </span>{" "}
+            ({request.packageCode})
+          </div>
+          {qr && (
+            <div style={{ textAlign: "center" }}>
+              <img className="qr-image" src={qr} width={220} height={220} alt="Mã QR thanh toán cấp thẻ" />
+            </div>
+          )}
+          {request.checkoutUrl && /^https:\/\//.test(request.checkoutUrl) && (
+            <div style={{ textAlign: "center" }}>
+              <a
+                className="button primary"
+                href={request.checkoutUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Mở trang thanh toán PayOS ↗
+              </a>
+            </div>
+          )}
+          <div className="dev-actions mock-payment-actions" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            {request.paymentMode === "payos" && (
+              <button
+                type="button"
+                className="button secondary"
+                disabled={busy}
+                onClick={() => void handleReconcile()}
+              >
+                {busy ? "Đang kiểm tra…" : "Kiểm tra thanh toán ↻"}
+              </button>
+            )}
+            {request.paymentMode === "mock" && (
+              <>
+                <button
+                  type="button"
+                  className="button primary"
+                  disabled={busy}
+                  onClick={() => void handlePay("SUCCESS")}
+                >
+                  {busy ? "Đang xử lý…" : "Xác nhận thanh toán thành công"}
+                </button>
+                <button
+                  type="button"
+                  className="button secondary"
+                  disabled={busy}
+                  onClick={() => void handlePay("FAILURE")}
+                >
+                  Thanh toán thất bại
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      ) : (
+        <form onSubmit={handleCreateRequest} style={{ display: "grid", gap: 12 }}>
+          {hasExistingPlates ? (
+            <div className="notice info">
+              Bạn đã có biển số xe đã đăng ký:{" "}
+              <strong className="mono">{existingPlates.join(", ")}</strong>. Bạn không cần nhập lại
+              biển số xe khi yêu cầu cấp thẻ.
+            </div>
+          ) : (
+            <>
+              <p className="muted" style={{ margin: 0 }}>
+                Nhập ít nhất 1 biển số xe của bạn và chọn gói thanh toán để hoàn tất yêu cầu cấp thẻ RFID.
+              </p>
+              {plateInputs.map((plate, index) => (
+                <div key={index} style={{ display: "flex", gap: 8, alignItems: "flex-end" }}>
+                  <div style={{ flex: 1 }}>
+                    <Field
+                      label={index === 0 ? "Biển số xe 1 (bắt buộc)" : `Biển số xe ${index + 1}`}
+                      value={plate}
+                      required={index === 0}
+                      maxLength={20}
+                      placeholder="VD: 30A-256.34"
+                      onChange={(e) => {
+                        const next = [...plateInputs];
+                        next[index] = e.target.value;
+                        setPlateInputs(next);
+                        if (error) setError(null);
+                      }}
+                    />
+                  </div>
+                  {plateInputs.length > 1 && (
+                    <button
+                      type="button"
+                      className="button secondary"
+                      aria-label={`Xóa dòng biển số ${index + 1}`}
+                      onClick={() => setPlateInputs(plateInputs.filter((_, i) => i !== index))}
+                    >
+                      <Trash2 size={15} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+              ))}
+              <div>
+                <button
+                  type="button"
+                  className="button secondary"
+                  disabled={plateInputs.length >= 20}
+                  onClick={() => setPlateInputs([...plateInputs, ""])}
+                >
+                  <Plus size={15} aria-hidden="true" />
+                  Thêm biển số xe
+                </button>
+              </div>
+            </>
+          )}
+          {packages.data && packages.data.length > 0 && (
+            <label className="field">
+              <span>Gói đăng ký & thanh toán</span>
+              <select
+                value={packageId || packages.data[0].id}
+                onChange={(e) => setPackageId(e.target.value)}
+              >
+                {packages.data.map((pack) => (
+                  <option key={pack.id} value={pack.id}>
+                    {pack.code} — {pack.name} ({pack.durationDays} ngày · {money(pack.priceVnd)})
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 4 }}>
+            <button type="button" className="button secondary" onClick={onClose}>
+              Hủy
+            </button>
+            <button
+              type="submit"
+              className="button primary"
+              disabled={busy || (!hasExistingPlates && validPlates.length < 1)}
+            >
+              {busy ? "Đang tạo yêu cầu…" : "Tiếp tục thanh toán"}
+              <ArrowRight size={15} aria-hidden="true" />
+            </button>
+          </div>
+        </form>
+      )}
+    </Modal>
+  );
+}
+
 export function Cards({ admin }: { admin: boolean }) {
   const [create, setCreate] = useState(false);
+  const [requestOpen, setRequestOpen] = useState(false);
+  const [activeRequest, setActiveRequest] = useState<Row | null>(null);
   const [selected, setSelected] = useState<Row | null>(null);
   const [version, setVersion] = useState(0);
+  const cardRequests = useResource<Row>(`/card-requests?_v=${version}`, !admin);
 
   return (
     <>
@@ -48,13 +526,24 @@ export function Cards({ admin }: { admin: boolean }) {
         description={
           admin
             ? "Cấp thẻ vật lý, quản lý chủ thẻ và trạng thái sử dụng."
-            : "Theo dõi thời hạn và quản lý các lần gia hạn của bạn."
+            : "Theo dõi thời hạn, đăng ký yêu cầu cấp thẻ và tìm kiếm biển số xe của bạn."
         }
         action={
-          admin && (
+          admin ? (
             <button className="button primary" onClick={() => setCreate(true)}>
               <Plus size={16} aria-hidden="true" />
               Cấp thẻ mới
+            </button>
+          ) : (
+            <button
+              className="button primary"
+              onClick={() => {
+                setActiveRequest(null);
+                setRequestOpen(true);
+              }}
+            >
+              <CreditCard size={16} aria-hidden="true" />
+              Yêu cầu cấp thẻ
             </button>
           )
         }
@@ -105,6 +594,67 @@ export function Cards({ admin }: { admin: boolean }) {
         ]}
         onSelect={admin ? setSelected : undefined}
       />
+      {!admin && (
+        <>
+          <MyLicensePlatesPanel version={version} />
+          {cardRequests.data?.items?.length > 0 && (
+            <section className="panel padded" style={{ marginTop: 20 }}>
+              <h2 style={{ marginTop: 0 }}>Lịch sử yêu cầu cấp thẻ</h2>
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Biển số xe</th>
+                      <th>Gói</th>
+                      <th>Số tiền</th>
+                      <th>Trạng thái</th>
+                      <th>Ngày tạo</th>
+                      <th />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {cardRequests.data?.items?.map((req: Row) => (
+                      <tr key={req.id}>
+                        <td className="mono">{(req.licensePlates || []).join(", ")}</td>
+                        <td>{req.packageCode}</td>
+                        <td className="mono">{money(req.amountVnd)}</td>
+                        <td>
+                          <Badge value={req.status} />
+                        </td>
+                        <td>{date(req.createdAt)}</td>
+                        <td>
+                          {req.status === "PENDING" && (
+                            <button
+                              type="button"
+                              className="button primary sm"
+                              onClick={() => {
+                                setActiveRequest(req);
+                                setRequestOpen(true);
+                              }}
+                            >
+                              Thanh toán tiếp
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+        </>
+      )}
+      {requestOpen && (
+        <CardRequestModal
+          initialRequest={activeRequest}
+          onClose={() => {
+            setRequestOpen(false);
+            setActiveRequest(null);
+          }}
+          onPaid={() => setVersion((v) => v + 1)}
+        />
+      )}
       {create && (
         <Modal title="Cấp thẻ cho người dùng" close={() => setCreate(false)}>
           <CreateCard
@@ -710,6 +1260,7 @@ export function Profile({
               maxLength={20}
             />
           </Form>
+          <MyLicensePlatesPanel />
         </section>
       )}
 
@@ -786,13 +1337,22 @@ export function Users() {
   const [selected, setSelected] = useState<Row | null>(null);
   const [create, setCreate] = useState(false);
   const [version, setVersion] = useState(0);
+  const [searchText, setSearchText] = useState("");
+  const [plateSearch, setPlateSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+
+  const params = new URLSearchParams();
+  if (searchText.trim()) params.set("search", searchText.trim());
+  if (plateSearch.trim()) params.set("licensePlate", plateSearch.trim());
+  if (statusFilter) params.set("status", statusFilter);
+  const queryString = params.toString();
 
   return (
     <>
       <Heading
         eyebrow="QUẢN TRỊ TÀI KHOẢN"
         title="Người dùng"
-        description="Quản lý tài khoản thành viên và trạng thái truy cập."
+        description="Quản lý tài khoản thành viên, biển số xe và trạng thái truy cập."
         action={
           <button className="button primary" onClick={() => setCreate(true)}>
             <Plus size={16} aria-hidden="true" />
@@ -800,17 +1360,57 @@ export function Users() {
           </button>
         }
       />
+      <div className="filter-bar">
+        <Field
+          label="Tìm tên hoặc tài khoản"
+          value={searchText}
+          onChange={(e) => setSearchText(e.target.value)}
+          placeholder="Họ tên hoặc username…"
+          maxLength={100}
+        />
+        <Field
+          label="Tìm theo biển số xe"
+          value={plateSearch}
+          onChange={(e) => setPlateSearch(e.target.value)}
+          placeholder="VD: 30A-123.45…"
+          maxLength={50}
+        />
+        <label className="field">
+          <span>Trạng thái</span>
+          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+            <option value="">Tất cả</option>
+            <option value="ACTIVE">Hoạt động</option>
+            <option value="DISABLED">Vô hiệu hóa</option>
+          </select>
+        </label>
+        {(searchText || plateSearch || statusFilter) && (
+          <button
+            type="button"
+            className="button secondary"
+            onClick={() => {
+              setSearchText("");
+              setPlateSearch("");
+              setStatusFilter("");
+            }}
+          >
+            <Search size={14} aria-hidden="true" />
+            Xóa bộ lọc
+          </button>
+        )}
+      </div>
       <DataTable
-        key={version}
-        path="/admin/users"
+        key={`${version}_${queryString}`}
+        path={"/admin/users" + (queryString ? "?" + queryString : "")}
+        filters={false}
         onExport={(items) =>
           exportRowsToCsv(
             "nguoi-dung.csv",
-            ["Họ và tên", "Tên đăng nhập", "Số điện thoại", "Trạng thái", "Ngày tạo"],
+            ["Họ và tên", "Tên đăng nhập", "Số điện thoại", "Biển số xe", "Trạng thái", "Ngày tạo"],
             items.map((r) => [
               r.fullName,
               r.username,
               r.phone,
+              Array.isArray(r.licensePlates) ? r.licensePlates.join(" | ") : "",
               r.status,
               r.createdAt,
             ]),
@@ -836,6 +1436,16 @@ export function Users() {
           },
           { key: "phone", title: "Số điện thoại" },
           {
+            key: "licensePlates",
+            title: "Biển số xe",
+            render: (r) =>
+              Array.isArray(r.licensePlates) && r.licensePlates.length > 0 ? (
+                <span className="mono">{r.licensePlates.join(", ")}</span>
+              ) : (
+                "—"
+              ),
+          },
+          {
             key: "status",
             title: "Trạng thái",
             render: (r) => <Badge value={r.status} />,
@@ -857,13 +1467,18 @@ export function Users() {
           }}
         >
           <Form
-            onSubmit={(d) =>
-              create
+            onSubmit={async (d) => {
+              const plates = parsePlateInput(val(d, "licensePlates"));
+              if (plates.some((p) => !isValidPlate(p))) {
+                throw new Error("Mỗi biển số xe phải đúng định dạng ví dụ: 30A-256.34");
+              }
+              return create
                 ? mutate("/admin/users", {
                     username: val(d, "username"),
                     initialPassword: val(d, "initialPassword"),
                     fullName: val(d, "fullName"),
                     phone: val(d, "phone") || null,
+                    licensePlates: plates,
                   })
                 : mutate(
                     "/admin/users/" + selected?.id,
@@ -871,10 +1486,11 @@ export function Users() {
                       fullName: val(d, "fullName"),
                       phone: val(d, "phone") || null,
                       status: val(d, "status"),
+                      licensePlates: plates,
                     },
                     "PATCH",
-                  )
-            }
+                  );
+            }}
             onDone={() => {
               setCreate(false);
               setSelected(null);
@@ -912,6 +1528,17 @@ export function Users() {
               name="phone"
               defaultValue={selected?.phone || ""}
               maxLength={20}
+            />
+            <Field
+              label="Biển số xe (ngăn cách bằng dấu phẩy)"
+              name="licensePlates"
+              defaultValue={
+                Array.isArray(selected?.licensePlates)
+                  ? selected.licensePlates.join(", ")
+                  : ""
+              }
+              placeholder="VD: 30A-256.34, 29B-678.90"
+              maxLength={400}
             />
             {!create && (
               <label className="field">

@@ -1,5 +1,18 @@
 # Tiến độ và bàn giao
 
+## Cập nhật đăng ký SĐT bắt buộc, đa biển số xe & luồng Yêu cầu cấp thẻ RFID (23-12-2026)
+
+- **Backend & Schema ([V6__user_license_plates_and_card_requests.sql](../backend/src/main/resources/db/migration/V6__user_license_plates_and_card_requests.sql)):**
+  - Bắt buộc nhập số điện thoại hợp lệ khi tự đăng ký tài khoản (`POST /api/v1/auth/register`).
+  - Thêm entity [UserLicensePlate](../backend/src/main/java/vn/parking/model/UserLicensePlate.java) liên kết 1–nhiều với [User](../backend/src/main/java/vn/parking/model/User.java) (`licensePlates`).
+  - Hỗ trợ Admin tìm kiếm người dùng theo biển số xe (`GET /api/v1/admin/users?licensePlate=...` và trong `search`), đồng thời cho phép User tìm kiếm và quản lý biển số xe của chính mình (`GET/POST /api/v1/me/license-plates`, `DELETE /api/v1/me/license-plates/{id}`).
+  - Thêm [CardRequest](../backend/src/main/java/vn/parking/model/CardRequest.java), [CardRequestService](../backend/src/main/java/vn/parking/cards/CardRequestService.java) và [CardRequestController](../backend/src/main/java/vn/parking/cards/CardRequestController.java) (`GET/POST /api/v1/card-requests`, `POST /api/v1/card-requests/{id}/pay`) yêu cầu tối thiểu 1 biển số xe, tạo đơn `PENDING` (chưa coi là đã thanh toán), chỉ lưu biển số và trả lời nhắn `"Yêu cầu cấp thẻ thành công. Cảm ơn quý khách!"` sau khi thanh toán thành công (`PAID`).
+- **Web (`frontend/`) & Desktop (`desktop/`):**
+  - Cập nhật form đăng ký yêu cầu bắt buộc số điện thoại.
+  - Màn hình Người dùng của Admin thêm ô **Tìm theo biển số xe**, cột **Biển số xe** và chỉnh sửa nhiều biển số xe.
+  - Màn hình Thẻ RFID (và Hồ sơ/Tài khoản) của User bổ sung mục **Tìm kiếm biển số xe** và luồng 3 bước **Yêu cầu cấp thẻ** → popup nhập tối thiểu 1 biển số xe + thanh toán → thông báo **Yêu cầu cấp thẻ thành công!** kèm **Cảm ơn quý khách!**.
+- **Kiểm chứng:** Backend Maven **45/45 PASS** trên Embedded PostgreSQL; Web `typecheck` + `next build` **PASS**; Desktop `typecheck` + `lint -- --quiet` (`0` lỗi) + `test:unit` **45/45 PASS (11 file)** + `test:api` **12/12 PASS** + `electron-vite build` **PASS**. Chưa chạy Playwright E2E toàn hệ thống trên server local đang mở (cần khởi động lại backend/web để áp dụng Flyway `V6` và code mới).
+
 ## Demo trên Render và Neon
 
 - Ngày 22-12-2026, fast-forward nhánh `deploy/render-neon` từ `83745d7` lên `6d7bf90` đã có trên `main`. Render báo triển khai thành công cho [Web](https://dashboard.render.com/web/srv-dcjva8mq1p3s738gub7g/deploys/dep-dcla2kjbc2fs73b44kdg) và [API](https://dashboard.render.com/web/srv-dcjva8mq1p3s738gub80/deploys/dep-dcla2ojncjis73fbpms0) ở đúng commit. Kiểm tra HTTPS sau khi hai dịch vụ lên live trả HTTP 200 cho trang chủ, CSRF qua Web và CSRF trực tiếp trên API. Khoảng thay đổi chỉ gồm Desktop và tài liệu. Đợt deploy này chưa chạy lại giao dịch thanh toán hoặc kiểm tra trên ESP32. Bước xác minh tiếp theo cho demo là thử luồng gia hạn mô phỏng trên Render với thẻ thử nghiệm.

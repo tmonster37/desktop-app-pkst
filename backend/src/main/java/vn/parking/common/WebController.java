@@ -36,9 +36,16 @@ public class WebController {
   }
 
   public record CreateUser(
-      String username, String initialPassword, String fullName, String phone) {}
+      String username,
+      String initialPassword,
+      String fullName,
+      String phone,
+      List<String> licensePlates) {}
 
-  public record UpdateUser(String fullName, String phone, String status) {}
+  public record UpdateUser(
+      String fullName, String phone, String status, List<String> licensePlates) {}
+
+  public record LicensePlateInput(String plateNumber) {}
 
   public record CreateCard(String uid, UUID ownerId) {}
 
@@ -57,12 +64,35 @@ public class WebController {
   ResponseEntity<?> user(@RequestBody CreateUser r) {
     return ResponseEntity.status(201)
         .body(
-            users.create(r.username, r.initialPassword, r.fullName, r.phone, Actor.current().id()));
+            users.create(
+                r.username,
+                r.initialPassword,
+                r.fullName,
+                r.phone,
+                r.licensePlates,
+                Actor.current().id()));
   }
 
   @PatchMapping("/admin/users/{id}")
   Object user(@PathVariable UUID id, @RequestBody UpdateUser r) {
-    return users.update(id, r.fullName, r.phone, r.status, Actor.current());
+    return users.update(id, r.fullName, r.phone, r.status, r.licensePlates, Actor.current());
+  }
+
+  @GetMapping("/me/license-plates")
+  Object myLicensePlates(@RequestParam(required = false) String search) {
+    return users.searchMyLicensePlates(Actor.current(), search);
+  }
+
+  @PostMapping("/me/license-plates")
+  ResponseEntity<?> addMyLicensePlate(@RequestBody LicensePlateInput r) {
+    return ResponseEntity.status(201)
+        .body(users.addMyLicensePlate(Actor.current(), r == null ? null : r.plateNumber));
+  }
+
+  @DeleteMapping("/me/license-plates/{id}")
+  ResponseEntity<?> removeMyLicensePlate(@PathVariable UUID id) {
+    users.removeMyLicensePlate(Actor.current(), id);
+    return ResponseEntity.noContent().build();
   }
 
   @GetMapping("/cards")

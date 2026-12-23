@@ -1,10 +1,20 @@
 import { app, session, type IpcMainEvent, type IpcMainInvokeEvent, type WebContents } from 'electron'
 import { z } from 'zod'
-import { backendSchemas, csrfResponse } from '../../shared/apiContracts'
+import {
+  backendSchemas,
+  cardRequestListSchema,
+  cardRequestSchema,
+  csrfResponse,
+  licensePlateItemSchema,
+  licensePlateListSchema
+} from '../../shared/apiContracts'
 import {
   canSendLogin,
+  isLicensePlate,
   isPasswordLength,
+  isPhone,
   isUsername,
+  normalizeLicensePlate,
   normalizeUsername
 } from '../../shared/authContract'
 import {
@@ -67,7 +77,9 @@ const resourcePaths = {
   users: '/admin/users',
   orders: '/renewal-orders',
   audit: '/admin/audit-logs',
-  receipts: '/admin/payment-receipts'
+  receipts: '/admin/payment-receipts',
+  myLicensePlates: '/me/license-plates',
+  cardRequests: '/card-requests'
 } as const
 const resourceSchemas = {
   bookings: bookingPage,
@@ -81,7 +93,9 @@ const resourceSchemas = {
   users: backendSchemas.users,
   orders: backendSchemas.transactions,
   audit: backendSchemas.systemLogs,
-  receipts: backendSchemas.paymentReceipts
+  receipts: backendSchemas.paymentReceipts,
+  myLicensePlates: licensePlateListSchema,
+  cardRequests: cardRequestListSchema
 } as const
 const queryKeys = {
   bookings: ['page', 'size'],
@@ -92,10 +106,12 @@ const queryKeys = {
   sessions: ['page', 'size', 'cardId', 'status', 'search', 'from', 'to', 'sort'],
   scans: ['page', 'size', 'uid', 'gate', 'decision', 'from', 'to', 'sort'],
   cards: ['page', 'size', 'ownerId', 'search', 'effectiveStatus', 'sort'],
-  users: ['page', 'size', 'search', 'status', 'sort'],
+  users: ['page', 'size', 'search', 'licensePlate', 'status', 'sort'],
   orders: ['page', 'size', 'cardId', 'status', 'applied', 'from', 'to', 'sort'],
   audit: ['page', 'size', 'entityType', 'entityId', 'from', 'to', 'sort'],
-  receipts: ['page', 'size', 'orderId', 'processingStatus', 'from', 'to', 'sort']
+  receipts: ['page', 'size', 'orderId', 'processingStatus', 'from', 'to', 'sort'],
+  myLicensePlates: ['search'],
+  cardRequests: []
 } as const
 const identifier = z.guid()
 const createCard = z.strictObject({ uid: z.string().min(1).max(64), ownerId: identifier })
@@ -104,17 +120,20 @@ const cardStatus = z.strictObject({
   status: z.enum(['ENABLED', 'BLOCKED']),
   reason: z.string().min(1).max(500)
 })
+const licensePlateText = z.string().transform(normalizeLicensePlate).refine(isLicensePlate)
 const createUser = z.strictObject({
   username: z.string().min(1).max(100),
   initialPassword: z.string().min(1).max(200),
   fullName: z.string().min(1).max(200),
-  phone: z.string().nullable()
+  phone: z.string().nullable(),
+  licensePlates: z.array(licensePlateText).max(20).optional()
 })
 const updateUser = z.strictObject({
   id: identifier,
   fullName: z.string().min(1).max(200),
   phone: z.string().nullable(),
-  status: z.enum(['ACTIVE', 'DISABLED'])
+  status: z.enum(['ACTIVE', 'DISABLED']),
+  licensePlates: z.array(licensePlateText).max(20).optional()
 })
 const createRenewalOrder = z.strictObject({
   cardId: identifier,
@@ -158,7 +177,26 @@ const registerRequest = z.strictObject({
   username: z.string().transform(normalizeUsername).refine(isUsername),
   password: z.string().refine(isPasswordLength),
   fullName: z.string().trim().min(1).max(100),
-  phone: z.string().trim().max(20).nullable()
+  phone: z.string().trim().min(7).max(20).refine(isPhone)
+})
+
+const addLicensePlate = z.strictObject({
+  plateNumber: licensePlateText
+})
+const deleteLicensePlate = z.strictObject({
+  id: identifier
+})
+const createCardRequest = z.strictObject({
+  licensePlates: z.array(licensePlateText).max(20),
+  packageId: identifier.nullable().optional(),
+  idempotencyKey: identifier
+})
+const payCardRequest = z.strictObject({
+  id: identifier,
+  scenario: z.enum(['SUCCESS', 'FAILURE'])
+})
+const reconcileCardRequest = z.strictObject({
+  id: identifier
 })
 
 const loginRequest = z.strictObject({
@@ -198,7 +236,12 @@ const writeSchemas: Record<ManagementAction, z.ZodType> = {
       .trim()
       .regex(/^S[1-9]\d*$/)
       .max(10)
-  })
+  }),
+  addLicensePlate,
+  deleteLicensePlate,
+  createCardRequest,
+  payCardRequest,
+  reconcileCardRequest
 }
 
 function buildWriteRequest(
@@ -208,7 +251,7 @@ function buildWriteRequest(
   path: string
   method: 'POST' | 'PATCH' | 'PUT' | 'DELETE'
   headers?: Record<string, string>
-  body: unknown
+  body?: unknown
   responseSchema: z.ZodType
   invalidateSession?: boolean
 } {
@@ -235,7 +278,8 @@ function buildWriteRequest(
           username: value.username,
           initialPassword: value.initialPassword,
           fullName: value.fullName,
-          phone: value.phone
+          phone: value.phone,
+          ...(value.licensePlates !== undefined ? { licensePlates: value.licensePlates } : {})
         },
         responseSchema: backendSchemas.users.shape.items.element
       }
@@ -243,7 +287,12 @@ function buildWriteRequest(
       return {
         path: `/admin/users/${value.id}`,
         method: 'PATCH',
-        body: { fullName: value.fullName, phone: value.phone, status: value.status },
+        body: {
+          fullName: value.fullName,
+          phone: value.phone,
+          status: value.status,
+          ...(value.licensePlates !== undefined ? { licensePlates: value.licensePlates } : {})
+        },
         responseSchema: backendSchemas.users.shape.items.element
       }
     case 'createRenewalOrder':
@@ -350,6 +399,44 @@ function buildWriteRequest(
         method: 'DELETE',
         body: undefined,
         responseSchema: backendSchemas.occupancy
+      }
+    case 'addLicensePlate':
+      return {
+        path: '/me/license-plates',
+        method: 'POST',
+        body: { plateNumber: value.plateNumber },
+        responseSchema: licensePlateItemSchema
+      }
+    case 'deleteLicensePlate':
+      return {
+        path: `/me/license-plates/${value.id}`,
+        method: 'DELETE',
+        responseSchema: z.null()
+      }
+    case 'createCardRequest':
+      return {
+        path: '/card-requests',
+        method: 'POST',
+        headers: { 'Idempotency-Key': String(value.idempotencyKey) },
+        body: {
+          licensePlates: value.licensePlates,
+          ...(value.packageId ? { packageId: value.packageId } : {})
+        },
+        responseSchema: cardRequestSchema
+      }
+    case 'payCardRequest':
+      return {
+        path: `/card-requests/${value.id}/pay`,
+        method: 'POST',
+        body: { scenario: value.scenario },
+        responseSchema: cardRequestSchema
+      }
+    case 'reconcileCardRequest':
+      return {
+        path: `/card-requests/${value.id}/reconcile`,
+        method: 'POST',
+        body: {},
+        responseSchema: cardRequestSchema
       }
   }
 }

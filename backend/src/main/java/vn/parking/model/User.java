@@ -1,6 +1,9 @@
 package vn.parking.model;
 
 import jakarta.persistence.*;
+import java.util.*;
+import org.hibernate.annotations.Fetch;
+import org.hibernate.annotations.FetchMode;
 
 @Entity
 @Table(name = "users")
@@ -22,4 +25,13 @@ public class User extends BaseEntity {
 
   @Column(name = "status", nullable = false)
   public String status;
+
+  @OneToMany(
+      mappedBy = "user",
+      cascade = CascadeType.ALL,
+      orphanRemoval = true,
+      fetch = FetchType.EAGER)
+  @Fetch(FetchMode.SELECT)
+  @OrderBy("createdAt ASC, id ASC")
+  public List<UserLicensePlate> licensePlates = new ArrayList<>();
 }

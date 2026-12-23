@@ -5,7 +5,7 @@ export type RegisterRequest = {
   username: string
   password: string
   fullName: string
-  phone: string | null
+  phone: string
 }
 export type AuthenticatedUser = BackendData['currentUser']
 
@@ -15,6 +15,20 @@ export function normalizeUsername(value: string): string {
 
 export function isUsername(value: string): boolean {
   return /^[a-z0-9._-]{3,50}$/.test(value)
+}
+
+export function isPhone(value: string): boolean {
+  const clean = value.trim()
+  return clean.length >= 7 && clean.length <= 20 && /^[+0-9][0-9 .()-]{6,19}$/.test(clean)
+}
+
+export function normalizeLicensePlate(value: string): string {
+  return value.trim().toUpperCase()
+}
+
+export function isLicensePlate(value: string): boolean {
+  const clean = normalizeLicensePlate(value)
+  return /^[0-9]{2}[A-Z]-[0-9]{3}\.[0-9]{2}$/.test(clean)
 }
 
 export function isPasswordLength(value: string): boolean {

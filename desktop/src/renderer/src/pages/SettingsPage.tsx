@@ -1,4 +1,5 @@
 import { BrandLogo } from '../components/BrandLogo'
+import { MyLicensePlatesPanel } from '../components/MyLicensePlatesPanel'
 import { useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Activity, Bell, Info, Monitor, Palette, RotateCcw, Server, Shield } from 'lucide-react'
 import { useOutletContext } from 'react-router'
@@ -636,6 +637,7 @@ function AccountSecurityForms({
           </div>
         </form>
       </Card>
+      <MyLicensePlatesPanel onNotify={onNotify} />
       <Card
         title="Đổi mật khẩu"
         description="Sau khi đổi mật khẩu thành công, phiên hiện tại sẽ kết thúc để đăng nhập lại."
