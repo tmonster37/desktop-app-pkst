@@ -91,6 +91,7 @@ export type ManagementResource =
   | 'myBookings'
   | 'bookingAvailability'
   | 'parkingReport'
+  | 'parkingFee'
 export type ManagementQuery = Record<string, string | number | undefined>
 export type ManagementAction =
   | 'createCard'
@@ -103,8 +104,12 @@ export type ManagementAction =
   | 'correctSession'
   | 'parkingAssess'
   | 'parkingCash'
+  | 'parkingQr'
+  | 'parkingQrReconcile'
   | 'createBooking'
   | 'confirmBooking'
   | 'cancelBooking'
   | 'updateProfile'
   | 'changePassword'
+  | 'createParkingSlot'
+  | 'deleteParkingSlot'

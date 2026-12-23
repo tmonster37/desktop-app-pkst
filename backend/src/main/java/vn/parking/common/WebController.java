@@ -46,6 +46,8 @@ public class WebController {
 
   public record Correction(String action, String reason) {}
 
+  public record CreateSlot(String code) {}
+
   @GetMapping("/admin/users")
   Object users(@RequestParam Map<String, String> q) {
     return queries.list("users", q, Actor.current());
@@ -118,6 +120,17 @@ public class WebController {
   @GetMapping("/parking/occupancy")
   Object occupancy() {
     return parking.occupancy();
+  }
+
+  @PostMapping("/admin/parking/slots")
+  ResponseEntity<?> createSlot(@RequestBody(required = false) CreateSlot r) {
+    return ResponseEntity.status(201)
+        .body(parking.createSlot(r == null ? null : r.code(), Actor.current()));
+  }
+
+  @DeleteMapping("/admin/parking/slots/{code}")
+  Object deleteSlot(@PathVariable String code) {
+    return parking.deleteSlot(code, Actor.current());
   }
 
   @GetMapping("/devices/summary")

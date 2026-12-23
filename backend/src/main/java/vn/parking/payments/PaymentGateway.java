@@ -26,5 +26,10 @@ public interface PaymentGateway {
 
   QueryResult query(RenewalOrder order);
 
+  Link createLink(
+      long orderCode, long amountVnd, String description, String returnUrl, Instant expiresAt);
+
+  QueryResult queryLink(long orderCode, String currency);
+
   VerifiedPayment verify(JsonNode body);
 }

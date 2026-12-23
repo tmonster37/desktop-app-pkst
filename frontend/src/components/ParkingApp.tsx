@@ -196,7 +196,7 @@ export default function ParkingApp() {
   } else if (path === "/bookings" || path === "/admin/bookings") {
     content = <Bookings key={path} admin={path === "/admin/bookings"} />;
   } else if (path === "/parking") {
-    content = <ParkingMonitor />;
+    content = <ParkingMonitor admin={admin} />;
   } else if (path === "/profile" || path === "/settings") {
     content = (
       <Profile

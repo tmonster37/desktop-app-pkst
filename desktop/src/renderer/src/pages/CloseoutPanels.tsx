@@ -1,5 +1,8 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { Copy, ExternalLink, QrCode, RefreshCw } from 'lucide-react'
+import QRCode from 'qrcode'
+import type { BackendData } from '../../../shared/apiContracts'
 import { managementRead, managementWrite, unconfirmedWriteMessage } from '../api/services'
 import { useAuth } from '../auth/authStore'
 import { Button, Input, Select } from '../components/ui/Controls'
@@ -8,7 +11,19 @@ import { useMonitoringStore } from '../stores/monitoringStore'
 import { exportRowsToCsv } from '../utils/exportCsv'
 
 type Booking = { id: string; startAt: string; endAt: string; status: string }
-type Fee = { amountVnd: string; receiptId: string | null }
+type SessionPage = BackendData['parkingSessions']
+type Fee = {
+  sessionId?: string
+  amountVnd: string
+  receiptId: string | null
+  paidAt?: string | null
+  paymentMethod?: string | null
+  qrOrderId?: string | null
+  qrStatus?: string | null
+  qrPayload?: string | null
+  checkoutUrl?: string | null
+  qrExpiresAt?: string | null
+}
 type Report = { days: Array<{ date: string; entries: number; exits: number; cashRevenueVnd: string }> }
 
 const labels: Record<string, string> = {
@@ -148,6 +163,8 @@ export function CashConsole(): React.JSX.Element {
   const [checked, setChecked] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [note, setNote] = useState('')
+  const [qrState, setQrState] = useState<{ payload: string; url: string } | null>(null)
   const autoRefresh = useMonitoringStore((state) => state.autoRefresh)
 
   const report = useQuery({
@@ -156,7 +173,60 @@ export function CashConsole(): React.JSX.Element {
     enabled: range !== null && Boolean(account),
     queryFn: ({ signal }) => managementRead<Report>('parkingReport', range!, signal)
   })
+  const closedSessions = useQuery({
+    queryKey: ['management', 'closedSessions', account],
+    enabled: Boolean(account),
+    queryFn: ({ signal }) =>
+      managementRead<SessionPage>('sessions', { status: 'CLOSED', size: 10 }, signal)
+  })
   const days = report.data?.days
+
+  useEffect(() => {
+    const payload = fee?.qrPayload
+    if (!payload) return
+    let live = true
+    void QRCode.toDataURL(payload, { width: 220, margin: 2 })
+      .then((url) => {
+        if (live) setQrState({ payload, url })
+      })
+      .catch(() => {
+        if (live) setQrState(null)
+      })
+    return () => {
+      live = false
+    }
+  }, [fee?.qrPayload])
+
+  const liveFeePolling = Boolean(feeSessionId && fee && !fee.receiptId && fee.qrStatus === 'PENDING')
+  const liveFeeQuery = useQuery({
+    queryKey: ['management', 'parkingFee-live', account, feeSessionId],
+    enabled: liveFeePolling && Boolean(account),
+    refetchInterval: liveFeePolling ? 2000 : false,
+    retry: false,
+    queryFn: ({ signal }) =>
+      managementRead<Fee>('parkingFee', { sessionId: feeSessionId }, signal)
+  })
+
+  useEffect(() => {
+    const polled = liveFeeQuery.data
+    if (!polled || !fee) return
+    if (
+      polled.receiptId !== fee.receiptId ||
+      polled.qrStatus !== fee.qrStatus ||
+      polled.qrPayload !== fee.qrPayload
+    ) {
+      queueMicrotask(() => {
+        setFee(polled)
+        if (polled.receiptId) {
+          setNote(`Đã thanh toán phí gửi xe qua ${polled.paymentMethod ?? 'PAYOS'}!`)
+          if (range) void report.refetch()
+        }
+      })
+    }
+  }, [liveFeeQuery.data, fee, range, report])
+
+  const qrDataUrl =
+    fee?.qrPayload && qrState?.payload === fee.qrPayload ? qrState.url : null
 
   const assess = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault()
@@ -166,6 +236,7 @@ export function CashConsole(): React.JSX.Element {
     setChecked(false)
     setReason('')
     setError('')
+    setNote('')
     try {
       const id = sessionId.trim()
       const result = await managementWrite<Fee>('parkingAssess', { id, vehicleType: vehicle })
@@ -178,11 +249,74 @@ export function CashConsole(): React.JSX.Element {
     }
   }
 
+  const createQr = async (): Promise<void> => {
+    if (busy || !feeSessionId) return
+    setBusy(true)
+    setError('')
+    setNote('')
+    try {
+      const result = await managementWrite<Fee>('parkingQr', { id: feeSessionId })
+      setFee(result)
+      if (result.receiptId) {
+        setNote('Phiên gửi xe này đã được thanh toán.')
+        if (range) void report.refetch()
+      } else {
+        setNote('Đã tạo mã QR PayOS. Tự động cập nhật mỗi 2 giây sau khi chuyển khoản.')
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Không tạo được mã QR PayOS.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const reconcileQr = async (): Promise<void> => {
+    if (busy || !feeSessionId) return
+    setBusy(true)
+    setError('')
+    setNote('')
+    try {
+      const result = await managementWrite<Fee>('parkingQrReconcile', { id: feeSessionId })
+      setFee(result)
+      if (result.receiptId) {
+        setNote(`Đã đối soát thành công qua ${result.paymentMethod ?? 'PAYOS'}!`)
+        if (range) void report.refetch()
+      } else {
+        setNote(`Trạng thái đơn QR hiện tại: ${result.qrStatus ?? 'CHƯA CÓ ĐƠN'}.`)
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Không đối soát được giao dịch PayOS.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const openCheckout = async (url: string): Promise<void> => {
+    const opener = window.parkingDesktop?.native?.openExternalUrl
+    if (!opener) {
+      setError('Ứng dụng chưa hỗ trợ mở liên kết ngoài.')
+      return
+    }
+    const ok = await opener(url)
+    if (!ok) setError('Không mở được trang thanh toán trên trình duyệt.')
+  }
+
+  const copyQr = async (): Promise<void> => {
+    if (!fee?.qrPayload) return
+    try {
+      await navigator.clipboard.writeText(fee.qrPayload)
+      setNote('Đã sao chép chuỗi QR PayOS.')
+    } catch {
+      setError('Không sao chép được chuỗi QR.')
+    }
+  }
+
   const cash = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault()
     if (busy || !checked || !fee || fee.receiptId || !reason.trim()) return
     setBusy(true)
     setError('')
+    setNote('')
     try {
       setFee(await managementWrite<Fee>('parkingCash', { id: feeSessionId, reason: reason.trim() }))
       setChecked(false)
@@ -200,8 +334,8 @@ export function CashConsole(): React.JSX.Element {
 
   return (
     <Card
-      title="Phí gửi xe và báo cáo tiền mặt"
-      description="Tổng hợp doanh thu tiền mặt theo ngày Việt Nam và tra cứu thu phí theo phiên."
+      title="Phí gửi xe (Tiền mặt & PayOS QR)"
+      description="Tổng hợp doanh thu phí gửi xe theo ngày Việt Nam (gồm tiền mặt và QR PayOS), tách riêng với gia hạn thẻ RFID."
     >
       <form
         className="management-toolbar"
@@ -279,6 +413,29 @@ export function CashConsole(): React.JSX.Element {
       )}
 
       <div className="management-section">
+        {closedSessions.data && closedSessions.data.items.length > 0 && (
+          <div style={{ marginBottom: 12, maxWidth: 460 }}>
+            <Select
+              label="Chọn nhanh phiên đã đóng gần đây"
+              value={sessionId}
+              options={[
+                { value: '', label: '-- Chọn một phiên đã đóng (CLOSED) --' },
+                ...closedSessions.data.items.map((item) => ({
+                  value: item.id,
+                  label: `${item.entryPlate ?? item.cardUid} · Ra ${item.exitAt ? date(item.exitAt) : '—'} · ${item.id.slice(0, 8)}`
+                }))
+              ]}
+              onChange={(event) => {
+                setSessionId(event.target.value)
+                setFee(null)
+                setChecked(false)
+                setError('')
+                setNote('')
+              }}
+            />
+          </div>
+        )}
+
         <form className="management-toolbar" style={{ marginBottom: 0, borderBottom: 0, paddingBottom: 0 }} onSubmit={(event) => void assess(event)}>
           <Input
             label="UUID phiên gửi xe"
@@ -298,8 +455,8 @@ export function CashConsole(): React.JSX.Element {
             disabled={busy}
             value={vehicle}
             options={[
-              { value: 'CAR', label: 'Ô tô' },
-              { value: 'MOTORCYCLE', label: 'Xe máy' }
+              { value: 'CAR', label: 'Ô tô (10.000đ/giờ)' },
+              { value: 'MOTORCYCLE', label: 'Xe máy (5.000đ/giờ)' }
             ]}
             onChange={(event) => {
               setVehicle(event.target.value === 'MOTORCYCLE' ? 'MOTORCYCLE' : 'CAR')
@@ -318,40 +475,115 @@ export function CashConsole(): React.JSX.Element {
           </div>
         )}
 
+        {note && (
+          <div role="status" className="ds-banner" data-tone="success">
+            <span>{note}</span>
+          </div>
+        )}
+
         {fee && (
           <div role="status" className="ds-banner" data-tone={fee.receiptId ? 'success' : 'info'}>
             <span>
               Phí: <strong>{money(fee.amountVnd)}</strong>
-              {fee.receiptId ? ` · Phiếu thu ${fee.receiptId}` : ''}
+              {fee.receiptId
+                ? ` · Đã thanh toán (${fee.paymentMethod ?? 'CASH'}) · Phiếu ${fee.receiptId}`
+                : ' · Chưa thanh toán'}
             </span>
           </div>
         )}
 
         {fee && !fee.receiptId && fee.amountVnd !== '0' && (
-          <form className="management-form" onSubmit={(event) => void cash(event)}>
-            <Input
-              label="Lý do thu tiền"
-              required
-              maxLength={255}
-              value={reason}
-              disabled={busy}
-              onChange={(event) => setReason(event.target.value)}
-            />
-            <label className="ds-checkbox">
-              <input
-                type="checkbox"
-                checked={checked}
-                disabled={busy}
-                onChange={(event) => setChecked(event.target.checked)}
-              />
-              <span>Đã nhận đủ tiền mặt</span>
-            </label>
+          <div className="management-form" style={{ marginTop: 12 }}>
             <div className="management-actions">
-              <Button type="submit" loading={busy} disabled={busy || !checked || !reason.trim()}>
-                Ghi nhận tiền mặt
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                icon={<QrCode size={15} />}
+                loading={busy}
+                onClick={() => void createQr()}
+              >
+                Tạo mã QR PayOS
               </Button>
+              {fee.qrOrderId && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  icon={<RefreshCw size={15} />}
+                  loading={busy}
+                  onClick={() => void reconcileQr()}
+                >
+                  Đối soát PayOS
+                </Button>
+              )}
+              {fee.checkoutUrl && /^https:\/\//i.test(fee.checkoutUrl) && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  icon={<ExternalLink size={15} />}
+                  onClick={() => void openCheckout(fee.checkoutUrl!)}
+                >
+                  Mở trang thanh toán PayOS
+                </Button>
+              )}
             </div>
-          </form>
+
+            {qrDataUrl && fee.qrStatus === 'PENDING' && (
+              <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'center' }}>
+                <div className="payment-qr-box">
+                  <img src={qrDataUrl} alt="Mã QR PayOS phí gửi xe" width={200} height={200} />
+                </div>
+                <div style={{ display: 'grid', gap: 6 }}>
+                  <strong>Quét VietQR để thanh toán {money(fee.amountVnd)}</strong>
+                  <span className="parking-meta">
+                    Trạng thái: <Badge tone="warning">{fee.qrStatus}</Badge>
+                    {fee.qrExpiresAt ? ` · Hết hạn ${date(fee.qrExpiresAt)}` : ''}
+                  </span>
+                  <span className="parking-meta">
+                    Tự động kiểm tra mỗi 2 giây sau khi khách chuyển khoản.
+                  </span>
+                  <div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      icon={<Copy size={14} />}
+                      onClick={() => void copyQr()}
+                    >
+                      Sao chép chuỗi QR
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <form className="management-form" onSubmit={(event) => void cash(event)}>
+              <Input
+                label="Lý do thu tiền mặt (nếu không quét QR)"
+                required
+                maxLength={255}
+                value={reason}
+                disabled={busy}
+                onChange={(event) => setReason(event.target.value)}
+              />
+              <label className="ds-checkbox">
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  disabled={busy}
+                  onChange={(event) => setChecked(event.target.checked)}
+                />
+                <span>Đã nhận đủ tiền mặt</span>
+              </label>
+              <div className="management-actions">
+                <Button type="submit" loading={busy} disabled={busy || !checked || !reason.trim()}>
+                  Ghi nhận tiền mặt
+                </Button>
+              </div>
+            </form>
+          </div>
         )}
       </div>
     </Card>

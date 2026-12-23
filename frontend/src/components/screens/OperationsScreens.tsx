@@ -3,11 +3,13 @@
 import { ParkingFinance } from "./ParkingFinance";
 
 import { useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
   Activity,
   ArrowRight,
   BarChart3,
+  Box,
   CarFront,
   Cpu,
   CreditCard,
@@ -15,13 +17,33 @@ import {
   History,
   LayoutGrid,
   List,
+  Navigation,
   ParkingSquare,
+  Plus,
   RefreshCw,
   Search,
   ShieldCheck,
+  Trash2,
   Users,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
-import { Row, date } from "@/lib/api";
+import { ApiError, Row, api, date, mutate } from "@/lib/api";
+import {
+  computeEntryGuidance,
+  computeExitGuidance,
+  formatElapsedDuration,
+  isKnownSlotId,
+  resolveGuidanceSlot,
+  type RouteResult,
+} from "@/lib/parkingNavigation";
+import {
+  formatPlateForSpeech,
+  readVoiceEnabled,
+  speakVietnamese,
+  stopVoice,
+  writeVoiceEnabled,
+} from "@/lib/voiceGuide";
 import { exportRowsToCsv } from "@/lib/exportCsv";
 import { useResource } from "@/lib/useResource";
 import {
@@ -347,15 +369,168 @@ export function Dashboard({ user }: { user: Row }) {
   );
 }
 
-export function ParkingMonitor() {
+function buildWebOverlayCoords(slotOrder: string[]): {
+  width: number;
+  coords: Record<string, [number, number]>;
+} {
+  const count = Math.max(1, slotOrder.length);
+  const step = count <= 4 ? 130 : 112;
+  const firstSlotX = 180;
+  const lastSlotX = firstSlotX + (count - 1) * step;
+  const width = Math.max(640, lastSlotX + 180);
+  const coords: Record<string, [number, number]> = {
+    GATE_IN: [56, 92],
+    GATE_OUT: [width - 56, 92],
+  };
+  const offset = (width - (lastSlotX + firstSlotX)) / 2;
+  for (let i = 0; i < slotOrder.length; i++) {
+    const x = firstSlotX + i * step + offset;
+    coords[`LANE_${i + 1}`] = [x, 92];
+    coords[slotOrder[i]] = [x, 32];
+  }
+  return { width, coords };
+}
+
+function WebRouteBanner({ route }: { route: RouteResult }) {
+  const { width, coords } = buildWebOverlayCoords(route.slotOrder);
+  const points = route.nodes
+    .map((id) => coords[id])
+    .filter((pt): pt is [number, number] => Boolean(pt))
+    .map((pt) => pt.join(","))
+    .join(" ");
+  const isExit = route.mode === "exit";
+  const color = isExit ? "#d97706" : "var(--primary)";
+  const [tx, ty] = coords[route.to] ?? [56, 92];
+  const gateOutX = coords.GATE_OUT[0];
+  return (
+    <div className={`web-route-banner ${isExit ? "is-exit" : ""}`}>
+      <div className="web-route-head">
+        <span className="web-route-title">
+          <Navigation size={15} aria-hidden="true" />
+          <strong>
+            {isExit ? "Lộ trình lấy xe ra cổng" : "Chỉ dẫn đỗ xe (Dijkstra)"}
+          </strong>
+        </span>
+        <span className={`badge ${isExit ? "pending" : "free"}`}>
+          {route.summary}
+        </span>
+      </div>
+      <svg
+        viewBox={`0 0 ${width} 124`}
+        className="web-route-svg"
+        role="img"
+        aria-label={`Sơ đồ lộ trình ${route.summary}`}
+      >
+        <line x1="56" y1="92" x2={gateOutX} y2="92" className="web-route-base" />
+        {route.slotOrder.map((code) => {
+          const [cx] = coords[code] ?? [0, 0];
+          return (
+            <line
+              key={`branch-${code}`}
+              x1={cx}
+              y1="32"
+              x2={cx}
+              y2="92"
+              className="web-route-base"
+            />
+          );
+        })}
+        <polyline
+          points={points}
+          fill="none"
+          stroke={color}
+          strokeWidth="5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="web-route-path"
+        />
+        <circle cx="56" cy="92" r="7" fill="var(--surface)" stroke="var(--primary)" strokeWidth="3" />
+        <text x="56" y="116" textAnchor="middle" className="web-route-label">
+          VÀO
+        </text>
+        <circle cx={gateOutX} cy="92" r="7" fill="var(--surface)" stroke="#d97706" strokeWidth="3" />
+        <text x={gateOutX} y="116" textAnchor="middle" className="web-route-label">
+          RA
+        </text>
+        {route.slotOrder.map((code) => {
+          const [cx, cy] = coords[code] ?? [0, 0];
+          const active = route.targetSlotId === code;
+          return (
+            <g key={code}>
+              <rect
+                x={cx - 22}
+                y={cy - 14}
+                width="44"
+                height="26"
+                rx="6"
+                fill={active ? color : "var(--surface)"}
+                stroke={active ? color : "var(--control-border)"}
+                strokeWidth="2"
+              />
+              <text
+                x={cx}
+                y={cy + 3}
+                textAnchor="middle"
+                className="web-route-slot-text"
+                fill={active ? "#ffffff" : "var(--ink)"}
+              >
+                {code}
+              </text>
+            </g>
+          );
+        })}
+        <circle cx={tx} cy={ty} r="5" fill="#ffffff" stroke={color} strokeWidth="2.5" opacity="0.9" />
+      </svg>
+      <ol className="web-route-steps">
+        {route.instructions.map((step, i) => (
+          <li key={i}>{step}</li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+const ParkingDigitalTwin3D = dynamic(
+  () => import("../parking/ParkingDigitalTwin3D"),
+  {
+    ssr: false,
+    loading: () => <SkeletonRows rows={4} />,
+  },
+);
+
+function webSlotErrorMessage(err: unknown): string {
+  if (err instanceof ApiError) {
+    if (err.status === 403) return "Chỉ quản trị viên mới được thêm hoặc xóa ô đỗ.";
+    if (err.code === "MAX_SLOTS_REACHED") return "Đã đạt giới hạn tối đa 24 vị trí đỗ.";
+    if (err.code === "SLOT_CODE_EXISTS") return "Mã vị trí đỗ đã tồn tại.";
+    if (err.code === "MIN_SLOT_REQUIRED") return "Phải giữ lại ít nhất 1 vị trí đỗ.";
+    if (err.code === "SLOT_HAS_HISTORY")
+      return "Không thể xóa vì ô đỗ đã có lịch sử đặt chỗ hoặc phiên gửi xe.";
+  }
+  return "Không thể cập nhật vị trí đỗ. Vui lòng thử lại.";
+}
+
+export function ParkingMonitor({ admin = false }: { admin?: boolean }) {
   const occupancy = useResource<Row>("/parking/occupancy", true, undefined, ["parking.slot."]);
-  const [view, setView] = useState<"map" | "list">("map");
+  const [view, setView] = useState<"map" | "3d" | "list">("map");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null);
+  const [manualGuideSlot, setManualGuideSlot] = useState<string | null>(null);
+  const [slotBusy, setSlotBusy] = useState(false);
+  const [confirmDeleteSlot, setConfirmDeleteSlot] = useState<string | null>(null);
+  const [slotNotice, setSlotNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+
+  const [finderQuery, setFinderQuery] = useState("");
+  const [finderBusy, setFinderBusy] = useState(false);
+  const [finderError, setFinderError] = useState<string | null>(null);
+  const [finderResults, setFinderResults] = useState<Row[] | null>(null);
+  const [foundVehicle, setFoundVehicle] = useState<Row | null>(null);
+  const [voiceEnabled, setVoiceEnabled] = useState<boolean>(() => readVoiceEnabled());
 
   const o = occupancy.data;
   const slots: Row[] = o?.slots ?? [];
+  const slotIds = slots.map((s) => String(s.slotId));
   const filteredSlots = slots.filter((slot) => {
     const idMatch = String(slot.slotId)
       .toLowerCase()
@@ -367,6 +542,158 @@ export function ParkingMonitor() {
   });
   const selectedSlot =
     slots.find((s) => s.slotId === selectedSlotId) ?? slots[0] ?? null;
+
+  const guidedSuggestedSlot = !occupancy.error
+    ? resolveGuidanceSlot(
+        o
+          ? {
+              stale: Boolean(o.stale),
+              unknownCount: Number(o.unknownCount ?? 0),
+              suggestedSlot:
+                typeof o.suggestedSlot === "string" ? o.suggestedSlot : null,
+              slots: slots.map((s) => ({
+                slotId: String(s.slotId),
+                state: String(s.state),
+              })),
+            }
+          : undefined,
+      )
+    : null;
+
+  const activeRoute: RouteResult | null = foundVehicle?.slotCode
+    ? computeExitGuidance(String(foundVehicle.slotCode), slotIds)
+    : manualGuideSlot &&
+        slots.some((s) => s.slotId === manualGuideSlot && s.state === "FREE")
+      ? computeEntryGuidance(manualGuideSlot, slotIds)
+      : computeEntryGuidance(guidedSuggestedSlot, slotIds);
+
+  const handleAddSlot = async () => {
+    if (!admin || slotBusy) return;
+    setSlotBusy(true);
+    setSlotNotice(null);
+    setConfirmDeleteSlot(null);
+    try {
+      const updated = await mutate<Row>("/admin/parking/slots", {}, "POST");
+      const nextSlots: Row[] = updated?.slots ?? [];
+      const newest = nextSlots.find((s) => !slotIds.includes(String(s.slotId)));
+      if (newest) setSelectedSlotId(String(newest.slotId));
+      setSlotNotice({
+        kind: "ok",
+        text: newest
+          ? `Đã thêm vị trí đỗ ${String(newest.slotId)} (tổng ${String(updated?.capacity ?? nextSlots.length)} ô).`
+          : `Đã thêm vị trí đỗ mới (tổng ${String(updated?.capacity ?? nextSlots.length)} ô).`,
+      });
+      occupancy.refresh();
+    } catch (err) {
+      setSlotNotice({ kind: "error", text: webSlotErrorMessage(err) });
+    } finally {
+      setSlotBusy(false);
+    }
+  };
+
+  const handleDeleteSlot = async (code: string) => {
+    if (!admin || slotBusy) return;
+    setSlotBusy(true);
+    setSlotNotice(null);
+    try {
+      const updated = await api<Row>(
+        "/admin/parking/slots/" + encodeURIComponent(code),
+        { method: "DELETE" },
+      );
+      setConfirmDeleteSlot(null);
+      if (selectedSlotId === code) setSelectedSlotId(null);
+      if (manualGuideSlot === code) setManualGuideSlot(null);
+      setSlotNotice({
+        kind: "ok",
+        text: `Đã xóa vị trí đỗ ${code} (còn ${String(updated?.capacity ?? "")} ô).`,
+      });
+      occupancy.refresh();
+    } catch (err) {
+      setSlotNotice({ kind: "error", text: webSlotErrorMessage(err) });
+    } finally {
+      setSlotBusy(false);
+    }
+  };
+
+  const toggleVoice = () => {
+    const next = !voiceEnabled;
+    setVoiceEnabled(next);
+    writeVoiceEnabled(next);
+    if (next) speakVietnamese("Đã bật hướng dẫn bằng giọng nói tiếng Việt.");
+    else stopVoice();
+  };
+
+  const readActiveGuidance = () => {
+    if (foundVehicle) {
+      const plateText = foundVehicle.entryPlate
+        ? `biển số ${formatPlateForSpeech(String(foundVehicle.entryPlate))}`
+        : `thẻ ${String(foundVehicle.cardUid)}`;
+      if (foundVehicle.slotCode) {
+        const exitRoute = computeExitGuidance(String(foundVehicle.slotCode), slotIds);
+        const dist = exitRoute
+          ? ` Lộ trình ra cổng khoảng ${exitRoute.distanceMeters} mét.`
+          : "";
+        speakVietnamese(
+          `Xe ${plateText} đang đỗ tại ô ${String(foundVehicle.slotCode)}.${dist}`,
+          { interrupt: true },
+        );
+      } else {
+        speakVietnamese(
+          `Xe ${plateText} đang ở trong bãi, chưa cố định vị trí ô đỗ.`,
+          { interrupt: true },
+        );
+      }
+      return;
+    }
+    if (activeRoute) {
+      speakVietnamese(activeRoute.instructions.join(" "), { interrupt: true });
+    }
+  };
+
+  const runFinder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const term = finderQuery.trim();
+    if (!term || finderBusy) return;
+    setFinderBusy(true);
+    setFinderError(null);
+    try {
+      const params = new URLSearchParams({
+        status: "OPEN",
+        search: term,
+        size: "10",
+      });
+      const res = await api("/parking/sessions?" + params.toString());
+      const items: Row[] = res?.items ?? [];
+      setFinderResults(items);
+      const first = items[0] ?? null;
+      setFoundVehicle(first);
+      setManualGuideSlot(null);
+      if (first?.slotCode && isKnownSlotId(String(first.slotCode), slotIds)) {
+        setSelectedSlotId(String(first.slotCode));
+        setView("map");
+      }
+      if (voiceEnabled) {
+        if (!first) {
+          speakVietnamese("Không tìm thấy xe đang gửi khớp thông tin.");
+        } else {
+          const plateText = first.entryPlate
+            ? `biển số ${formatPlateForSpeech(String(first.entryPlate))}`
+            : `thẻ ${String(first.cardUid)}`;
+          speakVietnamese(
+            first.slotCode
+              ? `Tìm thấy xe ${plateText} tại ô ${String(first.slotCode)}.`
+              : `Tìm thấy xe ${plateText} đang trong bãi, chưa cố định ô đỗ.`,
+          );
+        }
+      }
+    } catch {
+      setFinderError("Không tra cứu được xe đang gửi. Kiểm tra kết nối máy chủ.");
+      setFinderResults(null);
+      setFoundVehicle(null);
+    } finally {
+      setFinderBusy(false);
+    }
+  };
 
   const capacity = o?.capacity ?? slots.length;
   const knownRate =
@@ -381,20 +708,155 @@ export function ParkingMonitor() {
       <Heading
         eyebrow="TRUNG TÂM GIÁM SÁT"
         title="Giám sát bãi đỗ"
-        description="Theo dõi trạng thái cảm biến từng vị trí (polling 3 giây, tạm dừng khi ẩn tab)."
+        description="Tìm xe đã gửi, điều hướng Dijkstra đến ô gợi ý và theo dõi cảm biến thời gian thực."
         action={
-          <button
-            type="button"
-            className="button secondary"
-            onClick={occupancy.refresh}
-          >
-            <RefreshCw size={15} aria-hidden="true" />
-            Làm mới
-          </button>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button
+              type="button"
+              className={`button sm ${voiceEnabled ? "primary" : "secondary"}`}
+              aria-pressed={voiceEnabled}
+              onClick={toggleVoice}
+            >
+              {voiceEnabled ? (
+                <Volume2 size={15} aria-hidden="true" />
+              ) : (
+                <VolumeX size={15} aria-hidden="true" />
+              )}
+              {voiceEnabled ? "Giọng nói: Bật" : "Giọng nói: Tắt"}
+            </button>
+            {(activeRoute || foundVehicle) && (
+              <button
+                type="button"
+                className="button sm secondary"
+                onClick={readActiveGuidance}
+              >
+                <Volume2 size={15} aria-hidden="true" />
+                Đọc chỉ dẫn
+              </button>
+            )}
+            <button
+              type="button"
+              className="button sm secondary"
+              onClick={occupancy.refresh}
+            >
+              <RefreshCw size={15} aria-hidden="true" />
+              Làm mới
+            </button>
+            {admin && (
+              <button
+                type="button"
+                className="button sm primary"
+                disabled={slotBusy || capacity >= 24}
+                onClick={handleAddSlot}
+              >
+                <Plus size={15} aria-hidden="true" />
+                {slotBusy ? "Đang thêm…" : "Thêm ô đỗ"}
+              </button>
+            )}
+          </div>
         }
       />
 
+      {slotNotice && (
+        <div
+          className={`notice ${slotNotice.kind === "error" ? "error" : "success"}`}
+          role="status"
+          style={{ marginBottom: 12 }}
+        >
+          {slotNotice.text}
+        </div>
+      )}
+
       <ErrorBox error={occupancy.error} retry={occupancy.refresh} />
+
+      <section className="panel padded web-finder-card">
+        <div className="panel-heading" style={{ padding: 0, marginBottom: 4 }}>
+          <div>
+            <h2>Tìm xe đã gửi</h2>
+            <p>Tra cứu phiên đang mở (OPEN) theo biển số hoặc mã UID thẻ RFID.</p>
+          </div>
+        </div>
+        <form className="web-finder-form" onSubmit={runFinder}>
+          <input
+            type="search"
+            value={finderQuery}
+            onChange={(e) => setFinderQuery(e.target.value)}
+            placeholder="Nhập biển số (VD: 30F71578) hoặc UID thẻ (VD: 01020304)…"
+            aria-label="Biển số hoặc UID thẻ cần tìm"
+          />
+          <button
+            type="submit"
+            className="button primary sm"
+            disabled={finderBusy || !finderQuery.trim()}
+          >
+            <Search size={15} aria-hidden="true" />
+            {finderBusy ? "Đang tìm…" : "Tìm xe"}
+          </button>
+          {(finderQuery || finderResults !== null) && (
+            <button
+              type="button"
+              className="button secondary sm"
+              onClick={() => {
+                setFinderQuery("");
+                setFinderError(null);
+                setFinderResults(null);
+                setFoundVehicle(null);
+              }}
+            >
+              Xóa
+            </button>
+          )}
+        </form>
+        {finderError && (
+          <div className="notice error" role="alert">
+            {finderError}
+          </div>
+        )}
+        {finderResults !== null && (
+          <div className="web-finder-results" role="status">
+            {finderResults.length === 0 ? (
+              <p className="muted">Không tìm thấy xe đang gửi trong bãi khớp từ khóa.</p>
+            ) : (
+              finderResults.map((row) => (
+                <div
+                  key={row.id}
+                  className={`web-finder-result ${foundVehicle?.id === row.id ? "is-active" : ""}`}
+                >
+                  <div>
+                    <strong className="mono">
+                      {row.entryPlate || "Chưa ghi nhận biển số"}
+                    </strong>{" "}
+                    · <span className="mono">{row.cardUid}</span> · {row.ownerName}
+                    <div className="muted" style={{ fontSize: 12.5 }}>
+                      Vào lúc {date(row.entryAt)} · Đã gửi{" "}
+                      {formatElapsedDuration(String(row.entryAt))} ·{" "}
+                      {row.slotCode
+                        ? `Vị trí cố định: ${String(row.slotCode)}`
+                        : "Đang đỗ trong bãi (chưa cố định ô)"}
+                    </div>
+                  </div>
+                  <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                    <Badge value={row.slotCode ? "FREE" : "UNKNOWN"} />
+                    <button
+                      type="button"
+                      className="button secondary sm"
+                      onClick={() => {
+                        setFoundVehicle(row);
+                        if (row.slotCode) {
+                          setSelectedSlotId(String(row.slotCode));
+                          setView("map");
+                        }
+                      }}
+                    >
+                      {row.slotCode ? `Chỉ đường ô ${String(row.slotCode)}` : "Xem"}
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        )}
+      </section>
 
       {o?.stale && !occupancy.error && (
         <div className="notice warning" role="status">
@@ -420,7 +882,7 @@ export function ParkingMonitor() {
           </strong>
           <span role="status">
             {o && !occupancy.error && !o.stale && !o.unknownCount &&
-             typeof o.suggestedSlot === "string" && /^S[123]$/.test(o.suggestedSlot) &&
+             typeof o.suggestedSlot === "string" && /^S[1-9]\d*$/.test(o.suggestedSlot) &&
              o.slots?.some((s: Row) => s.slotId === o.suggestedSlot && s.state === "FREE")
               ? "Gợi ý " + o.suggestedSlot + " · Chưa giữ chỗ"
               : "Chưa có gợi ý"}
@@ -465,7 +927,7 @@ export function ParkingMonitor() {
             <option value="UNKNOWN">Chưa xác định</option>
           </select>
         </label>
-        <div style={{ display: "flex", gap: 8 }}>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <button
             type="button"
             className={`button sm ${view === "map" ? "primary" : "secondary"}`}
@@ -473,6 +935,14 @@ export function ParkingMonitor() {
           >
             <LayoutGrid size={15} aria-hidden="true" />
             Sơ đồ
+          </button>
+          <button
+            type="button"
+            className={`button sm ${view === "3d" ? "primary" : "secondary"}`}
+            onClick={() => setView("3d")}
+          >
+            <Box size={15} aria-hidden="true" />
+            3D Digital Twin
           </button>
           <button
             type="button"
@@ -493,6 +963,7 @@ export function ParkingMonitor() {
               <p>Cập nhật gần nhất: {date(o?.updatedAt)}</p>
             </div>
           </div>
+          {activeRoute && view === "map" && <WebRouteBanner route={activeRoute} />}
           {occupancy.loading && !o ? (
             <SkeletonRows rows={4} />
           ) : filteredSlots.length === 0 ? (
@@ -536,6 +1007,17 @@ export function ParkingMonitor() {
                 })}
               </div>
             </div>
+          ) : view === "3d" ? (
+            <ParkingDigitalTwin3D
+              slots={slots.map((s) => ({
+                slotId: String(s.slotId),
+                state: occupancy.error ? "UNKNOWN" : String(s.state || "UNKNOWN"),
+              }))}
+              selectedId={selectedSlot?.slotId ? String(selectedSlot.slotId) : null}
+              route={activeRoute}
+              stale={Boolean(o?.stale || occupancy.error)}
+              onSelect={(id) => setSelectedSlotId(id)}
+            />
           ) : (
             <div className="table-scroll">
               <table>
@@ -595,6 +1077,68 @@ export function ParkingMonitor() {
             </dl>
           ) : (
             <Empty>Chọn một vị trí đỗ để xem chi tiết.</Empty>
+          )}
+          {selectedSlot &&
+            !occupancy.error &&
+            selectedSlot.state === "FREE" &&
+            isKnownSlotId(String(selectedSlot.slotId), slotIds) && (
+              <button
+                type="button"
+                className="button secondary sm"
+                style={{ marginTop: 12 }}
+                onClick={() => {
+                  setFoundVehicle(null);
+                  setManualGuideSlot(String(selectedSlot.slotId));
+                  setView("map");
+                  if (voiceEnabled) {
+                    const route = computeEntryGuidance(String(selectedSlot.slotId), slotIds);
+                    if (route)
+                      speakVietnamese(route.instructions.join(" "), {
+                        interrupt: true,
+                      });
+                  }
+                }}
+              >
+                <Navigation size={14} aria-hidden="true" />
+                Chỉ đường tới {String(selectedSlot.slotId)}
+              </button>
+            )}
+          {admin && selectedSlot && (
+            <div style={{ marginTop: 12, paddingTop: 12, borderTop: "1px solid var(--line)" }}>
+              {confirmDeleteSlot === String(selectedSlot.slotId) ? (
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                  <span className="fine-print" style={{ margin: 0 }}>
+                    Xóa vĩnh viễn ô <strong>{String(selectedSlot.slotId)}</strong>?
+                  </span>
+                  <button
+                    type="button"
+                    className="button danger sm"
+                    disabled={slotBusy}
+                    onClick={() => handleDeleteSlot(String(selectedSlot.slotId))}
+                  >
+                    Xác nhận xóa
+                  </button>
+                  <button
+                    type="button"
+                    className="button secondary sm"
+                    disabled={slotBusy}
+                    onClick={() => setConfirmDeleteSlot(null)}
+                  >
+                    Hủy
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="button secondary sm"
+                  disabled={slotBusy || slots.length <= 1}
+                  onClick={() => setConfirmDeleteSlot(String(selectedSlot.slotId))}
+                >
+                  <Trash2 size={14} aria-hidden="true" />
+                  Xóa vị trí {String(selectedSlot.slotId)}
+                </button>
+              )}
+            </div>
           )}
           <p className="fine-print">
             Lưu ý: Trạng thái vị trí dựa trên cảm biến siêu âm HC-SR04 và

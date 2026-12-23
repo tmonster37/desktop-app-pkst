@@ -38,7 +38,7 @@ const occupancy = z.object({
   capacity: count,
   occupiedCount: count,
   freeCount: count,
-  suggestedSlot: z.enum(['S1', 'S2', 'S3']).nullish(),
+  suggestedSlot: z.string().regex(/^S[1-9]\d*$/).nullish(),
   unknownCount: count,
   openSessionCount: count,
   admissionAvailable: count.nullable(),
@@ -65,6 +65,8 @@ const parkingSession = z.object({
   exitAt: instant.nullable(),
   entryPlate: text.nullish(),
   exitPlate: text.nullish(),
+  bookingId: id.nullish(),
+  slotCode: text.nullish(),
   closureType: z.enum(['SCAN', 'ADMIN']).nullable()
 })
 const device = z.object({

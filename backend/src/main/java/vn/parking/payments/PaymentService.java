@@ -14,6 +14,7 @@ import vn.parking.audit.AuditService;
 import vn.parking.auth.*;
 import vn.parking.common.*;
 import vn.parking.model.*;
+import vn.parking.pricing.ParkingBilling;
 
 @Service
 public class PaymentService {
@@ -25,6 +26,7 @@ public class PaymentService {
   private final RateLimiter rates;
   private final String mode;
   private final ApplicationEventPublisher events;
+  private final ParkingBilling parkingBilling;
 
   public PaymentService(
       Store db,
@@ -34,6 +36,7 @@ public class PaymentService {
       PlatformTransactionManager tm,
       RateLimiter rates,
       ApplicationEventPublisher events,
+      ParkingBilling parkingBilling,
       @Value("${parking.payment-mode}") String mode) {
     this.db = db;
     this.clock = clock;
@@ -43,6 +46,7 @@ public class PaymentService {
     this.rates = rates;
     this.mode = mode;
     this.events = events;
+    this.parkingBilling = parkingBilling;
   }
 
   public record Creation(Map<String, Object> order, boolean fresh) {}
@@ -264,6 +268,10 @@ public class PaymentService {
               Util.json(Util.map("success", p.success(), "paymentId", p.paymentId()));
           if (newReceipt) db.add(receipt);
           if (o == null || card == null) {
+            if (parkingBilling.applyFeePayment(p)) {
+              receipt.processingStatus = "APPLIED";
+              return;
+            }
             receipt.processingStatus = "UNMATCHED";
             return;
           }

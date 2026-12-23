@@ -47,31 +47,50 @@ public class PayosGateway implements PaymentGateway {
   }
 
   public Link create(RenewalOrder o) {
-    String url = publicUrl + "/payments/" + o.id;
+    return createLink(
+        o.providerOrderCode,
+        o.amountVnd.longValueExact(),
+        "P" + o.providerOrderCode,
+        publicUrl + "/payments/" + o.id,
+        o.expiresAt);
+  }
+
+  public Link createLink(
+      long orderCode, long amountVnd, String description, String returnUrl, Instant expiresAt) {
+    String safeDesc =
+        description == null || description.isBlank()
+            ? "P" + orderCode
+            : description.strip().substring(0, Math.min(25, description.strip().length()));
+    String url = returnUrl == null || returnUrl.isBlank() ? publicUrl : returnUrl;
     var data =
         Util.map(
             "amount",
-            o.amountVnd.longValueExact(),
+            amountVnd,
             "cancelUrl",
             url,
             "description",
-            "P" + o.providerOrderCode,
+            safeDesc,
             "orderCode",
-            o.providerOrderCode,
+            orderCode,
             "returnUrl",
             url);
     data.put("signature", sign(json.valueToTree(data), checksum));
-    data.put("expiredAt", o.expiresAt.getEpochSecond());
+    data.put("expiredAt", expiresAt.getEpochSecond());
     JsonNode d = request("POST", "", json.valueToTree(data));
-    if (d.path("orderCode").asLong() != o.providerOrderCode
-        || !new BigDecimal(d.path("amount").asText("0")).equals(o.amountVnd))
+    if (d.path("orderCode").asLong() != orderCode
+        || new BigDecimal(d.path("amount").asText("0")).compareTo(BigDecimal.valueOf(amountVnd))
+            != 0)
       throw new Problem(503, "PROVIDER_MISMATCH", "Dữ liệu tạo QR cần tra soát");
     return new Link(text(d, "paymentLinkId"), text(d, "qrCode"), text(d, "checkoutUrl"));
   }
 
   public QueryResult query(RenewalOrder o) {
-    JsonNode d = request("GET", "/" + o.providerOrderCode, null);
-    if (d.path("orderCode").asLong() != o.providerOrderCode)
+    return queryLink(o.providerOrderCode, o.currency);
+  }
+
+  public QueryResult queryLink(long orderCode, String currency) {
+    JsonNode d = request("GET", "/" + orderCode, null);
+    if (d.path("orderCode").asLong() != orderCode)
       throw new Problem(503, "PROVIDER_MISMATCH", "Mã đơn tra soát không khớp");
     List<VerifiedPayment> payments = new ArrayList<>();
     JsonNode transactions = d.path("transactions");
@@ -80,14 +99,11 @@ public class PayosGateway implements PaymentGateway {
         payments.add(
             new VerifiedPayment(
                 "payos",
-                o.providerOrderCode,
+                orderCode,
                 text(d, "id"),
                 text(t, "reference"),
                 amount(t),
-                // The payment-link query response and its transactions omit currency.
-                // This integration only creates VND orders, and the signed link response
-                // has already been matched to this order code above.
-                o.currency,
+                currency,
                 time(text(t, "transactionDateTime")),
                 true,
                 Util.sha(canonical(t))));

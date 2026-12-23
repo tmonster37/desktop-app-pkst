@@ -1,7 +1,7 @@
 import { BookingConsole } from './CloseoutPanels'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { CalendarCheck, Camera, Download, Plus, RefreshCw, RotateCcw } from 'lucide-react'
+import { CalendarCheck, Camera, Download, Plus, RefreshCw, RotateCcw, Volume2, VolumeX } from 'lucide-react'
 import { useSearchParams } from 'react-router'
 import { useAuth } from '../auth/authStore'
 import {
@@ -12,6 +12,13 @@ import {
 } from '../api/services'
 import { OrderPaymentPanel, type RenewalOrder } from '../components/OrderPaymentPanel'
 import { CameraPreviewPanel } from '../components/CameraPreviewPanel'
+import {
+  formatPlateForSpeech,
+  readVoiceEnabled,
+  speakVietnamese,
+  stopVoice,
+  writeVoiceEnabled
+} from '../utils/voiceGuide'
 import { useManagementPage } from '../api/useManagementPage'
 import { useMonitoringStore } from '../stores/monitoringStore'
 import { useNativeStore } from '../stores/nativeStore'
@@ -102,6 +109,9 @@ export function EntryExitPage(): React.JSX.Element {
 
   const [showBookings, setShowBookings] = useState(false)
   const [showCamera, setShowCamera] = useState(false)
+  const [voiceEnabled, setVoiceEnabled] = useState<boolean>(() => readVoiceEnabled())
+  const lastScanIdRef = useRef<string | null>(null)
+  const hasSeededScanRef = useRef(false)
   const [page, setPage] = useState(0)
   const [status, setStatus] = useState('')
   const [cardId, setCardId] = useState('')
@@ -147,6 +157,37 @@ export function EntryExitPage(): React.JSX.Element {
   const scans = useManagementPage<Scan>('scans', query, resource === 'scans', polling)
   const active = resource === 'sessions' ? sessions : scans
   const feedback = useFeedback()
+
+  useEffect(() => {
+    const latest = scans.data?.items[0]
+    if (!latest) return
+    if (!hasSeededScanRef.current) {
+      hasSeededScanRef.current = true
+      lastScanIdRef.current = latest.id
+      return
+    }
+    if (latest.id === lastScanIdRef.current) return
+    lastScanIdRef.current = latest.id
+    if (!voiceEnabled) return
+    const plateText = latest.observedPlate
+      ? `, biển số ${formatPlateForSpeech(latest.observedPlate)}`
+      : ''
+    if (latest.decision === 'ALLOW') {
+      const action = latest.gate === 'IN' ? 'Mời xe vào bãi' : 'Mời xe ra khỏi bãi'
+      speakVietnamese(`${action}${plateText}.`, { dedupeKey: `scan:${latest.id}` })
+    } else {
+      const reasonText = plateReasons[latest.reason] ?? 'Từ chối qua cổng'
+      speakVietnamese(`Cảnh báo: ${reasonText}${plateText}.`, { dedupeKey: `scan:${latest.id}` })
+    }
+  }, [scans.data?.items, voiceEnabled])
+
+  const toggleVoice = (): void => {
+    const next = !voiceEnabled
+    setVoiceEnabled(next)
+    writeVoiceEnabled(next)
+    if (next) speakVietnamese('Đã bật thông báo giọng nói tại cổng.')
+    else stopVoice()
+  }
 
   const switchTab = (next: 'sessions' | 'scans'): void => {
     setPage(0)
@@ -285,6 +326,15 @@ export function EntryExitPage(): React.JSX.Element {
           <div className="ws-header-actions">
             {admin && (
               <>
+                <Button
+                  variant={voiceEnabled ? 'secondary' : 'outline'}
+                  size="sm"
+                  icon={voiceEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}
+                  aria-pressed={voiceEnabled}
+                  onClick={toggleVoice}
+                >
+                  {voiceEnabled ? 'Giọng nói: Bật' : 'Giọng nói: Tắt'}
+                </Button>
                 <Button
                   variant={showCamera ? 'secondary' : 'outline'}
                   size="sm"

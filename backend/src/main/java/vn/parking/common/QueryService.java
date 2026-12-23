@@ -110,6 +110,16 @@ public class QueryService {
         if (!actor.admin()) add(parts, args, "e.ownerIdSnapshot=?%d", actor.id());
         uuidFilter(filters, parts, args, "cardId");
         enumFilter(filters, parts, args, "status", "OPEN", "CLOSED", "VOIDED");
+        if (search != null && !search.isBlank()) {
+          String normalized = search.trim().toUpperCase(Locale.ROOT).replaceAll("[.\\s-]", "");
+          if (!normalized.isEmpty()) {
+            add(
+                parts,
+                args,
+                "(locate(?%d, coalesce(e.entryPlate, '')) > 0 or exists (select c.id from Card c where c.id = e.cardId and locate(?%d, c.uid) > 0))",
+                normalized);
+          }
+        }
         view = o -> parking.sessionView((ParkingSession) o);
       }
       case "events" -> {

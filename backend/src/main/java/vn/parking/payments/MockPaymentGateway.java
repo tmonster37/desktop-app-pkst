@@ -2,6 +2,8 @@ package vn.parking.payments;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import vn.parking.common.Problem;
@@ -22,6 +24,18 @@ public class MockPaymentGateway implements PaymentGateway {
 
   public Link create(RenewalOrder o) {
     return new Link("mock-" + o.providerOrderCode, "DEMO_ONLY:" + o.id, null);
+  }
+
+  public Link createLink(
+      long orderCode, long amountVnd, String description, String returnUrl, Instant expiresAt) {
+    return new Link("mock-" + orderCode, "DEMO_ONLY:FEE:" + orderCode, null);
+  }
+
+  public QueryResult queryLink(long orderCode, String currency) {
+    return new QueryResult(
+        "PENDING",
+        List.of(),
+        new Link("mock-" + orderCode, "DEMO_ONLY:FEE:" + orderCode, null));
   }
 
   public QueryResult query(RenewalOrder o) {

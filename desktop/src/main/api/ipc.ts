@@ -43,7 +43,16 @@ const cashReport = z.object({ days: z.array(z.object({
   cashRevenueVnd: z.string().regex(/^\d+$/)
 })) })
 const parkingFee = z.object({
-  amountVnd: z.string().regex(/^\d+$/), receiptId: z.guid().nullable()
+  sessionId: z.guid().optional(),
+  amountVnd: z.string().regex(/^\d+$/),
+  receiptId: z.guid().nullable(),
+  paidAt: z.string().nullable().optional(),
+  paymentMethod: z.string().nullable().optional(),
+  qrOrderId: z.guid().nullable().optional(),
+  qrStatus: z.string().nullable().optional(),
+  qrPayload: z.string().nullable().optional(),
+  checkoutUrl: z.string().nullable().optional(),
+  qrExpiresAt: z.string().nullable().optional()
 })
 
 const resourcePaths = {
@@ -51,6 +60,7 @@ const resourcePaths = {
   myBookings: '/bookings/me',
   bookingAvailability: '/parking/availability',
   parkingReport: '/admin/reports/parking',
+  parkingFee: '/admin/parking/fee',
   sessions: '/parking/sessions',
   scans: '/admin/access-events',
   cards: '/cards',
@@ -64,6 +74,7 @@ const resourceSchemas = {
   myBookings: bookingPage,
   bookingAvailability: bookingAvailabilitySchema,
   parkingReport: cashReport,
+  parkingFee,
   sessions: backendSchemas.parkingSessions,
   scans: backendSchemas.scanLogs,
   cards: backendSchemas.cards,
@@ -77,7 +88,8 @@ const queryKeys = {
   myBookings: ['page', 'size'],
   bookingAvailability: ['lot', 'startAt', 'endAt'],
   parkingReport: ['from', 'to'],
-  sessions: ['page', 'size', 'cardId', 'status', 'from', 'to', 'sort'],
+  parkingFee: ['sessionId'],
+  sessions: ['page', 'size', 'cardId', 'status', 'search', 'from', 'to', 'sort'],
   scans: ['page', 'size', 'uid', 'gate', 'decision', 'from', 'to', 'sort'],
   cards: ['page', 'size', 'ownerId', 'search', 'effectiveStatus', 'sort'],
   users: ['page', 'size', 'search', 'status', 'sort'],
@@ -165,11 +177,28 @@ const writeSchemas: Record<ManagementAction, z.ZodType> = {
   correctSession,
   parkingAssess: z.strictObject({ id: identifier, vehicleType: z.enum(['CAR', 'MOTORCYCLE']) }),
   parkingCash: z.strictObject({ id: identifier, reason: z.string().trim().min(1).max(255) }),
+  parkingQr: z.strictObject({ id: identifier }),
+  parkingQrReconcile: z.strictObject({ id: identifier }),
   createBooking,
   confirmBooking: z.strictObject({ id: identifier }),
   cancelBooking: z.strictObject({ id: identifier }),
   updateProfile,
-  changePassword
+  changePassword,
+  createParkingSlot: z.strictObject({
+    code: z
+      .string()
+      .trim()
+      .regex(/^S[1-9]\d*$/)
+      .max(10)
+      .optional()
+  }),
+  deleteParkingSlot: z.strictObject({
+    code: z
+      .string()
+      .trim()
+      .regex(/^S[1-9]\d*$/)
+      .max(10)
+  })
 }
 
 function buildWriteRequest(
@@ -177,7 +206,7 @@ function buildWriteRequest(
   value: Record<string, unknown>
 ): {
   path: string
-  method: 'POST' | 'PATCH' | 'PUT'
+  method: 'POST' | 'PATCH' | 'PUT' | 'DELETE'
   headers?: Record<string, string>
   body: unknown
   responseSchema: z.ZodType
@@ -249,6 +278,16 @@ function buildWriteRequest(
         path: `/admin/parking/sessions/${value.id}/cash`,
         method: 'POST', body: { reason: value.reason }, responseSchema: parkingFee
       }
+    case 'parkingQr':
+      return {
+        path: `/admin/parking/sessions/${value.id}/qr`,
+        method: 'POST', body: {}, responseSchema: parkingFee
+      }
+    case 'parkingQrReconcile':
+      return {
+        path: `/admin/parking/sessions/${value.id}/qr/reconcile`,
+        method: 'POST', body: {}, responseSchema: parkingFee
+      }
     case 'createBooking':
       return {
         path: '/bookings',
@@ -297,6 +336,20 @@ function buildWriteRequest(
         body: { currentPassword: value.currentPassword, newPassword: value.newPassword },
         responseSchema: z.null(),
         invalidateSession: true
+      }
+    case 'createParkingSlot':
+      return {
+        path: '/admin/parking/slots',
+        method: 'POST',
+        body: value.code ? { code: value.code } : {},
+        responseSchema: backendSchemas.occupancy
+      }
+    case 'deleteParkingSlot':
+      return {
+        path: `/admin/parking/slots/${encodeURIComponent(String(value.code))}`,
+        method: 'DELETE',
+        body: undefined,
+        responseSchema: backendSchemas.occupancy
       }
   }
 }

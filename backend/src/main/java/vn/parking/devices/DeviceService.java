@@ -81,15 +81,16 @@ public class DeviceService {
         || h.firmwareVersion == null
         || h.firmwareVersion.length() > 100
         || h.slots == null
-        || h.slots.size() != 3) throw Problem.bad("Heartbeat không hợp lệ");
+        || h.slots.isEmpty()
+        || h.slots.size() > 24) throw Problem.bad("Heartbeat không hợp lệ");
     Set<String> ids = new HashSet<>();
     for (Slot s : h.slots) {
-      if (s == null) throw Problem.bad("Slot không hợp lệ");
-      Util.choice(s.slotId, "S1", "S2", "S3");
+      if (s == null || s.slotId == null || !s.slotId.matches("^S[1-9][0-9]*$"))
+        throw Problem.bad("Slot không hợp lệ");
       Util.choice(s.state, "FREE", "OCCUPIED", "UNKNOWN");
       ids.add(s.slotId);
     }
-    if (ids.size() != 3) throw Problem.bad("Phải gửi đủ ba slot khác nhau");
+    if (ids.size() != h.slots.size()) throw Problem.bad("Danh sách slot bị trùng lặp");
     db.lock(ParkingLot.class, ParkingService.LOT);
     d = db.lock(Device.class, d.id);
     DeviceBoot boot =
@@ -99,23 +100,38 @@ public class DeviceService {
     if (boot != null && (!h.bootId.equals(d.currentBootId) || h.seq <= boot.lastSeq))
       accepted = false;
     if (accepted) {
+      Instant now = clock.instant();
       if (boot == null) {
         boot = new DeviceBoot();
         boot.deviceId = d.id;
         boot.bootId = h.bootId;
-        boot.firstSeenAt = clock.instant();
+        boot.firstSeenAt = now;
         boot.lastSeq = h.seq;
         db.add(boot);
       }
       boot.lastSeq = h.seq;
       d.currentBootId = h.bootId;
-      d.lastSeenAt = clock.instant();
+      d.lastSeenAt = now;
       d.uptimeMs = h.uptimeMs;
       d.firmwareVersion = h.firmwareVersion;
       for (Slot s : h.slots) {
-        ParkingSlot target = db.one(ParkingSlot.class, "where e.code=?1", s.slotId).orElseThrow();
-        target.reportedState = s.state;
-        target.reportedAt = clock.instant();
+        db.one(ParkingSlot.class, "where e.code=?1", s.slotId)
+            .ifPresent(
+                target -> {
+                  target.reportedState = s.state;
+                  target.reportedAt = now;
+                });
+      }
+      // Keep software-expanded slots (beyond firmware sensor count) synchronized with device liveness.
+      for (ParkingSlot extra : db.list(ParkingSlot.class, "where e.deviceId=?1", d.id)) {
+        if (ids.contains(extra.code)) continue;
+        extra.reportedAt = now;
+        if ("UNKNOWN".equals(extra.reportedState)) {
+          boolean hasOpen =
+              db.count(ParkingSession.class, "where e.slotId=?1 and e.status='OPEN'", extra.id)
+                  > 0;
+          extra.reportedState = hasOpen ? "OCCUPIED" : "FREE";
+        }
       }
     }
     return Util.map("accepted", accepted, "serverTime", clock.instant(),

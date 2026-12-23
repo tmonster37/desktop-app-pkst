@@ -144,8 +144,209 @@ button.parking-slot:hover {
   display: grid;
   gap: var(--space-3);
 }
+.parking-finder-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.parking-finder-form input {
+  flex: 1 1 260px;
+  min-width: 0;
+  min-height: 36px;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-2);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-sm);
+}
+.parking-finder-error {
+  margin: var(--space-2) 0 0;
+  color: var(--danger-text);
+  font-size: var(--text-xs);
+}
+.parking-finder-results {
+  margin-top: var(--space-3);
+}
+.parking-finder-results ul {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.parking-finder-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2);
+  background: var(--subtle);
+}
+.parking-finder-item.is-active {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary);
+}
+.parking-finder-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.parking-route-banner {
+  display: grid;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-3);
+  background: var(--subtle);
+}
+.parking-route-banner[data-mode='exit'] {
+  border-color: color-mix(in srgb, #d97706 45%, var(--border));
+}
+.parking-route-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.parking-route-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-sm);
+}
+.parking-route-svg {
+  width: 100%;
+  max-height: 132px;
+  display: block;
+}
+.parking-route-base {
+  stroke: var(--control-border);
+  stroke-width: 8;
+  stroke-linecap: round;
+}
+.parking-route-path {
+  stroke-dasharray: 12 8;
+  animation: parking-route-flow 1.2s linear infinite;
+}
+.parking-route-label {
+  font-size: 11px;
+  font-weight: 700;
+  fill: var(--muted);
+}
+.parking-route-slot-text {
+  font-size: 12px;
+  font-weight: 700;
+}
+.parking-route-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin: 0;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.parking-slot.is-guided {
+  border-style: solid;
+  border-width: 2px;
+  border-color: var(--primary);
+}
+.parking-inline-link {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--primary-ink);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+@keyframes parking-route-flow {
+  from {
+    stroke-dashoffset: 40;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .parking-route-path {
+    animation: none;
+    stroke-dasharray: none;
+  }
+}
 @media (max-width: 960px) {
   .parking-workspace {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+.parking-3d-shell {
+  display: grid;
+  gap: var(--space-3);
+}
+.parking-3d-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.parking-3d-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.parking-3d-stage {
+  position: relative;
+  height: 410px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-3);
+  overflow: hidden;
+  background: var(--subtle);
+}
+.parking-3d-canvas {
+  width: 100%;
+  height: 100%;
+}
+.parking-3d-canvas canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+.parking-3d-hud {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  pointer-events: none;
+}
+.parking-3d-fallback {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-5);
+  border: 1px dashed var(--control-border);
+  border-radius: var(--radius-3);
+  background: var(--subtle);
+  text-align: center;
+  justify-items: center;
+}
+.parking-3d-fallback p {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.parking-3d-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  justify-content: center;
 }

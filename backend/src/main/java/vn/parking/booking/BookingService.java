@@ -60,7 +60,7 @@ public class BookingService {
           select 1 from parking_bookings b where b.slot_id=s.id and
         """ + OVERLAP + """
         ) as available from parking_slots s join parking_lots l on l.id=s.lot_id
-        where l.code=? order by s.code
+        where l.code=? order by length(s.code), s.code
         """, (r, i) -> new Slot(r.getObject("id", UUID.class), r.getString("code"),
             r.getBoolean("available")), ts(now), ts(end), ts(start), lotCode);
   }

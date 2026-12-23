@@ -39,9 +39,24 @@ public class ParkingBillingController {
     return billing.details(Actor.current(), id);
   }
 
+  @GetMapping("/parking/fee")
+  ParkingBilling.Fee detailsByQuery(@RequestParam UUID sessionId) {
+    return billing.details(Actor.current(), sessionId);
+  }
+
   @PostMapping("/parking/sessions/{id}/cash")
   ParkingBilling.Fee recordCash(@PathVariable UUID id, @RequestBody Cash request) {
     return billing.recordCash(Actor.current(), id, request.reason());
+  }
+
+  @PostMapping("/parking/sessions/{id}/qr")
+  ParkingBilling.Fee createQr(@PathVariable UUID id) {
+    return billing.createQrPayment(Actor.current(), id);
+  }
+
+  @PostMapping("/parking/sessions/{id}/qr/reconcile")
+  ParkingBilling.Fee reconcileQr(@PathVariable UUID id) {
+    return billing.reconcileQrPayment(Actor.current(), id);
   }
 
   @GetMapping("/reports/parking")
